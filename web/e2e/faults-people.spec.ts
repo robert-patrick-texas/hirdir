@@ -2,8 +2,7 @@
 // settings (P-397).
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark is
-// in the name of every record it makes. The accounts it makes never sign in in a browser, and
-// are put away when it ends.
+// in the name of every record it makes. The accounts it makes are put away when it ends.
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
@@ -285,4 +284,45 @@ test("a name typed in lower case after a save is given capitals, as the first wa
   await expect(name).toHaveValue(corrected);
   await expect(save).toBeDisabled();
   await expectClean(page, seen);
+});
+
+test("an Admin who resets their own code keeps it in view until Done, and Disabled says that it signs them out", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const own = await createAccount(request, `e2e-${suffix}-lee`, "admin");
+  madeAccounts.push(own.hid);
+  const { seen } = await open(page, own);
+  await openUser(page, own);
+
+  // Ticked, Disabled says whom it shuts out; as it stands, it does not.
+  const details = region(page, "Details");
+  const warned = details.getByText("This is your own account: you are signed out at once");
+  await expect(warned).toHaveCount(0);
+  await details.getByLabel("Disabled").check();
+  await expect(warned).toBeVisible();
+  await details.getByRole("button", { name: "Undo changes" }).click();
+  await expect(warned).toHaveCount(0);
+
+  // The code is noted in another window: coming back, the page asks, and is refused.
+  await region(page, "Access code").getByRole("button", { name: "Reset access code" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Reset access code" }).click();
+  const code = page.getByTestId("secret-box").getByLabel("Shown once");
+  await expect(code).toHaveValue(/.{12,}/);
+  const made = await code.inputValue();
+  const refused = page.waitForResponse(
+    (one) => one.url().endsWith("/api/v1/about") && one.status() === 401,
+  );
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await refused;
+  await page.waitForLoadState("networkidle");
+  await expect(code).toHaveValue(made);
+  await page.getByTestId("secret-box").getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Session ended. Sign in again")).toBeVisible();
+  await page.getByLabel("Username (required)").fill(own.username);
+  await page.getByLabel("Access code (required)").fill(made);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: own.username })).toBeVisible();
+  await expectClean(page, seen, ["401 GET", "401 GET"]);
 });

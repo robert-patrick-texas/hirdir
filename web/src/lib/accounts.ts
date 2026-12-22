@@ -41,6 +41,10 @@ export function agentRoleWords(role: string | null | undefined): string {
   return role === "admin" ? "Admin, held to Inventory: an agent is never Admin" : roleLabel(role);
 }
 
+/** What is said to whoever is about to shut out their own account. */
+export const OWN_ACCOUNT =
+  "This is your own account: you are signed out at once, and cannot sign in again.";
+
 /** What the page of an account, and New user, say of it, for what its kind is. */
 export interface AccountWords {
   /** Under the username on the page of the account. */

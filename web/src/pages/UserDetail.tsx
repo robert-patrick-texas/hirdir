@@ -1,6 +1,6 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { api, type Schemas } from "../api";
+import { api, type Schemas, sessions } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { TextField } from "../components/Field";
@@ -25,6 +25,7 @@ import {
   holdsTokens,
   kindName,
   noRoleWords,
+  OWN_ACCOUNT,
   sourceWords,
   tokenRefused,
 } from "../lib/accounts";
@@ -220,11 +221,7 @@ function RetireUser({ user, onRetired, onBroughtBack }: RetireUserProps) {
               rowVersion={user.row_version}
               label="Retire account"
               title={retireWhat(user.username)}
-              note={
-                own
-                  ? "This is your own account: you are signed out at once, and cannot sign in again."
-                  : undefined
-              }
+              note={own ? OWN_ACCOUNT : undefined}
               onRetired={onRetired}
             >
               <p>{words.retireConfirm(user.username)}</p>
@@ -507,7 +504,7 @@ function Details({ user, reload }: { user: User; reload: () => void }) {
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
       <EditForm<User, Schemas["UserPatch"]>
-        specs={detailSpecs(user)}
+        specs={detailSpecs(user, own)}
         record={user}
         save={async (body) => {
           const saved = await api.request("patch", "/api/v1/users/{hid}", {
@@ -526,7 +523,7 @@ function Details({ user, reload }: { user: User; reload: () => void }) {
 }
 
 /** The fields of an account's Details: a retired account is not disabled (P-296). */
-function detailSpecs(user: User): FieldSpec[] {
+function detailSpecs(user: User, own: boolean): FieldSpec[] {
   const words = accountWords(user.kind);
   const retired = userState(user) === "Retired";
   const username: FieldSpec = {
@@ -544,6 +541,8 @@ function detailSpecs(user: User): FieldSpec[] {
     label: "Disabled",
     kind: "boolean",
     hint: words.disabledHint,
+    // 0.9.33: said as the box is ticked, as Retire says it before it is done (P-397).
+    hintFrom: (values) => (own && values.disabled ? OWN_ACCOUNT : undefined),
   };
   const notes: FieldSpec = {
     name: "notes",
@@ -763,6 +762,9 @@ function AccessCode({ user, reload }: { user: User; reload: () => void }) {
   const action = useAction();
   // 0.9.14: the least length of a code that is typed, said under its field (P-295).
   const settings = useSettings();
+  // 0.9.33: the page stays until the reader is done with their own new code (P-397).
+  const kept = own && code !== null;
+  useEffect(() => (kept ? sessions.hold() : undefined), [kept]);
 
   async function reset() {
     setCode(null);

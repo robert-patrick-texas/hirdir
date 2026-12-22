@@ -131,6 +131,36 @@ describe("SessionStore", () => {
     expect(store.get()?.token).toBe("other");
   });
 
+  it("keeps one that has ended until what is shown with it is done with (P-397)", () => {
+    const storage = memoryStorage();
+    const store = new SessionStore(storage, () => NOW);
+    store.set({ token: "t", expires_at: LATER });
+    const letGo = store.hold();
+    store.clear("ended");
+    expect(store.get()?.token, "a request refused meanwhile").toBe("t");
+    letGo();
+    expect(store.get()).toBeNull();
+    expect(store.endReason).toBe("ended");
+  });
+
+  it("lets go of one held by signing out, or for another that has begun (P-397)", () => {
+    const storage = memoryStorage();
+    const store = new SessionStore(storage, () => NOW);
+    store.set({ token: "t", expires_at: LATER });
+    let letGo = store.hold();
+    store.clear("signed-out");
+    expect(store.get()).toBeNull();
+    letGo();
+    expect(store.endReason).toBe("signed-out");
+
+    store.set({ token: "t", expires_at: LATER });
+    letGo = store.hold();
+    storage.setItem(SESSION_KEY, stored({ token: "other", expires_at: LATER }));
+    expect(store.get()?.token).toBe("t");
+    letGo();
+    expect(store.get()?.token).toBe("other");
+  });
+
   it("keeps the session for the life of the page when storage refuses to write", () => {
     const storage = {
       getItem: () => null,

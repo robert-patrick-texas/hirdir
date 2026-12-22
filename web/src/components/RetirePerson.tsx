@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { api } from "../api";
 import type { ApiError } from "../api/client";
 import { useAuth } from "../auth";
-import { agentRoleWords, bringBackRoleHint, rolesFor } from "../lib/accounts";
+import { agentRoleWords, bringBackRoleHint, OWN_ACCOUNT, rolesFor } from "../lib/accounts";
 import { toApiError, useAction, useLoad } from "../lib/hooks";
 import {
   type AgentAction,
@@ -456,9 +456,7 @@ function RetireRows(props: RetireRowsProps) {
           </p>
           {choices.user && others.user.hid === ownHid && (
             <p data-testid="retire-own">
-              <strong>
-                This is your own account: you are signed out at once, and cannot sign in again.
-              </strong>
+              <strong>{OWN_ACCOUNT}</strong>
             </p>
           )}
         </div>
