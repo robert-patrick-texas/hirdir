@@ -3,7 +3,7 @@
 // or a capacity line: a Try saves nothing, so the file runs beside the others.
 
 import { expect, type Locator, type Page } from "@playwright/test";
-import { dayAfter, openAgreement } from "./contractSteps";
+import { dayAfter, gridRow, openAgreement } from "./contractSteps";
 import { make, session } from "./referenceSteps";
 import { region, whenApplied } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
@@ -300,4 +300,33 @@ test("a filter that the server refuses says so once, at its box, and the lists s
     seen,
     refusals.map(() => "422 GET"),
   );
+});
+
+test("the form that changes a registration names the record that it changes", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const system = await make(request, headers, "/external-systems", {
+    name: name("NetWatch"),
+    integration: "registered",
+  });
+  const item = await make(request, headers, "/items", { hostname: `sw1-${suffix}` });
+  await make(request, headers, "/registrations", {
+    system_hid: system.hid,
+    item_hid: item.hid,
+    external_id: "4711",
+  });
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(`./systems/${system.hid}`);
+  const row = gridRow(page, "grid-system-registrations", `sw1-${suffix}`);
+  await row.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Change registration" }).click();
+  await expect(page.getByTestId("change-registration").getByRole("heading")).toHaveText(
+    `The registration of sw1-${suffix} with ${name("NetWatch")}`,
+  );
+  await expectClean(page, seen);
 });

@@ -33,6 +33,7 @@ import {
   REMOVED,
   type RecordSystem,
   type Registration,
+  registeredRecord,
   registrationStatus,
   SYSTEM_KIND_LIST,
   systemPath,
@@ -654,6 +655,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
     optionLabel(REGISTRATION_STATUSES, registration.status),
   );
   const action = useAction(registration.row_version, registration.hid, onGone);
+  const record = registeredRecord(registration);
   const known = ["external_id", "status"];
   const refused = fieldErrors(action.error, known).shown;
   const [form, refusedNow] = useShownRefusal();
@@ -690,7 +692,10 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
       aria-labelledby="change-registration"
       data-testid="change-registration"
     >
-      <h3 id="change-registration">The registration with {registration.system.name}</h3>
+      {/* Above a list of many on the page of a system, where nothing else says whose it is. */}
+      <h3 id="change-registration">
+        The registration {record && `of ${record.name} `}with {registration.system.name}
+      </h3>
       <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem
           error={action.error}
