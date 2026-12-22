@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { chooseColumns, gridRow, openContract } from "./contractSteps";
+import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -539,4 +540,31 @@ test("a coverage refused as changed and then removed by somebody else is said on
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId("grid-total")).toHaveText("No coverages");
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("the form of a purchase line offers every site, past the first 1,000", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const bought = await make(request, headers, "/purchase-requests", { reference: name("REQ") });
+  const { seen } = await open(page, account);
+  // The server's list, as long as no scenario makes one: 1,000 sites, and a last one.
+  await page.route(/\/api\/v1\/sites\?/, async (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+      hid: `made-up-${offset + at}`,
+      path: `Region > Site ${String(offset + at).padStart(4, "0")}`,
+      record_status: "active",
+    }));
+    await route.fulfill({ json: { items, total: 1001, limit: 1000, offset } });
+  });
+  await page.goto(`./purchases/${bought.hid}`);
+  await page.getByRole("button", { name: "Add a line" }).click();
+  const offered = page.locator('select[name="destination_site_hid"] option');
+  // The first says that none is chosen.
+  await expect(offered).toHaveCount(1002);
+  await expect(offered.last()).toHaveText("Region > Site 1000");
+  await expectClean(page, seen);
 });
