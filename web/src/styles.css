@@ -2563,11 +2563,6 @@ fieldset.extension-list {
   padding: 0.3rem 0.5rem;
 }
 
-/* The red of an error does not show on a dark masthead: the message beneath the box says it. */
-.find-item input[aria-invalid="true"] {
-  border-color: var(--edge-control);
-}
-
 /* --- 0.9.5, lane B: Find a place, above the tree of Geography (P-188) -------------------- */
 
 .find-place {
