@@ -79,6 +79,60 @@ test("a list says a filter that the server refuses at its box, and goes back to 
   await expectClean(page, seen, await refusedReads(seen));
 });
 
+test("the answer for a column's filter that comes after that of the next one does not change the count", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const mine = `Late ${suffix}`;
+  for (const [one, review_status] of [
+    ["One", "reviewed"],
+    ["Two", "reviewed"],
+    ["Three", "unreviewed"],
+  ]) {
+    await make(request, headers, "/vendors", { name: `${mine} ${one}`, review_status });
+  }
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(`./vendors?filter=${encodeURIComponent(`name:prefix:${mine}`)}`);
+  const total = page.getByTestId("grid-total");
+  await expect(total).toHaveText("3 vendors");
+
+  /** Show the vendors of one review status alone, by the filter of the column. */
+  const only = async (shown: string, other: string) => {
+    const grid = page.getByTestId("grid-vendors");
+    await grid.locator('[role="columnheader"][col-id="review_status"]').focus();
+    await page.keyboard.press("Control+Enter");
+    const group = page.getByRole("group", { name: "Show rows where Review is" });
+    await group.getByLabel(shown, { exact: true }).check();
+    await group.getByLabel(other, { exact: true }).uncheck();
+    await page.locator(".ag-popup").getByRole("button", { name: "Apply" }).click();
+  };
+  // The answer for the first is held until that for the second is on the page.
+  let release = () => {};
+  const held = new Promise<void>((go) => (release = go));
+  const asked = (status: string) => (url: URL) =>
+    url.pathname.endsWith("/api/v1/vendors") && url.search.includes(`%22${status}%22`);
+  await page.route(asked("reviewed"), async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  const first = page.waitForRequest((sent) => asked("reviewed")(new URL(sent.url())));
+  await only("Reviewed", "Unreviewed");
+  await first;
+  const late = page.waitForResponse((read) => asked("reviewed")(new URL(read.url())));
+  await only("Unreviewed", "Reviewed");
+  await expect(total).toHaveText("1 vendor");
+  release();
+  await (await late).finished();
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn))));
+  await expect(total).toHaveText("1 vendor");
+  await expect(page.getByTestId("grid-vendors").getByText(`${mine} Three`)).toBeVisible();
+  await expectClean(page, seen);
+});
+
 interface Covered {
   number: string;
   /** The path in the API of the coverage of an item, by the name it was made for. */

@@ -754,6 +754,9 @@ export function DataGrid<T>(props: DataGridProps<T>) {
     // that is let go, as when words are typed while the whole list is still being read on
     // a busy server, is ended at once, or the grid would wait for it for ever (P-187).
     const pending = new Set<() => void>();
+    // 0.9.33: the column filters of the last read. An answer for others came after that of the
+    // filters in force: its count, or its refusal, is not of the rows on show (P-397).
+    let newest = "";
     grid.deselectAll();
     setAllMatching(false);
     // Other rows: a Shift range starts again from the next row pressed.
@@ -775,6 +778,14 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         }
         const letGo = () => params.failCallback();
         pending.add(letGo);
+        const columns = JSON.stringify(params.filterModel);
+        newest = columns;
+        /** Whether an answer has come that the page is to take; one that it is not is let go. */
+        const takes = () => {
+          if (controller.signal.aborted || !pending.delete(letGo)) return false;
+          if (columns !== newest) letGo();
+          return columns === newest;
+        };
         const sorted = gridSort(query, params.sortModel);
         const request: ListRequest = {
           filter: all(
@@ -792,8 +803,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         };
         read(request, controller.signal).then(
           (page) => {
-            if (controller.signal.aborted) return;
-            pending.delete(letGo);
+            if (!takes()) return;
             wasAnswered(params.filterModel);
             setError(null);
             setTotal(page.total);
@@ -813,8 +823,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
             else if (marking.current !== null) requestAnimationFrame(() => markOpened(grid));
           },
           (thrown: unknown) => {
-            if (controller.signal.aborted) return;
-            pending.delete(letGo);
+            if (!takes()) return;
             params.failCallback();
             const refusal = toApiError(thrown);
             if (refusedAtBox(refusal, params.filterModel, grid)) return;

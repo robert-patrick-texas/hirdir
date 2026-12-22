@@ -5597,7 +5597,9 @@ with the year of circuit costs (P-396). The filter box above a list does the sam
 keeps the text to be mended, and says why the server refused it. The list goes back to the
 filter before it, which is what Copy, Export, Bulk edit and the next visit then take. A list
 opened by a link with such a filter asks for no row until its box holds another. What the
-server says of the filter of a column is said above the rows, with Try again.
+server says of the filter of a column is said above the rows, with Try again. Where a column's
+filter is changed before the last one is answered, the count and the refusal are those of the
+filters in force, whichever answer comes last (P-397).
 
 0.9.23: the keyboard's focus is not lost to the page where Save, Apply or Resume takes
 its own button away (P-360). After Save in the form of a record it stays in the field
