@@ -657,13 +657,37 @@ def _without_decisions(part: Any) -> Any:
     return DECISIONS.sub("", part) if isinstance(part, str) else part
 
 
+# What FastAPI says a refused request is answered with. `problems.install` answers with a
+# problem document in its place.
+NEVER_SENT = ("HTTPValidationError", "ValidationError")
+PROBLEM = "#/components/schemas/Problem"
+REFUSALS = (PROBLEM, f"#/components/schemas/{NEVER_SENT[0]}")
+
+
+def _with_problems(document: dict[str, Any]) -> dict[str, Any]:
+    """Return the OpenAPI document with each refusal as it is sent: a problem document, of
+    its own media type."""
+    for path in document["paths"].values():
+        for operation in path.values():
+            for answer in operation["responses"].values():
+                sent = answer.get("content", {}).get("application/json", {}).get("schema", {})
+                if sent.get("$ref") in REFUSALS:
+                    answer["content"] = {"application/problem+json": {"schema": {"$ref": PROBLEM}}}
+                    if sent["$ref"] != PROBLEM:
+                        answer["description"] = "Invalid input: `errors` names each field."
+    for name in NEVER_SENT:
+        document["components"]["schemas"].pop(name, None)
+    return document
+
+
 class Application(FastAPI):
-    """FastAPI, whose OpenAPI document leaves the numbers of the decisions out."""
+    """FastAPI, whose OpenAPI document says a refusal as it is sent, and leaves the numbers
+    of the decisions out."""
 
     def openapi(self) -> dict[str, Any]:
         """Return the OpenAPI document of the API, worked out once."""
         if self.openapi_schema is None:
-            self.openapi_schema = _without_decisions(super().openapi())
+            self.openapi_schema = _with_problems(_without_decisions(super().openapi()))
         return self.openapi_schema
 
 

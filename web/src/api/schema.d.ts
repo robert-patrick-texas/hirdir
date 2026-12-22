@@ -83,10 +83,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AddressOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -118,10 +118,10 @@ export interface paths {
             "application/json": components["schemas"]["AddressOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -147,10 +147,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AddressOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -174,10 +174,10 @@ export interface paths {
             "application/json": components["schemas"]["AddressOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -197,10 +197,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -226,10 +226,10 @@ export interface paths {
             "application/json": components["schemas"]["AddressOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -264,10 +264,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AgreementOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -297,10 +297,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -327,10 +327,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -359,10 +359,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -392,10 +392,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ContractContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -427,10 +427,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -456,10 +456,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -486,10 +486,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -530,10 +530,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementRenewed"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -564,10 +564,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -594,10 +594,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementTerm"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -636,10 +636,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AuditEventOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -695,16 +695,16 @@ export interface paths {
             "application/json": components["schemas"]["SessionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Too Many Requests */
         429: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -735,10 +735,10 @@ export interface paths {
             "application/json": components["schemas"]["MeOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -771,10 +771,10 @@ export interface paths {
             "application/json": components["schemas"]["MeOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -830,25 +830,25 @@ export interface paths {
         /** Unauthorized */
         401: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** The access code is right and the account holds no role, of its own or through a group: it does not sign in. `help` is whom to ask. */
         403: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Too Many Requests */
         429: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -903,10 +903,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CapacityLineOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -936,10 +936,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -963,10 +963,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -992,10 +992,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1026,10 +1026,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1059,10 +1059,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CapacityRecordOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1093,10 +1093,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityRecordOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1120,10 +1120,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityRecordOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1146,10 +1146,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1178,10 +1178,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityRecordOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1216,10 +1216,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CatalogEntryOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1246,10 +1246,10 @@ export interface paths {
             "application/json": components["schemas"]["CatalogEntryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1275,10 +1275,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CatalogEntryOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1302,10 +1302,10 @@ export interface paths {
             "application/json": components["schemas"]["CatalogEntryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1334,10 +1334,10 @@ export interface paths {
             "application/json": components["schemas"]["CatalogEntryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1364,10 +1364,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1398,10 +1398,10 @@ export interface paths {
             "application/json": components["schemas"]["CatalogEntryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1425,10 +1425,10 @@ export interface paths {
             "application/json": components["schemas"]["ChoiceOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1455,10 +1455,10 @@ export interface paths {
             "application/json": components["schemas"]["ChoiceOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1480,10 +1480,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1509,10 +1509,10 @@ export interface paths {
             "application/json": components["schemas"]["ChoiceOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1547,10 +1547,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitGroupOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1581,10 +1581,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1610,10 +1610,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitGroupOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1637,10 +1637,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1666,10 +1666,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1700,10 +1700,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitGroupMemberOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1736,10 +1736,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitGroupMemberOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1762,10 +1762,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1803,13 +1803,13 @@ export interface paths {
         /** Circuits that are not retired name it on their Z side: each is in `depends_on`, to be given another network or retired first. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1833,10 +1833,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1876,10 +1876,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1909,10 +1909,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1938,10 +1938,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1965,10 +1965,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1994,10 +1994,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2024,10 +2024,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitCarrierOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2061,10 +2061,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCarrierOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2091,10 +2091,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2121,10 +2121,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCarrierOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2156,10 +2156,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2193,10 +2193,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2223,10 +2223,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2253,10 +2253,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2283,10 +2283,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitCostOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2318,10 +2318,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCostOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2344,10 +2344,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2374,10 +2374,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCostOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2404,10 +2404,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitDeviceOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2439,10 +2439,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitDeviceOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2468,10 +2468,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2498,10 +2498,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitDeviceOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2528,10 +2528,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2562,10 +2562,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2589,10 +2589,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2653,10 +2653,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AssignmentOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2688,10 +2688,10 @@ export interface paths {
             "application/json": components["schemas"]["AssignmentOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2715,10 +2715,10 @@ export interface paths {
             "application/json": components["schemas"]["AssignmentOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2738,10 +2738,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2767,10 +2767,10 @@ export interface paths {
             "application/json": components["schemas"]["AssignmentOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2805,10 +2805,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2835,10 +2835,10 @@ export interface paths {
             "application/json": components["schemas"]["ContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2862,10 +2862,10 @@ export interface paths {
             "application/json": components["schemas"]["ContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2895,10 +2895,10 @@ export interface paths {
             "application/json": components["schemas"]["ContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2925,10 +2925,10 @@ export interface paths {
             "application/json": components["schemas"]["Person"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2967,19 +2967,19 @@ export interface paths {
         /** The request retires a user, and whoever asks is no Admin. */
         403: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** A linked record that is not retired is not said in `linked`: `errors` name `linked.user`, `linked.contact` and `linked.operators`, and `depends_on` lists each record that was not said. Or the version is stale, the account is retired already, or no Admin would be left. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** `linked` says something of a record that is not linked or is retired already, or keeps the user or an operator of a contact that is retired. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3003,10 +3003,10 @@ export interface paths {
             "application/json": components["schemas"]["ContactUses"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3044,10 +3044,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CoverageOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3082,10 +3082,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ContractOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3115,10 +3115,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3142,10 +3142,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3174,10 +3174,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3208,10 +3208,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ContractContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3244,10 +3244,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3273,10 +3273,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3303,10 +3303,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3346,10 +3346,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CoverageOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3383,10 +3383,10 @@ export interface paths {
             "application/json": components["schemas"]["CoverageOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3413,10 +3413,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3446,10 +3446,10 @@ export interface paths {
             "application/json": components["schemas"]["CoverageOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3489,10 +3489,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractRenewed"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3523,10 +3523,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3554,10 +3554,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractTerm"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3609,10 +3609,10 @@ export interface paths {
             "application/json": components["schemas"]["CountryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3638,10 +3638,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3670,10 +3670,10 @@ export interface paths {
             "application/json": components["schemas"]["CountryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3712,10 +3712,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_DeviceGroupOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3747,10 +3747,10 @@ export interface paths {
             "application/json": components["schemas"]["DeviceGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3786,10 +3786,10 @@ export interface paths {
             "application/json": components["schemas"]["DeletedMany"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3815,10 +3815,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_DeviceGroupOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3852,10 +3852,10 @@ export interface paths {
             "application/json": components["schemas"]["GroupsRegistered"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3889,10 +3889,10 @@ export interface paths {
             "application/json": components["schemas"]["RetiredMany"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3916,10 +3916,10 @@ export interface paths {
             "application/json": components["schemas"]["DeviceGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3945,10 +3945,10 @@ export interface paths {
             "application/json": components["schemas"]["DeviceGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3975,10 +3975,10 @@ export interface paths {
             "application/json": components["schemas"]["HostedList"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4012,10 +4012,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_MemberOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4052,10 +4052,10 @@ export interface paths {
             "application/json": components["schemas"]["MemberOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4091,10 +4091,10 @@ export interface paths {
             "application/json": components["schemas"]["MemberOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4121,10 +4121,10 @@ export interface paths {
             "application/json": components["schemas"]["Resolution"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4163,13 +4163,13 @@ export interface paths {
         /** Items run on it: each is in `depends_on`, to be given another host or retired first. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4193,10 +4193,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4223,10 +4223,10 @@ export interface paths {
             "text/csv": unknown;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4257,10 +4257,10 @@ export interface paths {
             "application/zip": unknown;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4293,10 +4293,10 @@ export interface paths {
             "application/json": unknown;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4325,10 +4325,10 @@ export interface paths {
             "application/json": components["schemas"]["LeftOutList"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4391,10 +4391,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ExternalIdOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4425,10 +4425,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalIdOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4452,10 +4452,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalIdOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4478,10 +4478,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4507,10 +4507,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalIdOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4545,10 +4545,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ExternalSystemOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4579,10 +4579,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalSystemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4606,10 +4606,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalSystemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4635,10 +4635,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalSystemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4669,10 +4669,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalSystemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4711,10 +4711,10 @@ export interface paths {
             "application/json": components["schemas"]["GeographyTree"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4794,10 +4794,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ImportJobOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4857,10 +4857,10 @@ export interface paths {
             "application/json": components["schemas"]["ImportPreview"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4884,10 +4884,10 @@ export interface paths {
             "application/json": components["schemas"]["ImportJobOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4928,13 +4928,13 @@ export interface paths {
         /** It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end, or it is of a release before 0.7.0. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Rows are rejected, and `skip_rejected` is not given. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4966,10 +4966,10 @@ export interface paths {
             "application/json": components["schemas"]["ImportCreated"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5012,13 +5012,13 @@ export interface paths {
         /** The job is still `previewing`: its rows are listed once it is previewed. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5053,10 +5053,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5095,10 +5095,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ItemOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5125,10 +5125,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5170,10 +5170,10 @@ export interface paths {
             "application/json": components["schemas"]["ImportPreview"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5214,13 +5214,13 @@ export interface paths {
         /** It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end, or it is of a release before 0.7.0. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Rows are rejected, and `skip_rejected` is not given. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5256,10 +5256,10 @@ export interface paths {
             "application/json": components["schemas"]["DeletedMany"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5285,10 +5285,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ItemOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5323,10 +5323,10 @@ export interface paths {
             "application/json": components["schemas"]["RetiredMany"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5350,10 +5350,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5379,10 +5379,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5414,10 +5414,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ItemOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5450,10 +5450,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AuditEventOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5480,10 +5480,10 @@ export interface paths {
             "application/json": components["schemas"]["HostedList"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5521,10 +5521,10 @@ export interface paths {
             "application/json": components["schemas"]["DeviceGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5551,10 +5551,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5594,10 +5594,10 @@ export interface paths {
             "application/json": components["schemas"]["ReplacementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5625,10 +5625,10 @@ export interface paths {
             "application/json": components["schemas"]["Resolution"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5662,10 +5662,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5689,10 +5689,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5727,10 +5727,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5827,10 +5827,10 @@ export interface paths {
             "application/json": components["schemas"]["LifecycleRuleOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5865,10 +5865,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_LocationOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5895,10 +5895,10 @@ export interface paths {
             "application/json": components["schemas"]["LocationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5924,10 +5924,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_LocationOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5951,10 +5951,10 @@ export interface paths {
             "application/json": components["schemas"]["LocationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5980,10 +5980,10 @@ export interface paths {
             "application/json": components["schemas"]["LocationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6010,10 +6010,10 @@ export interface paths {
             "application/json": components["schemas"]["PlaceEffective"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6037,10 +6037,10 @@ export interface paths {
             "application/json": components["schemas"]["OpeningOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6067,10 +6067,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6104,10 +6104,10 @@ export interface paths {
             "application/json": components["schemas"]["LocationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6131,10 +6131,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6169,10 +6169,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_NetworkOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6199,10 +6199,10 @@ export interface paths {
             "application/json": components["schemas"]["NetworkOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6226,10 +6226,10 @@ export interface paths {
             "application/json": components["schemas"]["NetworkOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6249,10 +6249,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6278,10 +6278,10 @@ export interface paths {
             "application/json": components["schemas"]["NetworkOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6316,10 +6316,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_OperatorOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6346,10 +6346,10 @@ export interface paths {
             "application/json": components["schemas"]["OperatorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6373,10 +6373,10 @@ export interface paths {
             "application/json": components["schemas"]["OperatorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6409,10 +6409,10 @@ export interface paths {
             "application/json": components["schemas"]["OperatorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6444,10 +6444,10 @@ export interface paths {
             "application/json": components["schemas"]["OperatorAssignments"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6475,10 +6475,10 @@ export interface paths {
             "application/json": components["schemas"]["Person"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6517,19 +6517,19 @@ export interface paths {
         /** The request retires a user, and whoever asks is no Admin. */
         403: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** A linked record that is not retired is not said in `linked`: `errors` name `linked.user`, `linked.contact` and `linked.operators`, and `depends_on` lists each record that was not said. Or the version is stale, the account is retired already, or no Admin would be left. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** `linked` says something of a record that is not linked or is retired already, or keeps the user or an operator of a contact that is retired. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6564,10 +6564,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_OwnerOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6594,10 +6594,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6621,10 +6621,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6650,10 +6650,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6680,10 +6680,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_OwnerMemberOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6717,10 +6717,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerMemberOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6743,10 +6743,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6773,10 +6773,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerMemberOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6807,10 +6807,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6840,10 +6840,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_UnlistedAddress_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6881,10 +6881,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_PurchaseLineOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6908,10 +6908,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6940,10 +6940,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6982,10 +6982,10 @@ export interface paths {
             "application/json": components["schemas"]["ReceivedOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7020,10 +7020,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_PurchaseRequestOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7053,10 +7053,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseRequestOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7080,10 +7080,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseRequestOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7109,10 +7109,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseRequestOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7152,10 +7152,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_PurchaseLineOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7184,10 +7184,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7218,10 +7218,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ReferenceFileOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7260,10 +7260,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7292,10 +7292,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7319,10 +7319,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7346,10 +7346,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7375,10 +7375,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7412,10 +7412,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7443,10 +7443,10 @@ export interface paths {
             "application/json": components["schemas"]["Detached"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7476,10 +7476,10 @@ export interface paths {
             "application/octet-stream": string;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7513,10 +7513,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7551,10 +7551,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_RegionOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7581,10 +7581,10 @@ export interface paths {
             "application/json": components["schemas"]["RegionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7608,10 +7608,10 @@ export interface paths {
             "application/json": components["schemas"]["RegionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7640,10 +7640,10 @@ export interface paths {
             "application/json": components["schemas"]["RegionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7670,10 +7670,10 @@ export interface paths {
             "application/json": components["schemas"]["PlaceEffective"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7700,10 +7700,10 @@ export interface paths {
             "application/json": components["schemas"]["OpeningOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7730,10 +7730,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7764,10 +7764,10 @@ export interface paths {
             "application/json": components["schemas"]["RegionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7791,10 +7791,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7832,10 +7832,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_RegistrationOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7874,10 +7874,10 @@ export interface paths {
             "application/json": components["schemas"]["RegistrationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7901,10 +7901,10 @@ export interface paths {
             "application/json": components["schemas"]["RegistrationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7927,10 +7927,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7961,10 +7961,10 @@ export interface paths {
             "application/json": components["schemas"]["RegistrationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8019,10 +8019,10 @@ export interface paths {
             "application/json": components["schemas"]["AlertSeenOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8078,10 +8078,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityTryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8118,10 +8118,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCostsOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8164,10 +8164,10 @@ export interface paths {
             "application/json": components["schemas"]["CoverageReport"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8204,10 +8204,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_DuplicateOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8249,10 +8249,10 @@ export interface paths {
             "application/json": components["schemas"]["EndOfLifeReport"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8288,10 +8288,10 @@ export interface paths {
             "application/json": components["schemas"]["ManagementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8337,10 +8337,10 @@ export interface paths {
             "application/json": components["schemas"]["RenewalsReport"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8372,10 +8372,10 @@ export interface paths {
             "application/json": components["schemas"]["ReplacementsReport"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8413,10 +8413,10 @@ export interface paths {
             "application/json": components["schemas"]["SummaryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8462,13 +8462,13 @@ export interface paths {
         /** Admin to a group that holds an agent, each agent in `depends_on`: an agent is never Admin. Or the user is retired. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Admin to an agent, on `role`; or a role there is not. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8490,10 +8490,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8517,10 +8517,10 @@ export interface paths {
             "application/json": components["schemas"]["ServiceTokenOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8571,10 +8571,10 @@ export interface paths {
             "application/json": components["schemas"]["SettingOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8609,10 +8609,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_SiteOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8639,10 +8639,10 @@ export interface paths {
             "application/json": components["schemas"]["SiteOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8666,10 +8666,10 @@ export interface paths {
             "application/json": components["schemas"]["SiteOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8699,10 +8699,10 @@ export interface paths {
             "application/json": components["schemas"]["SiteOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8726,10 +8726,10 @@ export interface paths {
             "application/json": components["schemas"]["PlaceEffective"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8753,10 +8753,10 @@ export interface paths {
             "application/json": components["schemas"]["OpeningOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8783,10 +8783,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8817,10 +8817,10 @@ export interface paths {
             "application/json": components["schemas"]["SiteOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8844,10 +8844,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8872,10 +8872,10 @@ export interface paths {
             "application/json": components["schemas"]["StateOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8905,10 +8905,10 @@ export interface paths {
             "application/json": components["schemas"]["StateOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8930,10 +8930,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8962,10 +8962,10 @@ export interface paths {
             "application/json": components["schemas"]["StateOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9011,10 +9011,10 @@ export interface paths {
             "application/json": components["schemas"]["TagOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9036,10 +9036,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9065,10 +9065,10 @@ export interface paths {
             "application/json": components["schemas"]["TagOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9111,10 +9111,10 @@ export interface paths {
             "application/json": components["schemas"]["GroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9138,10 +9138,10 @@ export interface paths {
             "application/json": components["schemas"]["GroupDetail"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9161,10 +9161,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9190,10 +9190,10 @@ export interface paths {
             "application/json": components["schemas"]["GroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9219,13 +9219,13 @@ export interface paths {
         /** The user is an agent and the group grants Admin: an agent is never Admin. Or the user is retired. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9246,10 +9246,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9291,10 +9291,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_UserOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9325,10 +9325,10 @@ export interface paths {
             "application/json": components["schemas"]["UserCreated"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9358,10 +9358,10 @@ export interface paths {
             "text/csv": unknown;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9385,10 +9385,10 @@ export interface paths {
             "application/json": components["schemas"]["UserOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9421,10 +9421,10 @@ export interface paths {
             "application/json": components["schemas"]["UserOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9455,10 +9455,10 @@ export interface paths {
             "application/json": components["schemas"]["AccessCodeOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9495,13 +9495,13 @@ export interface paths {
         /** The account is not retired; or its contact is retired and is not brought back with it, the contact named on `linked.contact`; or it is an agent whose person is retired and no other is named, on `answerable_hid`. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** A person is brought back with no `role`, or a role there is not, on `role`; or `linked` says what is not so. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9529,10 +9529,10 @@ export interface paths {
             "application/json": components["schemas"]["Person"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9570,19 +9570,19 @@ export interface paths {
         /** The request retires a user, and whoever asks is no Admin. */
         403: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** A linked record that is not retired is not said in `linked`: `errors` name `linked.user`, `linked.contact` and `linked.operators`, and `depends_on` lists each record that was not said. Or the version is stale, the account is retired already, or no Admin would be left. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** `linked` says something of a record that is not linked or is retired already, or keeps the user or an operator of a contact that is retired. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9606,10 +9606,10 @@ export interface paths {
             "application/json": components["schemas"]["ServiceTokenOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9639,10 +9639,10 @@ export interface paths {
             "application/json": components["schemas"]["ServiceTokenCreated"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9664,10 +9664,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9705,10 +9705,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_VendorOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9735,10 +9735,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9762,10 +9762,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9791,10 +9791,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9825,10 +9825,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_VendorContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9860,10 +9860,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9889,10 +9889,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9919,10 +9919,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9955,10 +9955,10 @@ export interface paths {
             "application/json": components["schemas"]["PortfolioOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9982,10 +9982,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -12531,9 +12531,6 @@ export interface components {
       /** Each HID that names no device group. */
       missing: string[];
       refused: components["schemas"]["RegisterRefused"][];
-    };
-    HTTPValidationError: {
-      detail?: components["schemas"]["ValidationError"][];
     };
     /** The answer of a health probe. */
     Health: {
@@ -16022,15 +16019,6 @@ export interface components {
       row_version: number;
       /** Another username. */
       username?: string;
-    };
-    ValidationError: {
-      ctx?: {
-        [key: string]: unknown;
-      };
-      input?: unknown;
-      loc: (string | number)[];
-      msg: string;
-      type: string;
     };
     /** A contact record to name for a vendor, in a role. */
     VendorContactAdd: {

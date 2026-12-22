@@ -3281,13 +3281,20 @@ scripts that read this:
 
 - **A count of one is said as one** (P-397), in what the command line prints and in the
   refusals of the API: "1 item is covered by CON-1", "1 address is under Crimson". Both
-  said "1 items are" and "1 addresses are". A script that matches such a text must change.
+  said "1 items are" and "1 addresses are". `hirdir admin` too: "the content of 1 file was
+  deleted". A script that matches such a text must change.
 - **`hirdir items show`** prints `do_not_renew` as `true` or `false`, as every other yes
   or no, where it printed `True` or `False`. It no longer prints `planned_location_hid`:
   the place is in `planned_location`, by its path. `--format json` is as it was (P-397).
 - **A refused row of a file** names the columns of the file (P-397). A file of circuits
   said "needs carrier_hid", and says "needs carrier". A file of capacity lines said "at
   most one of region_hid and site_hid", and says "at most one of region and site".
+- **A place that is not there** is refused on the command line as `place: no region, site or
+  location Nowhere`. The line said `root:`, which nobody typed (P-397).
+- **`contract/openapi.json`** says of each refusal what the API sends:
+  the problem document `Problem`, as `application/problem+json`. It said that a `422` was
+  `HTTPValidationError`, which is gone from it (P-397). The API answers as it did. Make a
+  client that is generated from the document again.
 
 Going back to 0.9.32 needs no backup, because the schema is the same:
 
