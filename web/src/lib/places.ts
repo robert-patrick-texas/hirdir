@@ -164,9 +164,7 @@ export function treeQuery(
  * can be added to the filter.
  */
 export function itemsNowhere(view: TreeView): string | null {
-  const path = itemsAndCondition(view.filter, "location:empty:true");
-  if (path === null) return null;
-  return `${path}${view.includeArchived ? "&archived=1" : ""}${view.includeDrafts ? "&drafts=1" : ""}`;
+  return itemsAndCondition(view.filter, "location:empty:true", view);
 }
 
 /** One row of the tree as a page shows it: a place, and how far in it stands. */

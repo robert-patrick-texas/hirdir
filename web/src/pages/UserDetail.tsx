@@ -602,8 +602,8 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
             hid={contact.hid}
             fields={["name", "email", "phone", "phone2"]}
             submitLabel="Save on the contact"
-            onSaved={() => {
-              setDone(saved(`Contact ${contact.name}`));
+            onSaved={(now) => {
+              setDone(saved(`Contact ${now.name}`));
               reload();
             }}
           />

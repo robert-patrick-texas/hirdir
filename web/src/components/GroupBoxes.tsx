@@ -2,8 +2,8 @@
 // is, with the roles the group grants; ticking it puts the user in the group at once,
 // and unticking takes the user out, each by its own request, as the page of the group
 // does. A refusal is said beside the box, which goes back to what the server holds. A
-// box pressed again while its request is out sends nothing more. A group deleted since
-// the page was read is said so, by its name, and its box taken away.
+// box pressed again while its request is out sends nothing more, and says so (0.9.33, P-397). A
+// group deleted since the page was read is said so, by its name, and its box taken away.
 
 import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -135,7 +135,10 @@ function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) 
   const [asking, setAsking] = useState(false);
 
   async function toggle(next: boolean, asked = false) {
-    if (out.current) return;
+    if (out.current) {
+      action.holdBack(false);
+      return;
+    }
     if (!next && leaves !== null && !asked) {
       setAsking(true);
       return;
@@ -157,7 +160,10 @@ function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) 
 
   // Someone else took the user out already: what was asked for is so (P-397).
   const already = action.error?.status === 404 && action.error.removal && !member;
-  const refusal = action.error && !action.error.aborted && !already ? action.error.message : "";
+  // 0.9.33: while its change is out, all there is to say is of a press that was not sent (P-397).
+  const early = wanted === null ? null : action.error;
+  const refused = action.error && !action.error.aborted && !already && !early;
+  const refusal = refused ? action.error?.message : "";
   return (
     <div className="choice group-box" data-group={group.name} aria-busy={wanted !== null}>
       <input
@@ -178,6 +184,7 @@ function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) 
       </span>
       {wanted !== null && <UnderWay words={wanted ? " Adding…" : " Removing…"} inline />}
       {already && <span className="muted">{ALREADY_REMOVED}</span>}
+      <Problem error={early} />
       {refusal && (
         <p className="field-error" id={`${id}-error`}>
           {member

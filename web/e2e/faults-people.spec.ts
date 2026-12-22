@@ -9,6 +9,7 @@ import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
 import { openUser, putAway } from "./retiredSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { createAccount, expectClean, mark, test, titled } from "./support";
 
@@ -329,7 +330,7 @@ test("an Admin who resets their own code keeps it in view until Done, and Disabl
   await expectClean(page, seen, ["401 GET", "401 GET"]);
 });
 
-test("Audit and Users: the boxes say what the list shows after Back, and from the menu", async ({
+test("Audit, Users and Files: the boxes say what the list shows after Back, and from the menu", async ({
   page,
   account,
 }) => {
@@ -364,6 +365,19 @@ test("Audit and Users: the boxes say what the list shows after Back, and from th
   await page.goBack();
   await expect(page).not.toHaveURL(/q=/);
   await expect(search).toHaveValue("");
+
+  await page.goto("./admin/files");
+  const holds = page.getByLabel("Title holds");
+  const form = page.getByLabel("Form", { exact: true });
+  await holds.fill(suffix);
+  await form.selectOption({ label: "Links" });
+  await holds.press("Enter");
+  await expect(page).toHaveURL(/title=/);
+  await settled();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/title=/);
+  await expect(holds).toHaveValue("");
+  await expect(form).toHaveValue("");
   await expectClean(page, seen);
 });
 
@@ -591,5 +605,115 @@ test("Items of this owner opens those that have the owner from their group too",
   await page.goto(`./owners/${owner.hid}`);
   await page.getByRole("link", { name: "Items of this owner" }).click();
   await expect(page.getByTestId("grid-total")).toHaveText("2 items");
+  await expectClean(page, seen);
+});
+
+test("a tag, a country and a contact that get a new name are said to be saved by it", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  await make(request, headers, "/tags", { label: `old-${suffix}` });
+  const kim = await createAccount(request, `e2e-${suffix}-named`, "viewer", {
+    name: titled(`Kim ${suffix}`),
+  });
+  madeAccounts.push(kim.hid);
+  // One of the codes that ISO 3166-1 keeps for private use, that the list does not hold.
+  const listed = await request.get("./api/v1/countries", { headers });
+  const held = ((await listed.json()) as Array<{ code: string }>).map((one) => one.code);
+  const code = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
+    .map((letter) => `X${letter}`)
+    .find((one) => !held.includes(one));
+  const land = await make(request, headers, "/countries", { code, name: `Old Land ${suffix}` });
+  const { seen, settled } = await open(page, account);
+
+  await page.goto("./admin/tags");
+  await page.getByRole("button", { name: `Edit the tag old-${suffix}` }).click();
+  const label = page.getByTestId("tag-form").getByLabel("Label (required)");
+  await label.fill(`new-${suffix}`);
+  await label.press("Enter");
+  await expect(page.getByText(`Tag new-${suffix} saved.`)).toBeVisible();
+
+  await page.goto("./admin/choices?list=countries");
+  const row = page.getByRole("row").filter({ hasText: `Old Land ${suffix}` });
+  await row.getByRole("button", { name: /^(Edit|Change)/ }).click();
+  const name = page.getByTestId("country-form").getByLabel("Name (required)");
+  await name.fill(`New Land ${suffix}`);
+  await name.press("Enter");
+  await expect(page.getByText(`New Land ${suffix} saved.`)).toBeVisible();
+  const gone = await request.delete(`./api/v1/countries/${land.hid}`, { headers });
+  expect(gone.status()).toBe(204);
+
+  await openUser(page, kim);
+  const person = page.locator('section[aria-labelledby="person-details"]');
+  await settled();
+  await person.getByLabel("Name (required)").fill(titled(`Sam ${suffix}`));
+  await person.getByRole("button", { name: "Save on the contact" }).click();
+  await expect(page.getByText(`Contact ${titled(`Sam ${suffix}`)} saved.`)).toBeVisible();
+  await expectClean(page, seen);
+});
+
+test("the box of a group pressed again while its change is out is not sent, and says so", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const team = await make(request, headers, "/user-groups", { name: `${suffix}-again` });
+  const kim = await createAccount(request, `e2e-${suffix}-again`, "viewer");
+  madeAccounts.push(kim.hid);
+  const { seen, settled } = await open(page, account);
+  await openUser(page, kim);
+  const box = region(page, "Groups").locator(`[data-group="${suffix}-again"]`);
+  await expect(box).toBeVisible();
+  await settled();
+  const path = new RegExp(`/api/v1/user-groups/${team.hid}/members/`);
+  const adding = await hold(page, "PUT", path);
+  await box.getByRole("checkbox").click();
+  await expect(box).toContainText("Adding…");
+  await box.getByRole("checkbox").click();
+  await expect(box.locator(".alert-warn")).toHaveText(
+    "Not sent: another change is under way. Try again.",
+  );
+  await expect(box.locator(".field-error")).toHaveCount(0);
+  adding();
+  await expect(box).not.toContainText("Adding…");
+  await expect(box.locator(".alert")).toHaveCount(0);
+  await expect(box.getByRole("checkbox")).toBeChecked();
+  expect(adding.asked()).toBe(1);
+  await expectClean(page, seen);
+});
+
+test("the addresses not in the lists, fewer than they were, show their last page", async ({
+  page,
+  account,
+}) => {
+  const { seen } = await open(page, account);
+  // The server's list: 101 values, and 100 once somebody has put the last one right.
+  let past = false;
+  await page.route(/\/api\/v1\/places\/unlisted-addresses\?/, async (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+    const items = Array.from({ length: offset === 0 ? 100 : 0 }, (_, at) => ({
+      hid: `made-up-${at}`,
+      field: "country",
+      level: "site",
+      name: `Site ${at}`,
+      path: `Region > Site ${at}`,
+      record_status: "active",
+      set: "street",
+      value: "Nowhere",
+    }));
+    const total = offset === 0 && !past ? 101 : 100;
+    if (offset > 0) past = true;
+    await route.fulfill({ json: { items, total, limit: 100, offset } });
+  });
+  await page.goto("./admin/choices?list=countries");
+  const part = page.getByTestId("unlisted-addresses");
+  await expect(part.getByTestId("unlisted-row")).toHaveCount(100);
+  await part.getByRole("button", { name: "Next" }).click();
+  await expect.poll(() => past).toBe(true);
+  await expect(part.getByTestId("unlisted-row")).toHaveCount(100);
   await expectClean(page, seen);
 });

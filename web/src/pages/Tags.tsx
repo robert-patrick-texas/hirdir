@@ -186,9 +186,9 @@ export function Tags() {
                     <FormRow of={tag.hid} columns={5}>
                       <TagForm
                         tag={tag}
-                        onSaved={() => {
+                        onSaved={(now) => {
                           close(tag.hid, true);
-                          changed(saved(`Tag ${tag.label}`));
+                          changed(saved(`Tag ${now.label}`));
                         }}
                         onClose={() => close(tag.hid)}
                         onReload={tags.reload}
@@ -215,7 +215,8 @@ export function Tags() {
 
 interface TagFormProps {
   tag: Tag;
-  onSaved: () => void;
+  /** Given the tag as it was saved: it is said by its new label (P-397). */
+  onSaved: (now: Tag) => void;
   onClose: () => void;
   onReload: () => void;
   onRemoved: Removed["heard"];

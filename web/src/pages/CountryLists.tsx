@@ -322,9 +322,9 @@ export function CountriesList({ mayEdit }: ListProps) {
                               body,
                             })
                           }
-                          onSaved={() => {
+                          onSaved={(now) => {
                             close(country.hid, true);
-                            changed(saved(country.name));
+                            changed(saved(now.name));
                           }}
                           onClose={() => close(country.hid)}
                           onReload={countries.reload}
@@ -541,9 +541,9 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
                             body,
                           })
                         }
-                        onSaved={() => {
+                        onSaved={(now) => {
                           close(state.hid, true);
-                          changed(saved(state.name));
+                          changed(saved(now.name));
                         }}
                         onClose={() => close(state.hid)}
                         onReload={states.reload}
@@ -579,7 +579,8 @@ interface RowEditProps<R extends { hid: string; row_version: number }> {
   specs: readonly FieldSpec[];
   record: R;
   save: (body: { row_version: number; code?: string; name?: string }) => Promise<R>;
-  onSaved: () => void;
+  /** Given the record as it was saved: it is said by its new name (P-397). */
+  onSaved: (now: R) => void;
   onClose: () => void;
   onReload: () => void;
   onRemoved: Removed["heard"];
@@ -713,7 +714,8 @@ export function UnlistedAddresses({ turn, ready }: { turn: number; ready: boolea
               </tbody>
             </table>
           </div>
-          {page.total > UNLISTED_PAGE && (
+          {/* 0.9.33: past the end, the Pager goes to the last page (P-397). */}
+          {(page.total > UNLISTED_PAGE || offset > 0) && (
             <Pager
               total={page.total}
               limit={UNLISTED_PAGE}

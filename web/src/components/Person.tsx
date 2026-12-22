@@ -195,8 +195,8 @@ interface ContactChangesProps {
   fields: readonly PersonField[];
   /** What the change is called, as the button says it. */
   submitLabel: string;
-  /** The contact was changed: the page reads what shows it again. */
-  onSaved: () => void;
+  /** The contact was changed, to `now`: the page reads what shows it again. */
+  onSaved: (now: Contact) => void;
 }
 
 /**
@@ -230,9 +230,9 @@ export function ContactChanges({ hid, fields, submitLabel, onSaved }: ContactCha
         save={(body) =>
           api.request("patch", "/api/v1/contacts/{hid}", { path: { hid: record.hid }, body })
         }
-        onSaved={() => {
+        onSaved={(now) => {
           contact.reload();
-          onSaved();
+          onSaved(now);
         }}
         onReload={contact.reload}
         submitLabel={submitLabel}
