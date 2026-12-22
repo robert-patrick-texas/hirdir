@@ -5576,7 +5576,11 @@ renewals report and of circuit costs take the short form only, as before.
 The server may refuse such a filter, as one that names a field that no item has. The filter
 box then says why, once, and the keyboard goes to it. The figures and the lists of the
 view before stay, and their links lead by that view. So it is with the days of a report and
-with the year of circuit costs (P-396).
+with the year of circuit costs (P-396). The filter box above a list does the same (P-397). It
+keeps the text to be mended, and says why the server refused it. The list goes back to the
+filter before it, which is what Copy, Export, Bulk edit and the next visit then take. A list
+opened by a link with such a filter asks for no row until its box holds another. What the
+server says of the filter of a column is said above the rows, with Try again.
 
 0.9.23: the keyboard's focus is not lost to the page where Save, Apply or Resume takes
 its own button away (P-360). After Save in the form of a record it stays in the field

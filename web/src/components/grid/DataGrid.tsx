@@ -76,6 +76,7 @@ import {
 import { gridFilter, gridSort, type ListRequest, sortModelOf } from "../../lib/gridQuery";
 import { type GridLayout, GridStore, mergeLayout, withoutFilters } from "../../lib/gridStore";
 import { askAgain, hearAskAgain, toApiError } from "../../lib/hooks";
+import { saidAtBoxes } from "../../lib/problems";
 import { useSite } from "../../lib/product";
 import { shiftRange, unreadText, withCount } from "../../lib/selection";
 import { browserStorage } from "../../lib/session";
@@ -339,6 +340,10 @@ export function DataGrid<T>(props: DataGridProps<T>) {
     const read = parseFilter(start.short, quick);
     return read.ok ? "" : read.error;
   });
+  // The text in force that the server refused, where no text before it was answered (P-397).
+  const [refusedShort, setRefusedShort] = useState<string | null>(null);
+  // The text and the column filters that the rows on show were read for.
+  const answered = useRef<{ short: string; columns: string } | null>(null);
   const [includeArchived, setIncludeArchived] = useState(start.includeArchived);
   const [includeDrafts, setIncludeDrafts] = useState(start.includeDrafts);
   const [includeMinor, setIncludeMinor] = useState(start.includeMinor || minor?.start === true);
@@ -681,7 +686,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   const shortNode = parsed.ok ? parsed.filter : null;
   // While the text in force cannot be read, no row is asked for: not every row under
   // text that was not understood, for a count, a selection or an export to act on.
-  const readable = parsed.ok;
+  const readable = parsed.ok && short !== refusedShort;
   // The filter of the switch that is off. Read when the grid is made, as the columns are.
   const [without] = useState(() => minor?.without ?? null);
   const leftOut = includeMinor ? null : without;
@@ -697,6 +702,40 @@ export function DataGrid<T>(props: DataGridProps<T>) {
       within,
     }),
     [readable, shortNode, leftOut, includeArchived, includeDrafts, reloadKey, turn, within],
+  );
+  /** The rows of the text in force were read: the text that the list goes back to. */
+  const wasAnswered = useEffectEvent((filterModel: unknown) => {
+    answered.current = { short, columns: JSON.stringify(filterModel) };
+  });
+  /**
+   * Whether the server refused what the filter box holds, and the box now says so (P-397).
+   * The text stays in the box, to be mended, and the list goes back to the text before it.
+   * Where there is none, as for a link, no row is asked for, as for text that cannot be
+   * read. A refusal that a column's filter may have brought is said above the rows.
+   */
+  const refusedAtBox = useEffectEvent(
+    (refusal: ApiError, filterModel: Record<string, unknown>, api: GridApi<T>): boolean => {
+      const said = saidAtBoxes(refusal, ["filter"])?.filter;
+      if (said === undefined || shortFilter === undefined || shortNode === null) return false;
+      const before = answered.current;
+      // The same text was answered before: it is not what is refused now.
+      if (before?.short === short) return false;
+      const otherColumns = before?.columns !== JSON.stringify(filterModel);
+      if (otherColumns && gridFilter(query, filterModel) !== null) return false;
+      setShortError(said);
+      if (before === null) {
+        setRefusedShort(short);
+        return true;
+      }
+      setShort(before.short);
+      saveLayout(api, {
+        short: before.short,
+        includeArchived,
+        includeDrafts,
+        includeMinor: minorChosen.current,
+      });
+      return true;
+    },
   );
   useEffect(() => {
     // A grid being made again for other columns is destroyed before this runs, in the
@@ -748,6 +787,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
           (page) => {
             if (controller.signal.aborted) return;
             pending.delete(letGo);
+            wasAnswered(params.filterModel);
             setError(null);
             setTotal(page.total);
             listTotal.current = page.total;
@@ -768,9 +808,11 @@ export function DataGrid<T>(props: DataGridProps<T>) {
           (thrown: unknown) => {
             if (controller.signal.aborted) return;
             pending.delete(letGo);
-            setError(toApiError(thrown));
-            setTotal(null);
             params.failCallback();
+            const refusal = toApiError(thrown);
+            if (refusedAtBox(refusal, params.filterModel, grid)) return;
+            setError(refusal);
+            setTotal(null);
           },
         );
       },
@@ -838,6 +880,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
       return;
     }
     setShortError("");
+    setRefusedShort(null);
     setShort(text.trim());
     setDraft(text.trim());
     if (grid) {
@@ -886,6 +929,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   function resetLayout() {
     store.clear(id);
     setShortError("");
+    setRefusedShort(null);
     setShort("");
     setDraft("");
     setIncludeArchived(false);
