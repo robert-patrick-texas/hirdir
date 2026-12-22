@@ -102,7 +102,7 @@ export function TableExports({ turn }: { turn: number }) {
   const everything = FORMATS.map((format) => keyOf("all", format));
 
   return (
-    <section className="panel table-exports" aria-labelledby="import-tables">
+    <section className="panel t-panel table-exports" aria-labelledby="import-tables">
       <h2 id="import-tables">What can be loaded and exported</h2>
       <p className="hint" data-testid="export-tables-said">
         {tablesText(rows)}, in the order their files load. Each exports whole, as its import reads

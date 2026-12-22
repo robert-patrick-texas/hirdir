@@ -120,7 +120,7 @@ export function Geography() {
           <FindPlace search={search} retired={view.includeArchived} />
           {mayEdit && !adding && (
             <p className="actions">
-              <button type="button" className="primary" onClick={() => setAdding(true)}>
+              <button type="button" className="t-primary" onClick={() => setAdding(true)}>
                 New region
               </button>
             </p>
@@ -341,7 +341,9 @@ function PlaceRow({ node, depth, search, chosen, choices, toggle }: PlaceRowProp
         <Link to={{ pathname: placePath(node.level, node.hid), search }}>{node.name}</Link>
         {node.code && <span className="muted"> {node.code}</span>}
         {node.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, node.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, node.record_status)}
+          </span>
         )}
         {node.planned > 0 && (
           <span

@@ -10,6 +10,7 @@ import { api, type Schemas } from "../api";
 import { listed, plural } from "../lib/format";
 import { useAction } from "../lib/hooks";
 import { useSystems } from "../lib/lists";
+import { NOTICE } from "../lib/notice";
 import { fieldErrors } from "../lib/problems";
 import {
   askedToLetGo,
@@ -53,7 +54,7 @@ export function RegisterGroups({ rows, onDone }: RegisterGroupsProps) {
   const systems = useSystems();
   if (systems.data) return <Panel rows={rows} onDone={onDone} systems={systems.data} />;
   return (
-    <section className="panel" data-testid="register-groups">
+    <section className="panel t-panel" data-testid="register-groups">
       <Problem error={systems.error} />
       {!systems.error && <UnderWay words={LOADING} />}
       <p className="actions">
@@ -110,7 +111,7 @@ function Panel({ rows, onDone, systems }: PanelProps) {
 
   return (
     <section
-      className="panel"
+      className="panel t-panel"
       aria-labelledby="register-groups"
       data-testid="register-groups"
       ref={section}
@@ -140,7 +141,7 @@ function Panel({ rows, onDone, systems }: PanelProps) {
         <p className="actions">
           <button
             type="button"
-            className="primary"
+            className="t-primary"
             disabled={!ready || takes.length === 0}
             onClick={() => send("register")}
           >
@@ -186,7 +187,7 @@ function Answer({ lines, answer }: Outcome) {
   const { refused, missing } = answer;
   return (
     <div
-      className={`alert ${refused.length + missing.length > 0 ? "alert-info" : "alert-ok"}`}
+      className={refused.length + missing.length > 0 ? NOTICE.info : NOTICE.ok}
       data-testid="register-groups-outcome"
     >
       {lines.map((line) => (

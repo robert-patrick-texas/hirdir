@@ -11,6 +11,7 @@ import { ApiError } from "../api/client";
 import { useAuth } from "../auth";
 import { itemName, plural } from "../lib/format";
 import { useAction, useLoad } from "../lib/hooks";
+import { NOTICE } from "../lib/notice";
 import {
   countOf,
   type DeletedMany,
@@ -160,7 +161,7 @@ function RetireAsk({ kind, hids, onDone, onCancel }: AskProps) {
           {answer && count === 0 ? "Close" : "Cancel"}
         </button>
         {!(answer && count === 0) && (
-          <button type="button" className="danger" onClick={go} disabled={action.busy || !answer}>
+          <button type="button" className="t-danger" onClick={go} disabled={action.busy || !answer}>
             {answer ? `Retire ${countOf(kind, count)}` : "Retire"}
           </button>
         )}
@@ -301,7 +302,7 @@ function DeleteAsk({ kind, hids, onDone, onCancel }: AskProps) {
         {!(answer && count === 0) && (
           <button
             type="button"
-            className="danger"
+            className="t-danger"
             onClick={go}
             disabled={action.busy || !answer || !reasonGiven(reason)}
           >
@@ -428,7 +429,7 @@ export function RemovalOutcome({
     <div className="live" role="status" aria-live="polite">
       {outcome && (
         <div
-          className={`alert ${outcome.answer.refused.length > 0 ? "alert-info" : "alert-ok"}`}
+          className={outcome.answer.refused.length > 0 ? NOTICE.info : NOTICE.ok}
           data-testid="removal-outcome"
         >
           {outcome.what === "retire" ? (
@@ -687,7 +688,7 @@ export function DeleteRecord({ kind, hid, name }: DeleteRecordProps) {
       <p className="actions">
         <button
           type="button"
-          className="danger"
+          className="t-danger"
           onClick={() => {
             setOutcome(null);
             setAsked(true);

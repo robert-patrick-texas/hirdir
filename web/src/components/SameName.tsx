@@ -1,6 +1,7 @@
 // 0.9.17: a name another contact has, said with how a file tells them apart (P-315).
 
 import { Link } from "react-router";
+import { NOTICE } from "../lib/notice";
 import { namedAddress, sameNameWords, type Whose } from "../lib/sameName";
 
 /**
@@ -12,7 +13,7 @@ export function SameName({ name, others, whose }: { name: string; others: number
   const words = sameNameWords(name, others, whose);
   if (words === null) return null;
   return (
-    <p className="alert alert-info" data-testid="same-name">
+    <p className={NOTICE.info} data-testid="same-name">
       {words} <Link to={namedAddress(name)}>The contacts named {name}</Link>
     </p>
   );

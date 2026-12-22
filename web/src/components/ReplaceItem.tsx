@@ -265,7 +265,7 @@ export function ReplaceItem({
   const ready = reason !== "" && (how === WITH_NEW || chosen !== null) && !waits;
   const comingRefused = COMING_FIELDS.map((field) => refused[field]).filter(Boolean);
   return (
-    <section className="panel replace-item" aria-labelledby={`replace-${item.hid}`}>
+    <section className="panel t-panel replace-item" aria-labelledby={`replace-${item.hid}`}>
       <h3 id={`replace-${item.hid}`}>Replace {name}</h3>
       <p className="hint">
         Both records stay, linked by the replacement. The item that takes the place gets the current
@@ -480,7 +480,7 @@ export function ReplaceItem({
           disabled={action.busy}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !ready}>
+          <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             Replace
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>
@@ -542,7 +542,7 @@ export function ReplaceMember({ itemHid, seen, onReplaced, onCancel }: ReplaceMe
   );
   if (!item.data) {
     return (
-      <section className="panel replace-item">
+      <section className="panel t-panel replace-item">
         <Problem error={item.error} />
         {!item.error && <UnderWay words="Reading the item…" />}
         <p className="actions">

@@ -28,6 +28,7 @@ import { Keys, withKey } from "../lib/idempotency";
 import { keyboardLost } from "../lib/keyboard";
 import { WATCH_HINT, WATCHES } from "../lib/lifecycle";
 import { useOwnerOptions, useSystems, useTags } from "../lib/lists";
+import { NOTICE } from "../lib/notice";
 import { choiceOptions, SETTABLE_STATUSES } from "../lib/options";
 import type { FormValue, Option } from "../lib/patch";
 import { entrySeen } from "../lib/pick";
@@ -418,7 +419,12 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
       : `all ${plural(count, "item")} that match the filter`;
 
   return (
-    <section className="panel" aria-labelledby="bulk-edit" data-testid="bulk-edit" ref={panel}>
+    <section
+      className="panel t-panel"
+      aria-labelledby="bulk-edit"
+      data-testid="bulk-edit"
+      ref={panel}
+    >
       <h2 id="bulk-edit">Bulk edit</h2>
       <Problem error={owners.error ?? tags.error ?? systems.error} />
       {!preview && (
@@ -428,9 +434,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
             they are.
           </p>
           {whole && (
-            <p className="alert alert-info">
-              No filter is set, so this is every item the grid shows.
-            </p>
+            <p className={NOTICE.info}>No filter is set, so this is every item the grid shows.</p>
           )}
           <Problem error={error} shown={names} />
           <div className="inline">
@@ -554,7 +558,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
             )}
           </div>
           <p className="actions">
-            <button type="submit" className="primary" disabled={busy || built.empty}>
+            <button type="submit" className="t-primary" disabled={busy || built.empty}>
               Preview the change
             </button>
             <button type="button" onClick={onClose} disabled={busy}>

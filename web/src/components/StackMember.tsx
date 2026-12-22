@@ -319,7 +319,7 @@ function JoinStack({
     );
   }
   return (
-    <section className="panel join-stack" aria-labelledby="join-stack">
+    <section className="panel t-panel join-stack" aria-labelledby="join-stack">
       <h3 id="join-stack">Join a stack</h3>
       <form onSubmit={join} className="stack" noValidate>
         <Problem error={action.error} shown={fields} />
@@ -376,7 +376,7 @@ function JoinStack({
         <p className="actions">
           <button
             type="submit"
-            className="primary"
+            className="t-primary"
             // 0.9.8: not while the box would leave it with nothing to know it by (P-243).
             disabled={action.busy || stack === null || (row.drop === true && hostAlone)}
           >

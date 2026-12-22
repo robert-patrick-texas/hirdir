@@ -298,7 +298,7 @@ function SettingsTable(props: SettingsTableProps) {
                   {setting.is_default ? (
                     "At its default"
                   ) : (
-                    <span className="badge badge-plain">Set here</span>
+                    <span className="badge t-badge">Set here</span>
                   )}
                 </td>
                 <td className="prose">{setting.meaning}</td>
@@ -522,7 +522,7 @@ function SettingForm({ setting, onChanged, onDefault, onClose, onReload }: Setti
   return (
     <section
       id={sectionId}
-      className="panel"
+      className="panel t-panel"
       aria-labelledby={headingId}
       data-testid="setting-form"
     >
@@ -622,7 +622,7 @@ function SettingForm({ setting, onChanged, onDefault, onClose, onReload }: Setti
           />
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="t-primary" disabled={action.busy}>
             Set
           </button>
           <button type="button" disabled={action.busy || setting.is_default} onClick={onDefault}>

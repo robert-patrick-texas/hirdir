@@ -309,7 +309,7 @@ export function Agreements() {
         switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New agreement
           </button>
         )}
@@ -420,7 +420,11 @@ export function AgreementDetail() {
                   · set by hand: each contract covers by its own status
                 </span>
                 {record.lapsed && (
-                  <span className="badge" data-testid="lapsed" title={LAPSED_NOTE}>
+                  <span
+                    className="badge t-badge t-attention"
+                    data-testid="lapsed"
+                    title={LAPSED_NOTE}
+                  >
                     Lapsed
                   </span>
                 )}
@@ -659,7 +663,7 @@ function AgreementContracts({
       {found.loading && !found.data && <UnderWay words={LOADING} />}
       {found.data && rows.length === 0 && <p className="muted">No contract in it yet.</p>}
       {found.data && !holdsAll && (
-        <p className="warning">
+        <p className="warning t-message t-warning">
           It groups more contracts than this list shows.{" "}
           <Link to={contractsOfPath(agreement.hid)}>All of them, in the grid of contracts</Link>.
         </p>
@@ -716,7 +720,7 @@ function AgreementContracts({
                   <th scope="row">
                     <Link to={contractPath(contract.hid)}>{contract.number}</Link>
                     {contract.record_status !== "active" && (
-                      <span className="badge">
+                      <span className="badge t-badge t-attention">
                         {optionLabel(RECORD_STATUSES, contract.record_status)}
                       </span>
                     )}
@@ -724,7 +728,11 @@ function AgreementContracts({
                   <td data-status={contract.status}>
                     {optionLabel(CONTRACT_STATUSES, contract.status)}
                     {contract.lapsed && (
-                      <span className="badge" data-mark="lapsed" title={LAPSED_NOTE}>
+                      <span
+                        className="badge t-badge t-attention"
+                        data-mark="lapsed"
+                        title={LAPSED_NOTE}
+                      >
                         Lapsed
                       </span>
                     )}
@@ -758,7 +766,7 @@ function AgreementContracts({
                               <>
                                 {" "}
                                 <span
-                                  className="badge mark"
+                                  className="badge t-badge t-attention mark"
                                   title={
                                     value.same
                                       ? `The same as ${value.overridden}, which the agreement gives. Set here, it stays when the agreement's changes`
@@ -862,7 +870,11 @@ function AgreementRenew(props: AgreementRenewProps) {
     <fieldset className="stack" data-testid="renew-members">
       <legend>The contracts that share its period</legend>
       {unread ? (
-        <div className="warning" role="status" data-testid="renew-members-unread">
+        <div
+          className="warning t-message t-warning"
+          role="status"
+          data-testid="renew-members-unread"
+        >
           <p>Could not read the contracts. The renewal asks about each of them.</p>
           <p>
             <button type="button" onClick={onReadAgain}>
@@ -887,7 +899,11 @@ function AgreementRenew(props: AgreementRenewProps) {
             {MEMBER_CHOICES.map((one) => `${one.label}: ${one.about}`).join(" ")}
           </p>
           {confirming > 0 && (
-            <p className="warning" data-testid="renew-members-to-confirm" data-count={confirming}>
+            <p
+              className="warning t-message t-warning"
+              data-testid="renew-members-to-confirm"
+              data-count={confirming}
+            >
               {plural(confirming, "member still says", "members still say")} Renewal pending or
               Expired: set Active for each that moves forward with the new term.
             </p>
@@ -1009,7 +1025,7 @@ function AgreementRenew(props: AgreementRenewProps) {
                       {optionLabel(CONTRACT_STATUSES, draft.current)}
                       {toConfirm(draft) && (
                         <span
-                          className="badge"
+                          className="badge t-badge t-attention"
                           data-mark="to-confirm"
                           title="Set Active here if it moves forward with the new term: the renewal changes no status by itself"
                         >
@@ -1167,7 +1183,11 @@ function AgreementRenew(props: AgreementRenewProps) {
 function ReviewAfterRenewal(props: { members: readonly ContractRef[]; onClose: () => void }) {
   const { members, onClose } = props;
   return (
-    <div className="warning" data-testid="renewal-to-review" data-count={members.length}>
+    <div
+      className="warning t-message t-warning"
+      data-testid="renewal-to-review"
+      data-count={members.length}
+    >
       <p>{toReviewText(members.length)}</p>
       <ul className="plain-list">
         {members.map((member) => (
@@ -1221,7 +1241,7 @@ function MembersToReview(props: MembersToReviewProps) {
   return (
     <section aria-labelledby="members-to-review" data-testid="members-to-review">
       <h2 id="members-to-review">Members to review</h2>
-      <p className="warning" data-count={members.length}>
+      <p className="warning t-message t-warning" data-count={members.length}>
         {membersToReviewText(members.length)}
       </p>
       <Problem error={removed.error} />
@@ -1513,7 +1533,7 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
           <p>{RETIRED_CONTRACT_NOTE}</p>
         </ConfirmButton>
       ) : (
-        <button type="button" className="primary" disabled={busy || count === 0} onClick={run}>
+        <button type="button" className="t-primary" disabled={busy || count === 0} onClick={run}>
           Change those selected ({count})
         </button>
       )}

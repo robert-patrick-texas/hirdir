@@ -238,7 +238,7 @@ function RuleForm({ rule, states, onClose, onSaved, onReload, onRemoved }: RuleF
   }, [states, rule.state]);
 
   return (
-    <section className="panel" aria-labelledby="edit-rule" data-testid="rule-form">
+    <section className="panel t-panel" aria-labelledby="edit-rule" data-testid="rule-form">
       <h2 id="edit-rule">The rule of {rule.state}</h2>
       <EditForm<Rule, Schemas["LifecycleRulePatch"]>
         closes

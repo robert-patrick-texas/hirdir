@@ -166,7 +166,7 @@ export function CountriesList({ mayEdit }: ListProps) {
         <p className="actions">
           <button
             type="button"
-            className="primary"
+            className="t-primary"
             onClick={() => {
               setDone("");
               setAdding(true);
@@ -434,7 +434,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
         <p className="actions">
           <button
             type="button"
-            className="primary"
+            className="t-primary"
             onClick={() => {
               setDone("");
               setAdding(true);
@@ -594,7 +594,7 @@ function RowEdit<R extends { hid: string; row_version: number }>(props: RowEditP
   const { title, testId, specs, record, save, onSaved, onClose, onReload, onRemoved } = props;
   const heading = `edit-${testId}`;
   return (
-    <section className="panel" aria-labelledby={heading} data-testid={testId}>
+    <section className="panel t-panel" aria-labelledby={heading} data-testid={testId}>
       <h2 id={heading}>{title}</h2>
       <EditForm<R, { row_version: number; code?: string; name?: string }>
         closes
@@ -699,7 +699,7 @@ export function UnlistedAddresses({ turn, ready }: { turn: number; ready: boolea
                     <th scope="row">
                       <Link to={placePath(row.level, row.hid)}>{row.path}</Link>
                       {row.record_status !== "active" && (
-                        <span className="badge">
+                        <span className="badge t-badge t-attention">
                           {optionLabel(RECORD_STATUSES, row.record_status)}
                         </span>
                       )}

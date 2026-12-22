@@ -153,7 +153,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
         </p>
       )}
       {mayEdit && moving && (
-        <section className="panel" aria-labelledby="move-item">
+        <section className="panel t-panel" aria-labelledby="move-item">
           <h3 id="move-item">{parent ? "Another item, or another position" : "Put in an item"}</h3>
           <form onSubmit={save} className="stack" noValidate>
             {chosen ? (
@@ -194,7 +194,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
             <p className="actions">
               <button
                 type="submit"
-                className="primary"
+                className="t-primary"
                 disabled={action.busy || (!chosen && !(parent && positionChanged))}
               >
                 {chosen ? "Put it there" : "Save position"}
@@ -322,7 +322,7 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
                     <th scope="row">
                       <Link to={itemPath(child.hid)}>{itemName(child)}</Link>
                       {child.record_status !== "active" && (
-                        <span className="badge">{child.record_status}</span>
+                        <span className="badge t-badge t-attention">{child.record_status}</span>
                       )}
                     </th>
                     <td>
@@ -532,7 +532,7 @@ function ReplacementLine({ item, entry, choices, mayRemove, onRemoved }: Replace
           {" "}
           <button
             type="button"
-            className="danger"
+            className="t-danger"
             aria-label={`Remove ${what}`}
             onClick={() => setAsking(true)}
           >
@@ -543,7 +543,7 @@ function ReplacementLine({ item, entry, choices, mayRemove, onRemoved }: Replace
       {mayRemove && asking && (
         <form
           onSubmit={remove}
-          className="panel stack remove-replacement"
+          className="panel t-panel stack remove-replacement"
           aria-label={`Remove ${what}`}
           noValidate
         >
@@ -568,7 +568,11 @@ function ReplacementLine({ item, entry, choices, mayRemove, onRemoved }: Replace
             />
           </div>
           <p className="actions">
-            <button type="submit" className="danger" disabled={action.busy || reason.trim() === ""}>
+            <button
+              type="submit"
+              className="t-danger"
+              disabled={action.busy || reason.trim() === ""}
+            >
               Remove replacement
             </button>
             <button

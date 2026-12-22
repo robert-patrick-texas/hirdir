@@ -155,7 +155,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (token === null) return <SignIn />;
   if (!auth) {
     return (
-      <main className="center">
+      <main className="t-content center">
         <h1>{productName}</h1>
         {error && error.status !== 401 ? (
           <>

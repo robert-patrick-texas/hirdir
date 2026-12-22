@@ -106,93 +106,127 @@ export function Shell() {
       <button type="button" className="skip" onClick={() => main.current?.focus()}>
         Skip to content
       </button>
-      <header className="top">
+      <header className="top t-header">
         {/* 0.9.2: the name the site gives the product (P-168). */}
-        <Link className="brand" to="/" data-testid="brand">
+        <Link className="brand t-heading" to="/" data-testid="brand">
           {productName}
         </Link>
         <nav aria-label="Main">
           <ul>
             <li>
-              <NavLink to="/" end>
+              <NavLink className="t-tab" to="/" end>
                 Home
               </NavLink>
             </li>
             {allows(user.role, "viewer") && (
               <>
                 <li>
-                  <NavLink to="/items">Items</NavLink>
+                  <NavLink className="t-tab" to="/items">
+                    Items
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/groups">Groups</NavLink>
+                  <NavLink className="t-tab" to="/groups">
+                    Groups
+                  </NavLink>
                 </li>
                 {/* 0.8.0: circuits, and their groups under them (P-154). */}
                 <li>
                   <NavLink
                     to="/circuits"
                     className={({ isActive }) =>
-                      isActive || pathname.startsWith("/circuit-groups") ? "active" : ""
+                      isActive || pathname.startsWith("/circuit-groups") ? "t-tab active" : "t-tab"
                     }
                   >
                     Circuits
                   </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/addresses">Addresses</NavLink>
+                  <NavLink className="t-tab" to="/addresses">
+                    Addresses
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/geography">Geography</NavLink>
+                  <NavLink className="t-tab" to="/geography">
+                    Geography
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/catalog">Catalog</NavLink>
+                  <NavLink className="t-tab" to="/catalog">
+                    Catalog
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/vendors">Vendors</NavLink>
+                  <NavLink className="t-tab" to="/vendors">
+                    Vendors
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/contacts">Contacts</NavLink>
+                  <NavLink className="t-tab" to="/contacts">
+                    Contacts
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/operators">Operators</NavLink>
+                  <NavLink className="t-tab" to="/operators">
+                    Operators
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/owners">Owners</NavLink>
+                  <NavLink className="t-tab" to="/owners">
+                    Owners
+                  </NavLink>
                 </li>
                 <li>
                   <NavLink
                     to="/contracts"
                     className={({ isActive }) =>
-                      isActive || pathname.startsWith("/agreements") ? "active" : ""
+                      isActive || pathname.startsWith("/agreements") ? "t-tab active" : "t-tab"
                     }
                   >
                     Contracts
                   </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/purchases">Purchases</NavLink>
+                  <NavLink className="t-tab" to="/purchases">
+                    Purchases
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/systems">External systems</NavLink>
+                  <NavLink className="t-tab" to="/systems">
+                    External systems
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/capacity">Capacity</NavLink>
+                  <NavLink className="t-tab" to="/capacity">
+                    Capacity
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/reports">Reports</NavLink>
+                  <NavLink className="t-tab" to="/reports">
+                    Reports
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/import">Import</NavLink>
+                  <NavLink className="t-tab" to="/import">
+                    Import
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/audit">Audit</NavLink>
+                  <NavLink className="t-tab" to="/audit">
+                    Audit
+                  </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/admin">Admin</NavLink>
+                  <NavLink className="t-tab" to="/admin">
+                    Admin
+                  </NavLink>
                 </li>
               </>
             )}
             <li>
-              <NavLink to="/about">About</NavLink>
+              <NavLink className="t-tab" to="/about">
+                About
+              </NavLink>
             </li>
           </ul>
         </nav>
@@ -219,7 +253,7 @@ export function Shell() {
       <NewVersionNotice />
       {/* The renewal alert of 0.7.0 (D-179), under the header of every page. */}
       <RenewalAlert />
-      <main ref={main} tabIndex={-1}>
+      <main className="t-content" ref={main} tabIndex={-1}>
         {/* 0.9.7: a page that cannot be drawn, or fetched, says so beneath the menu bar,
             until the page moves, to another page or to the same one again (P-230). */}
         <FaultBoundary resetKey={key}>

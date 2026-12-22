@@ -23,6 +23,7 @@ import {
 } from "../lib/contracts";
 import { today } from "../lib/format";
 import { useAction } from "../lib/hooks";
+import { NOTICE } from "../lib/notice";
 import { buildPatch, type FormValue, type FormValues, formOf, read } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { amountText } from "../lib/summary";
@@ -168,19 +169,19 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
     <section aria-labelledby="renew">
       <h2 id="renew">Renew</h2>
       {record.lapsed && (
-        <p className="warning" data-testid="lapsed-note">
+        <p className="warning t-message t-warning" data-testid="lapsed-note">
           {LAPSED_NOTE}
         </p>
       )}
       {record.status === RENEWAL_PENDING && (
-        <p className="warning" data-testid="renewal-pending-note">
+        <p className="warning t-message t-warning" data-testid="renewal-pending-note">
           Renewal pending: the term of this {what} has ended and the renewal is in procurement. It
           still covers now. Go through the account manager before calling the support line. Renew it
           here to make it Active again in its new period.
         </p>
       )}
       {next && (
-        <div className="panel" data-testid="next-term" data-starts={next.starts_on}>
+        <div className="panel t-panel" data-testid="next-term" data-starts={next.starts_on}>
           <h3>The next term</h3>
           <p>
             <strong>{nextTermText(next)}.</strong> Until that day the present number and period stay
@@ -212,12 +213,12 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
       {!open && <Problem error={action.error} onReload={onReload} />}
       {!open ? (
         <p className="actions">
-          <button type="button" className="primary" onClick={begin}>
+          <button type="button" className="t-primary" onClick={begin}>
             Renew
           </button>
         </p>
       ) : (
-        <form onSubmit={submit} className="panel stack" noValidate data-testid="renew-form">
+        <form onSubmit={submit} className="panel t-panel stack" noValidate data-testid="renew-form">
           <Problem
             error={action.error}
             shown={names}
@@ -225,7 +226,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
             {...(more?.labels ? { labels: more.labels } : {})}
           />
           {problem && (
-            <div className="alert alert-error" role="alert">
+            <div className={NOTICE.error} role="alert">
               <p>{problem}</p>
             </div>
           )}
@@ -265,7 +266,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
           <p className="actions">
             <button
               type="submit"
-              className="primary"
+              className="t-primary"
               disabled={action.busy || built.changed.length === 0 || more?.ready === false}
             >
               {submitLabel}

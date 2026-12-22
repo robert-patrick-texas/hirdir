@@ -516,7 +516,7 @@ test("a setting that someone else changes after the Try is refused as stale at S
     "default_site_weight: Not saved: settings changed after this Try. Try again.",
   );
   // 0.9.27: a warning, in orange, with no second "Not saved:" above it (P-387).
-  await expect(refused).toHaveClass("alert alert-warn");
+  await expect(refused).toHaveClass(/\balert-warn\b/);
   await expect(panel.getByTestId("try-refused")).toHaveCount(0);
   await expect(refused).toHaveText(
     "default_site_weight: Not saved: settings changed after this Try. Try again.",

@@ -251,7 +251,7 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="import-file">
+    <section className="panel t-panel" aria-labelledby="import-file">
       <h2 id="import-file">Preview a file</h2>
       <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={error} shown={known} />
@@ -340,7 +340,7 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
         )}
         <Problem error={systems.error} />
         <p className="actions">
-          <button type="submit" className="primary" disabled={busy || !file}>
+          <button type="submit" className="t-primary" disabled={busy || !file}>
             Preview
           </button>
           {busy && <UnderWay words="Reading the file…" inline />}

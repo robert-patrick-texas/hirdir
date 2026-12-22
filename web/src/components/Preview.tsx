@@ -13,6 +13,7 @@ import { countText, plural } from "../lib/format";
 import { toApiError, useLoad } from "../lib/hooks";
 import { Keys, withKey } from "../lib/idempotency";
 import { keyboardLost } from "../lib/keyboard";
+import { NOTICE } from "../lib/notice";
 import {
   appliedLabel,
   appliedText,
@@ -599,7 +600,7 @@ function WhileUnderWay({ testId, children }: { testId: string; children: ReactNo
     };
   }, []);
   return (
-    <div ref={ref} className="alert alert-info" data-testid={testId}>
+    <div ref={ref} className={NOTICE.info} data-testid={testId}>
       {children}
     </div>
   );
@@ -793,7 +794,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         )}
         {job.status === "applied" && (
           <div
-            className="alert alert-ok"
+            className={NOTICE.ok}
             data-testid="preview-applied"
             data-applied={job.applied}
             data-stale={job.stale}
@@ -811,7 +812,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
           </div>
         )}
         {job.status === "stopped" && (
-          <div className="alert alert-error" data-testid="preview-stopped">
+          <div className={NOTICE.error} data-testid="preview-stopped">
             <p>
               <strong>{STOPPED_LEAD}</strong>:{" "}
               <span data-testid="apply-failure">{failureText(job.failure, NO_REASON)}</span>
@@ -824,7 +825,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
               <p className="actions">
                 <button
                   type="button"
-                  className="primary"
+                  className="t-primary"
                   onClick={() => apply(false)}
                   disabled={working}
                 >
@@ -838,7 +839,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         )}
         {job.status === "failed" && (
           <div
-            className="alert alert-error"
+            className={NOTICE.error}
             data-testid="preview-failed"
             data-whole={previewFailed(job) ? "false" : "true"}
           >
@@ -861,7 +862,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         (!mayApply ? (
           <p className="muted">This preview has not been applied.</p>
         ) : job.rejected > 0 ? (
-          <div className="alert alert-info">
+          <div className={NOTICE.info}>
             <p>
               <strong>{plural(job.rejected, noun[0], noun[1])} rejected.</strong> Correct them and
               preview again, or apply the rest without them.
@@ -869,7 +870,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
             <p className="actions">
               <button
                 type="button"
-                className="primary"
+                className="t-primary"
                 onClick={() => apply(true)}
                 disabled={working || rest === 0}
               >
@@ -886,7 +887,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
           <p className="actions">
             <button
               type="button"
-              className="primary"
+              className="t-primary"
               onClick={() => apply(false)}
               disabled={working}
             >

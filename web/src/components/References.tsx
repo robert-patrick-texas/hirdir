@@ -372,7 +372,9 @@ function ReferenceTable(props: ReferenceTableProps) {
                   ) : (
                     reference.title
                   )}
-                  {reference.content_missing && <span className="badge">Content missing</span>}
+                  {reference.content_missing && (
+                    <span className="badge t-badge t-attention">Content missing</span>
+                  )}
                   {reference.notes && (
                     <span className="reference-notes muted">{reference.notes}</span>
                   )}
@@ -623,7 +625,7 @@ function AddFiles(props: AddFilesProps) {
         )}
         {(ready.length > 0 || busy) && (
           <p className="actions">
-            <button type="submit" className="primary" disabled={busy || ready.length === 0}>
+            <button type="submit" className="t-primary" disabled={busy || ready.length === 0}>
               {busy ? "Uploading…" : `Upload ${plural(ready.length, "file")}`}
             </button>
           </p>
@@ -689,7 +691,7 @@ function AddLink({ holder, choices, onAdded, level }: AddLinkProps) {
   }
   const shown = ["title", "kind", "url", "notes"];
   return (
-    <section aria-label="Add a link" className="panel">
+    <section aria-label="Add a link" className="panel t-panel">
       <Heading level={level}>Add a link</Heading>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={shown} />
@@ -739,7 +741,7 @@ function AddLink({ holder, choices, onAdded, level }: AddLinkProps) {
           />
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="t-primary" disabled={action.busy}>
             Add the link
           </button>
           <button

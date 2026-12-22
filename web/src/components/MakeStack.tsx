@@ -88,7 +88,7 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
   }
 
   return (
-    <section className="panel make-stack" aria-labelledby="make-stack">
+    <section className="panel t-panel make-stack" aria-labelledby="make-stack">
       <h3 id="make-stack">Make it a stack</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={known} onReload={onReload} />
@@ -132,7 +132,7 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
           />
         </fieldset>
         <p className="actions" ref={foot} tabIndex={-1}>
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="t-primary" disabled={action.busy}>
             Make the stack
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>

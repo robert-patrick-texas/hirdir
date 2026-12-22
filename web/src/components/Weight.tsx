@@ -22,7 +22,7 @@ export function Raised({ weight, kind }: { weight: EffectiveWeight; kind: Weight
   return (
     <span data-testid="weight-raised" data-raised-from={weight.raised_from ?? ""}>
       {" "}
-      · <span className="badge mark">Raised</span> {text}
+      · <span className="badge t-badge t-attention mark">Raised</span> {text}
     </span>
   );
 }
@@ -45,7 +45,7 @@ export function WeightInForce({ weight, kind }: { weight: EffectiveWeight; kind:
         ·{" "}
         {inherited && (
           <>
-            <span className="badge badge-plain mark">Inherited</span>{" "}
+            <span className="badge t-badge mark">Inherited</span>{" "}
           </>
         )}
         <span data-testid="weight-source">{weightSource(weight, kind)}</span>

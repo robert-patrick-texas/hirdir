@@ -95,7 +95,12 @@ function More({ more }: { more: TreeMore }) {
 
 function Box({ node, root = false }: { node: TreeNode; root?: boolean }) {
   const exceptions = node.exceptions && node.exceptions.value > 0 ? node.exceptions : null;
-  const classes = ["tree-box", root ? "tree-root" : "", exceptions ? "tree-has-exceptions" : ""]
+  const classes = [
+    "tree-box",
+    root ? "tree-root" : "",
+    exceptions ? "tree-has-exceptions" : "",
+    "t-panel",
+  ]
     .filter(Boolean)
     .join(" ");
   return (

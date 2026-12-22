@@ -337,18 +337,18 @@ export function JoinBox({ row, rules, onChange, disabled, fix }: JoinBoxProps) {
       </p>
       {/* 0.9.8: what runs on it goes to the stack, ticked or not (P-252). */}
       {hostedText(has.hosted_count) && (
-        <p className="note" data-testid="hosted-to-stack">
+        <p className="note t-message" data-testid="hosted-to-stack">
           {hostedText(has.hosted_count)}
         </p>
       )}
       {/* 0.9.20: its registrations with systems that take the stack stay on it (P-349). */}
       {staysText(has.registered) && (
-        <p className="note" data-testid="registrations-stay-on-it">
+        <p className="note t-message" data-testid="registrations-stay-on-it">
           {staysText(has.registered)}
         </p>
       )}
       {drop && knownByHostAlone(has) && (
-        <p className="warning" role="status" data-testid="known-by-host">
+        <p className="warning t-message t-warning" role="status" data-testid="known-by-host">
           {hostAloneText(row.name)}{" "}
           {fix ?? <Link to={`/items/${encodeURIComponent(row.item_hid)}`}>Its page</Link>}
         </p>

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { api, type Schemas } from "../api";
 import { plural } from "../lib/format";
 import { useAction, useLoad } from "../lib/hooks";
+import { NOTICE } from "../lib/notice";
 import { dateValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
 import { Problem } from "./Problem";
@@ -68,7 +69,7 @@ export function KeptAnswers() {
       </p>
       <Problem error={check.error} />
       <p className="actions">
-        <button type="button" className="primary" disabled={check.busy} onClick={run}>
+        <button type="button" className="t-primary" disabled={check.busy} onClick={run}>
           Check kept reports
         </button>
       </p>
@@ -91,14 +92,14 @@ function CheckFound({ found }: { found: Checked }) {
       data-differed={differed.length}
       data-overtaken={found.overtaken}
     >
-      <p className={differed.length === 0 ? "alert alert-ok" : "alert alert-error"}>
+      <p className={differed.length === 0 ? NOTICE.ok : NOTICE.error}>
         {plural(found.checked, "kept report")} checked at <Time at={found.checked_at} />.{" "}
         {differed.length === 0
           ? "None differed."
           : `${differed.length} differed from the new answer: report each as a defect, with its report and request.`}
       </p>
       {found.overtaken && (
-        <p className="alert alert-info" data-testid="kept-overtaken">
+        <p className={NOTICE.info} data-testid="kept-overtaken">
           Check stopped: a record changed while it ran. A change drops every kept report, so the
           rest were not compared. Check again when the inventory is quiet.
         </p>

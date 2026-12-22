@@ -174,7 +174,9 @@ export function TriedBeside(props: { inForce: CapacityReport; tried: CapacityRep
               {cell(row, row.tried.active, "tried-active")}
               {cell(row, row.inForce.drafts, "in-force-drafts")}
               {cell(row, row.tried.drafts, "tried-drafts")}
-              <td>{row.differs ? <span className="badge mark">Changed</span> : ""}</td>
+              <td>
+                {row.differs ? <span className="badge t-badge t-attention mark">Changed</span> : ""}
+              </td>
             </tr>
           ))}
         </tbody>

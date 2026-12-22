@@ -66,24 +66,28 @@ export function StatusMarks({ record, always = false }: StatusMarksProps) {
   return (
     <>
       {!pending && (always || record.status !== "active") && (
-        <span className="badge badge-plain" data-mark="status">
+        <span className="badge t-badge" data-mark="status">
           {optionLabel(CONTRACT_STATUSES, record.status)}
         </span>
       )}
       {record.ends_with_term === true && <EndsWithTermMark contract={record} />}
       {pending && (
-        <span className="badge" data-mark="renewal-pending" title={RENEWAL_PENDING_NOTE}>
+        <span
+          className="badge t-badge t-attention"
+          data-mark="renewal-pending"
+          title={RENEWAL_PENDING_NOTE}
+        >
           Renewal pending
         </span>
       )}
       {record.lapsed && (
-        <span className="badge" data-mark="lapsed" title={LAPSED_NOTE}>
+        <span className="badge t-badge t-attention" data-mark="lapsed" title={LAPSED_NOTE}>
           Lapsed
         </span>
       )}
       {record.next_term && (
         <span
-          className="badge badge-plain"
+          className="badge t-badge"
           data-mark="next-term"
           title={nextTermText(record.next_term)}
         >
@@ -91,7 +95,7 @@ export function StatusMarks({ record, always = false }: StatusMarksProps) {
         </span>
       )}
       {record.record_status !== "active" && (
-        <span className="badge" data-mark="record-status">
+        <span className="badge t-badge t-attention" data-mark="record-status">
           {optionLabel(RECORD_STATUSES, record.record_status)}
         </span>
       )}
@@ -114,7 +118,7 @@ export function EndsWithTermMark({
 }) {
   if (contract.ends_with_term !== true) return null;
   return (
-    <span className="badge badge-plain" data-mark="ends-with-term" title={ENDS_WITH_TERM_NOTE}>
+    <span className="badge t-badge" data-mark="ends-with-term" title={ENDS_WITH_TERM_NOTE}>
       Not to be renewed
     </span>
   );
@@ -163,7 +167,7 @@ export function InForceValue({ value, agreement, children }: InForceValueProps) 
   if (value.standing === "inherited") {
     return (
       <span className="inherited" data-standing="inherited">
-        {shown} · <span className="badge badge-plain mark">Inherited</span> from{" "}
+        {shown} · <span className="badge t-badge mark">Inherited</span> from{" "}
         {agreement ? <Link to={agreementPath(agreement.hid)}>{agreement.name}</Link> : "above"}
       </span>
     );
@@ -173,7 +177,7 @@ export function InForceValue({ value, agreement, children }: InForceValueProps) 
       <span data-standing="override" data-same={value.same ? "true" : "false"}>
         {shown}
         <span className="muted"> · Set here </span>
-        <span className="badge mark">Overrides</span>{" "}
+        <span className="badge t-badge t-attention mark">Overrides</span>{" "}
         <span className="inherited">{value.overridden}</span>
         {agreement && (
           <span className="muted">

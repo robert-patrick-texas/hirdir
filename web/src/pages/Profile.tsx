@@ -473,7 +473,7 @@ function AccessCode({ username }: { username: string }) {
           disabled={action.busy}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || waiting}>
+          <button type="submit" className="t-primary" disabled={action.busy || waiting}>
             Change access code
           </button>
         </p>

@@ -84,7 +84,7 @@ export function RenewalAlert() {
 
   return (
     <section
-      className="renewal-alert"
+      className="renewal-alert t-message t-warning"
       aria-label="Renewals to act on"
       data-testid="renewal-alert"
       data-version={shown.version}
@@ -115,7 +115,7 @@ export function RenewalAlert() {
               </>
             )}
             {line.fresh > 0 && (
-              <span className="badge" data-mark="new">
+              <span className="badge t-badge t-attention" data-mark="new">
                 {freshText(line.fresh)}
               </span>
             )}

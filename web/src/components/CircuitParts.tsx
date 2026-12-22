@@ -46,6 +46,7 @@ import { itemName, today } from "../lib/format";
 import { type Loaded, type Removed, useAction, useHeld, useRemoved } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
 import { useVendorOptions, withCurrent } from "../lib/lists";
+import { NOTICE } from "../lib/notice";
 import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
 import { canonicalDecimal, type FieldSpec, withNote } from "../lib/patch";
 import { placePath } from "../lib/places";
@@ -162,7 +163,7 @@ export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
             <>
               <Link to={ownerPath(circuit.owner.hid)}>{circuit.owner.label}</Link>
               {circuit.owner_exception && (
-                <span className="badge" data-testid="owner-exception">
+                <span className="badge t-badge t-attention" data-testid="owner-exception">
                   Outside the operations team
                 </span>
               )}
@@ -248,7 +249,7 @@ export function CircuitSides({ circuit }: { circuit: Circuit }) {
                     <>
                       <Link to={placePath("location", at.location_hid)}>{at.path}</Link>
                       {at.record_status !== "active" && (
-                        <span className="badge">
+                        <span className="badge t-badge t-attention">
                           {optionLabel(RECORD_STATUSES, at.record_status)}
                         </span>
                       )}
@@ -264,7 +265,7 @@ export function CircuitSides({ circuit }: { circuit: Circuit }) {
                         {network.name}
                       </Link>
                       {network.record_status !== "active" && (
-                        <span className="badge">
+                        <span className="badge t-badge t-attention">
                           {optionLabel(RECORD_STATUSES, network.record_status)}
                         </span>
                       )}
@@ -281,7 +282,7 @@ export function CircuitSides({ circuit }: { circuit: Circuit }) {
                   {counting === side && (
                     <>
                       {" "}
-                      <span className="badge badge-plain mark" data-testid={`counts-${side}`}>
+                      <span className="badge t-badge mark" data-testid={`counts-${side}`}>
                         {counting === circuit.cost_side
                           ? "Its cost counts here"
                           : "Its cost and weight count at this site"}
@@ -642,7 +643,7 @@ function ChangeSegment(props: ChangeSegmentProps) {
   const vendors = useVendorOptions();
   const offered = withCurrent(vendors.data, { value: segment.vendor_hid, label: segment.vendor });
   return (
-    <section className="panel" aria-labelledby="change-segment">
+    <section className="panel t-panel" aria-labelledby="change-segment">
       <h3 id="change-segment">Change the segment {segmentName(segment, choices)}</h3>
       <Problem error={vendors.error} />
       {/* 0.9.27: keyed by its row alone, so that what is typed stays while the circuit is
@@ -737,7 +738,7 @@ export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
         given an end; one entered by mistake is removed.
       </p>
       {!circuit.in_service && (
-        <p className="alert alert-info" data-testid="not-in-service">
+        <p className={NOTICE.info} data-testid="not-in-service">
           {notInServiceText(circuit, today())}
         </p>
       )}
@@ -983,7 +984,7 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
   }
 
   return (
-    <section aria-labelledby={id} className="panel">
+    <section aria-labelledby={id} className="panel t-panel">
       <h3 id={id}>{line ? `Change the line ${line.description}` : "Add a cost line"}</h3>
       <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem
@@ -1092,7 +1093,7 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
           />
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !ready}>
+          <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             {line ? "Save the line" : "Add the line"}
           </button>
           {onCancel && (
@@ -1141,7 +1142,7 @@ function EndLine(props: {
   }
 
   return (
-    <section aria-labelledby={id} className="panel">
+    <section aria-labelledby={id} className="panel t-panel">
       <h3 id={id}>End the line {line.description}</h3>
       <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem
@@ -1167,7 +1168,7 @@ function EndLine(props: {
           />
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || day.trim() === ""}>
+          <button type="submit" className="t-primary" disabled={action.busy || day.trim() === ""}>
             End the line
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>
@@ -1279,7 +1280,7 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
                       {device.record_status === "active" ? (
                         "Active"
                       ) : (
-                        <span className="badge">
+                        <span className="badge t-badge t-attention">
                           {optionLabel(RECORD_STATUSES, device.record_status)}
                         </span>
                       )}
@@ -1430,7 +1431,7 @@ interface ChangeDeviceProps {
 function ChangeDevice(props: ChangeDeviceProps) {
   const { circuit, device, onSaved, onClose, onReload, onRemoved } = props;
   return (
-    <section className="panel" aria-labelledby="change-device">
+    <section className="panel t-panel" aria-labelledby="change-device">
       <h3 id="change-device">The connection of {device.name}</h3>
       <EditForm<Device, Schemas["CircuitDevicePatch"]>
         closes
@@ -1502,7 +1503,7 @@ function ConnectDevices({
   }
 
   return (
-    <section aria-labelledby="connect-devices" className="panel">
+    <section aria-labelledby="connect-devices" className="panel t-panel">
       <h3 id="connect-devices">Connect devices</h3>
       <p className="hint">
         Choose the items and device groups of the inventory it connects, as many as there are. Give
@@ -1621,7 +1622,11 @@ function ConnectDevices({
           </div>
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || pending.length === 0}>
+          <button
+            type="submit"
+            className="t-primary"
+            disabled={action.busy || pending.length === 0}
+          >
             {pending.length === 0
               ? "Connect the devices"
               : pending.length === 1

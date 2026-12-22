@@ -204,7 +204,7 @@ function GrantForm({
   }
 
   return (
-    <section className="panel" aria-labelledby="grant">
+    <section className="panel t-panel" aria-labelledby="grant">
       <h2 id="grant">Grant a role</h2>
       <form onSubmit={submit} className="stack">
         {/* 0.9.17: Admin refused to a group that holds an agent names the agents, each a
@@ -280,7 +280,7 @@ function GrantForm({
           </SelectField>
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || chosen === ""}>
+          <button type="submit" className="t-primary" disabled={action.busy || chosen === ""}>
             Grant role
           </button>
         </p>

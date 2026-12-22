@@ -295,7 +295,7 @@ export function Registrations(props: RegistrationsProps) {
                         {looked && (
                           <>
                             {" "}
-                            <span className="badge badge-plain registration-review">
+                            <span className="badge t-badge registration-review">
                               To be looked at
                             </span>
                           </>
@@ -686,7 +686,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
 
   return (
     <section
-      className="panel"
+      className="panel t-panel"
       aria-labelledby="change-registration"
       data-testid="change-registration"
     >
@@ -741,7 +741,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
           </SelectField>
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || unchanged}>
+          <button type="submit" className="t-primary" disabled={action.busy || unchanged}>
             Save
           </button>
           <button type="button" onClick={onClose} disabled={action.busy}>

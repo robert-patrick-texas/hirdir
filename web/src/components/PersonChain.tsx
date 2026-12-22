@@ -71,7 +71,7 @@ export function PersonChain({ kind, hid, turn }: PersonChainProps) {
                     {data.contact.name}
                   </Link>
                   {data.contact.record_status === "retired" && (
-                    <span className="badge">Retired</span>
+                    <span className="badge t-badge t-attention">Retired</span>
                   )}
                 </Part>
               ) : (
@@ -91,7 +91,7 @@ export function PersonChain({ kind, hid, turn }: PersonChainProps) {
                     <span className="mono">{data.user.username}</span>
                   )}
                   {userState(data.user) !== "Active" && (
-                    <span className="badge">{userState(data.user)}</span>
+                    <span className="badge t-badge t-attention">{userState(data.user)}</span>
                   )}
                 </Part>
               ) : (

@@ -171,7 +171,7 @@ function LinksEditor({ links, record, save, onSaved, onCancel, onReload }: Links
   }
 
   return (
-    <form onSubmit={submit} className="stack panel" noValidate aria-label="The links">
+    <form onSubmit={submit} className="stack panel t-panel" noValidate aria-label="The links">
       <Problem
         error={action.error}
         shown={["links"]}
@@ -259,7 +259,7 @@ function LinksEditor({ links, record, save, onSaved, onCancel, onReload }: Links
         </button>
       </p>
       <p className="actions">
-        <button type="submit" className="primary" disabled={action.busy || unchanged}>
+        <button type="submit" className="t-primary" disabled={action.busy || unchanged}>
           Save the links
         </button>
         <button type="button" onClick={onCancel} disabled={action.busy}>

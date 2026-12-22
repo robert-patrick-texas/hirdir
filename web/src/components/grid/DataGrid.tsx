@@ -1107,8 +1107,8 @@ export function DataGrid<T>(props: DataGridProps<T>) {
             />
           )}
           <details className="grid-columns">
-            <summary>Columns</summary>
-            <div className="grid-columns-menu">
+            <summary className="t-button">Columns</summary>
+            <div className="grid-columns-menu t-popup">
               <fieldset>
                 <legend className="visually-hidden">Columns to show</legend>
                 {columns.map((column) => (
@@ -1151,7 +1151,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
       <Problem error={failure} />
       <Notice text={done} />
       {refused !== null && (
-        <section className="panel" aria-labelledby={`grid-${id}-refused`}>
+        <section className="panel t-panel" aria-labelledby={`grid-${id}-refused`}>
           <h2 id={`grid-${id}-refused`}>Copy by hand</h2>
           <p>
             The browser did not let this page write to the clipboard. Copy the highlighted rows

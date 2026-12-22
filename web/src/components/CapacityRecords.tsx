@@ -93,7 +93,12 @@ function RecordNow({ onRecorded }: { onRecorded: (text: string) => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="panel stack" noValidate aria-label="Record the balance">
+    <form
+      onSubmit={submit}
+      className="panel t-panel stack"
+      noValidate
+      aria-label="Record the balance"
+    >
       <Problem error={action.error} shown={["note"]} />
       <div className="inline">
         <TextField
@@ -106,7 +111,7 @@ function RecordNow({ onRecorded }: { onRecorded: (text: string) => void }) {
           hint="Optional: why you record it again, such as a contractor who started this week."
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="t-primary" disabled={action.busy}>
             Record the balance now
           </button>
         </p>
@@ -230,7 +235,11 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
                     <Figures view={record.active} which="active" />
                     <Figures view={record.with_drafts} which="drafts" />
                     <td data-testid="record-adjusted">
-                      {record.adjusted ? <span className="badge">Corrected</span> : "No"}
+                      {record.adjusted ? (
+                        <span className="badge t-badge t-attention">Corrected</span>
+                      ) : (
+                        "No"
+                      )}
                     </td>
                     <td data-testid="record-note">
                       {record.note || <span className="muted">—</span>}
@@ -397,7 +406,7 @@ function Correct(props: {
 
   const id = `correct-${record.hid}`;
   return (
-    <section className="panel" aria-labelledby={id} data-testid="correct-record">
+    <section className="panel t-panel" aria-labelledby={id} data-testid="correct-record">
       <h3 id={id}>Correct the week of {record.week_of}</h3>
       <p className="hint">
         A correction changes only the totals: the demand and the supply. The parts stay as recorded,
@@ -452,7 +461,7 @@ function Correct(props: {
           />
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="t-primary" disabled={action.busy}>
             Correct the figures
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>

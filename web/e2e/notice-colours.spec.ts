@@ -1,7 +1,6 @@
-// 0.9.27, a warning is orange and an error is red (P-387 (2)), in the light and the dark
-// scheme. A notice of either kind has its words and its edge in its colour. Its words have
-// a contrast of at least 4.5 to 1 with its ground, and its edge at least 3 to 1 with the
-// page. A button in it keeps its own colour: an ordinary one is in the colour of the text,
+// 0.9.27, a warning is orange and an error is red (P-387 (2)), in every theme. A notice of
+// either kind has its words and its edge in its colour. Its words have a contrast of at
+// least 4.5 to 1 with its ground, and its edge at least 3 to 1 with the page. A button in it keeps its own colour: an ordinary one is in the colour of the text,
 // a main one, as Resume the apply of a stopped import, in the colours of a main button, and
 // a disabled one in its grey.
 //
@@ -17,10 +16,14 @@
 // answered by the browser, before it reaches the server.
 
 import { expect } from "@playwright/test";
+import { NOTICE } from "../src/lib/notice";
 import { expectClean, signIn, test, watch } from "./support";
 
 /** What a change that waited for another to be stored is answered, as the server answers it. */
 const WAITED = "not saved: another change was being stored. Try again in a moment";
+
+/** Every theme of the menu, by its id. */
+const THEMES = ["light", "dark", "america", "energy", "federal", "military", "texas"] as const;
 
 type Rgb = [number, number, number];
 
@@ -60,17 +63,19 @@ function hue(colour: string): number {
   return turned * 60;
 }
 
-for (const scheme of ["light", "dark"] as const) {
-  test(`a warning is orange and an error red, in the ${scheme} scheme, and a button in either keeps its colours`, async ({
+for (const theme of THEMES) {
+  test(`a warning is orange and an error red, in the theme ${theme}, and a button in either keeps its colours`, async ({
     page,
     account,
     context,
   }) => {
     const seen = await watch(context);
-    await page.emulateMedia({ colorScheme: scheme });
     await signIn(page, account);
+    await page.evaluate((id) => {
+      document.documentElement.dataset.theme = id;
+    }, theme);
 
-    const { warn, error, badge, dot, required, note, colours } = await page.evaluate(() => {
+    const { warn, error, badge, dot, required, note, colours } = await page.evaluate((kinds) => {
       /** A custom property of the page, as the browser computes a colour. */
       const property = (name: string) => {
         const span = document.createElement("span");
@@ -82,11 +87,11 @@ for (const scheme of ["light", "dark"] as const) {
       };
       const notice = (kind: string) => {
         const box = document.createElement("div");
-        box.className = `alert alert-${kind}`;
+        box.className = kind;
         const words = document.createElement("p");
         words.textContent = "Words";
         box.append(words);
-        const buttons = ["", "primary", "danger", "disabled"].map((sort) => {
+        const buttons = ["", "t-primary", "t-danger", "disabled"].map((sort) => {
           const button = document.createElement("button");
           button.type = "button";
           button.textContent = sort || "plain";
@@ -112,7 +117,7 @@ for (const scheme of ["light", "dark"] as const) {
       /** An element of the page in the classes given, within others, measured and taken away. */
       const measured = (classes: readonly string[]) => {
         const [outer, ...inner] = classes.map((name) => {
-          const one = document.createElement(name === "warning" ? "p" : "span");
+          const one = document.createElement(name.startsWith("warning") ? "p" : "span");
           one.className = name;
           one.textContent = "Words";
           return one;
@@ -134,31 +139,38 @@ for (const scheme of ["light", "dark"] as const) {
         return found;
       };
       return {
-        warn: notice("warn"),
-        error: notice("error"),
-        badge: measured(["badge"]),
+        warn: notice(kinds.warn),
+        error: notice(kinds.error),
+        badge: measured(["t-badge t-attention"]),
         dot: measured(["health-degraded", "health-dot"]),
         required: measured(["field", "required"]),
-        note: measured(["warning"]),
+        note: measured(["warning t-message t-warning"]),
         colours: {
-          page: property("--bg"),
-          warn: property("--warn"),
-          amber: property("--amber"),
-          danger: property("--danger"),
-          text: property("--text"),
-          contrast: property("--accent-contrast"),
-          muted: property("--muted"),
+          page: property("--page"),
+          warn: property("--ink-warning"),
+          warnEdge: property("--edge-warning"),
+          amber: property("--ink-attention"),
+          amberEdge: property("--edge-attention"),
+          danger: property("--ink-error"),
+          dangerEdge: property("--edge-error"),
+          text: property("--ink"),
+          contrast: property("--on-brand"),
+          muted: property("--ink-muted"),
         },
       };
-    });
+    }, NOTICE);
 
     // The words and the edge in the colour of the kind: orange for a warning, red for an
     // error.
-    expect([warn.words, warn.edge]).toEqual([colours.warn, colours.warn]);
-    expect([error.words, error.edge]).toEqual([colours.danger, colours.danger]);
-    expect(hue(colours.warn)).toBeGreaterThanOrEqual(15);
-    expect(hue(colours.warn)).toBeLessThanOrEqual(35);
-    expect(Math.min(hue(colours.danger), 360 - hue(colours.danger))).toBeLessThanOrEqual(10);
+    expect([warn.words, warn.edge]).toEqual([colours.warn, colours.warnEdge]);
+    expect([error.words, error.edge]).toEqual([colours.danger, colours.dangerEdge]);
+    for (const orange of [colours.warn, colours.warnEdge]) {
+      expect(hue(orange)).toBeGreaterThanOrEqual(15);
+      expect(hue(orange)).toBeLessThanOrEqual(35);
+    }
+    // The red of the themes leans to crimson in the light ones: 14 degrees from pure red.
+    for (const red of [colours.danger, colours.dangerEdge])
+      expect(Math.min(hue(red), 360 - hue(red))).toBeLessThanOrEqual(15);
 
     // Words to be read on their ground, and an edge to be seen against the page.
     for (const notice of [warn, error]) {
@@ -180,8 +192,8 @@ for (const scheme of ["light", "dark"] as const) {
     // filled are in an amber of their own, which is not the orange of a warning.
     expect([badge.words, badge.edge, dot.ground, required.words]).toEqual([
       colours.amber,
-      colours.amber,
-      colours.amber,
+      colours.amberEdge,
+      colours.amberEdge,
       colours.amber,
     ]);
     expect(colours.amber).not.toBe(colours.warn);
@@ -191,7 +203,7 @@ for (const scheme of ["light", "dark"] as const) {
     expect(contrast(badge.edge, colours.page)).toBeGreaterThanOrEqual(3);
     expect(contrast(dot.ground, colours.page)).toBeGreaterThanOrEqual(3);
     // The long note of a warning: its edge orange, its words in the colour of the text.
-    expect([note.edge, note.words]).toEqual([colours.warn, colours.text]);
+    expect([note.edge, note.words]).toEqual([colours.warnEdge, colours.text]);
     await expectClean(page, seen);
   });
 }
@@ -222,7 +234,7 @@ test("a change refused because another was being stored is a warning, in orange"
   await form.getByLabel("New value").fill("2000");
   await form.getByRole("button", { name: "Set", exact: true }).click();
   const notice = form.locator(".alert");
-  await expect(notice).toHaveClass("alert alert-warn");
+  await expect(notice).toHaveClass(NOTICE.warn);
   await expect(notice).toHaveText(
     "Busy. Not saved: another change was being stored. Try again in a moment.",
   );

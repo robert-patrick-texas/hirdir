@@ -290,7 +290,7 @@ export function Contacts() {
         switches={{ archived: SHOW_RETIRED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New contact
           </button>
         )}
@@ -338,7 +338,9 @@ export function ContactDetail() {
       <h1>
         {record ? record.name : "Contact"}
         {record && record.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, record.record_status)}
+          </span>
         )}
       </h1>
       <Problem error={contact.error} />
@@ -378,7 +380,7 @@ export function ContactDetail() {
                   {/* 0.9.14: a retired account is shown still, marked (P-296). */}
                   {record.user.record_status === "retired" ? (
                     <>
-                      <span className="badge">Retired</span>
+                      <span className="badge t-badge t-attention">Retired</span>
                       <span className="muted"> · no longer signs in</span>
                     </>
                   ) : (
@@ -563,7 +565,7 @@ function NamedTable({
                 <th scope="row">
                   {to ? <Link to={to}>{record.label}</Link> : record.label}
                   {record.record_status !== "active" && (
-                    <span className="badge">
+                    <span className="badge t-badge t-attention">
                       {optionLabel(RECORD_STATUSES, record.record_status)}
                     </span>
                   )}

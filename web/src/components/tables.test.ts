@@ -192,14 +192,16 @@ describe("the contracts of an agreement", () => {
     expect(second).toContain(
       'title="Its own. Overrides 24x7, four-hour response of Example Enterprise Agreement"',
     );
-    expect(second).toContain('<span class="badge mark">Overrides</span> Support level');
+    expect(second).toContain(
+      '<span class="badge t-badge t-attention mark">Overrides</span> Support level',
+    );
     // Its dates are still the agreement's.
     expect(second).toContain('data-field="ends_on" data-standing="inherited"');
   });
 
   it("shows a retired contract greyed, with its record status", () => {
     expect(second).toContain('class="muted"');
-    expect(second).toContain('<span class="badge">Retired</span>');
+    expect(second).toContain('<span class="badge t-badge t-attention">Retired</span>');
     expect(first).not.toContain("Retired");
   });
 
@@ -351,7 +353,7 @@ describe("the capacity balance", () => {
       '<dd data-testid="active-own_share_pct" data-value="66.67">66.67%</dd>',
     );
     expect(markup).toContain(
-      '<p class="warning" data-testid="active-balance-words">Short: demand is more than supply.</p>',
+      '<p class="warning t-message t-warning" data-testid="active-balance-words">Short: demand is more than supply.</p>',
     );
   });
 
@@ -544,7 +546,7 @@ describe("what a portfolio counts", () => {
   it("lists the capacity lines that name the vendor, a draft one marked and not counting", () => {
     const [line = ""] = rows(markup, "portfolio-capacity");
     expect(line).toContain('href="/capacity/0193a1f4-0000-7000-8000-00000000d001"');
-    expect(line).toContain('<span class="badge">Draft</span>');
+    expect(line).toContain('<span class="badge t-badge t-attention">Draft</span>');
     expect(line).toContain("<td>Professional services</td>");
     expect(line).toContain("<td>No</td>");
   });

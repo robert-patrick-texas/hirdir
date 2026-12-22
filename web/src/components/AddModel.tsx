@@ -167,7 +167,7 @@ function NewModel({ typed, onAdded, onCancel }: NewModelProps) {
   }
 
   return (
-    <fieldset className="panel add-model-form" ref={group}>
+    <fieldset className="panel t-panel add-model-form" ref={group}>
       <legend>Add a model to the catalog</legend>
       <Problem error={said} shown={FIELDS} />
       {existing && (
@@ -255,7 +255,12 @@ function NewModel({ typed, onAdded, onCancel }: NewModelProps) {
         ))}
       </SelectField>
       <p className="actions">
-        <button type="button" className="primary" onClick={() => void add()} disabled={action.busy}>
+        <button
+          type="button"
+          className="t-primary"
+          onClick={() => void add()}
+          disabled={action.busy}
+        >
           Add to the catalog
         </button>
         <button type="button" onClick={onCancel} disabled={action.busy}>

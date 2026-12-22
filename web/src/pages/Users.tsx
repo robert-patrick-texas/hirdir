@@ -168,7 +168,7 @@ export function Users() {
         {!adding && (
           <button
             type="button"
-            className="primary"
+            className="t-primary"
             onClick={() => {
               setCreated(null);
               setAdding(true);
@@ -272,7 +272,9 @@ export function Users() {
                         {user.username}
                       </Link>
                       {/* 0.9.14: a retired account is marked, wherever it is listed (P-292). */}
-                      {userState(user) === "Retired" && <span className="badge">Retired</span>}
+                      {userState(user) === "Retired" && (
+                        <span className="badge t-badge t-attention">Retired</span>
+                      )}
                     </th>
                     {/* 0.9.3: the name, email and numbers of its contact (P-172). 0.9.13: the
                         contact as a link to its page (P-280), blank where there is none,
@@ -287,7 +289,7 @@ export function Users() {
                               {user.display_name}
                             </Link>
                             {user.contact.record_status === "retired" && (
-                              <span className="badge">Retired</span>
+                              <span className="badge t-badge t-attention">Retired</span>
                             )}
                           </>
                         ) : null}
@@ -634,7 +636,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="new-user">
+    <section className="panel t-panel" aria-labelledby="new-user">
       <h2 id="new-user">New user</h2>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={NEW_USER_FIELDS} />
@@ -823,7 +825,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
           </GenerateCode>
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="t-primary" disabled={action.busy}>
             Create user
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>

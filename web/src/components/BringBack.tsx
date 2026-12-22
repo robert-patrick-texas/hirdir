@@ -30,7 +30,7 @@ export function BringBackElsewhere({ what, blank, busy, onBringBack }: BringBack
   const id = useId();
   const [location, setLocation] = useState("");
   return (
-    <section className="panel" aria-labelledby={id} data-testid="bring-back-elsewhere">
+    <section className="panel t-panel" aria-labelledby={id} data-testid="bring-back-elsewhere">
       <h3 id={id}>Bring back in another location</h3>
       <p className="hint">
         Its location is retired. Choose another location, or none, to bring the {what} back there.
@@ -49,7 +49,7 @@ export function BringBackElsewhere({ what, blank, busy, onBringBack }: BringBack
       <p className="actions">
         <button
           type="button"
-          className="primary"
+          className="t-primary"
           disabled={busy}
           onClick={() => onBringBack(location === "" ? null : location)}
         >

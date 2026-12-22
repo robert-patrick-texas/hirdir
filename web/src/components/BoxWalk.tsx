@@ -103,7 +103,7 @@ export function BoxWalk({ label, steps, overrides, testId }: BoxWalkProps) {
               data-testid="walk-step"
             >
               {place > 0 && <Arrow />}
-              <div className={`walk-box walk-${step.state}`}>
+              <div className={`walk-box walk-${step.state} t-panel`}>
                 <span className="walk-kind">{step.kind}</span>
                 <span className="walk-title">
                   <RecordLink text={step.title} href={step.href} />

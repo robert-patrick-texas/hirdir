@@ -17,6 +17,7 @@ import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody, queryParams } from "../lib/gridQuery";
 import { type Removed, useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
 import { EVERY } from "../lib/lists";
+import { NOTICE } from "../lib/notice";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -233,7 +234,7 @@ export function Purchases() {
         startFilter={startFilter}
       >
         {allows(user.role, "inventory") && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New request
           </button>
         )}
@@ -487,7 +488,7 @@ export function PurchaseDetail() {
       <h1>
         {record ? record.reference : "Purchase request"}
         {record && (
-          <span className="badge badge-plain">{optionLabel(REQUEST_STATUSES, record.status)}</span>
+          <span className="badge t-badge">{optionLabel(REQUEST_STATUSES, record.status)}</span>
         )}
       </h1>
       <Problem error={request.error} />
@@ -620,7 +621,11 @@ function Mismatched({ request }: { request: PurchaseRequest }) {
   if (astray.length === 0) return null;
   const count = astray.reduce((sum, line) => sum + line.mismatched_items, 0);
   return (
-    <div className="warning" data-testid="request-mismatched" data-count={count}>
+    <div
+      className="warning t-message t-warning"
+      data-testid="request-mismatched"
+      data-count={count}
+    >
       <p>
         {plural(count, "item")} on the lines of this request {count === 1 ? "is" : "are"} of another
         model than the line&apos;s. An earlier release let that in. An item put on a line now is of
@@ -750,7 +755,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
                   <td className="line-model">
                     {row.catalog_entry_hid === null ? (
                       <span
-                        className="badge badge-plain"
+                        className="badge t-badge"
                         data-testid="line-not-tracked"
                         title={NOT_TRACKED_NOTE}
                       >
@@ -781,7 +786,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
                       <div>
                         <Link
                           to={mismatchedPath(row.hid)}
-                          className="badge"
+                          className="badge t-badge t-attention"
                           data-testid="line-mismatched"
                           title={`Of another model than the line's: ${MISMATCH_NOTE}`}
                         >
@@ -1088,7 +1093,7 @@ function ChangeLine({
     [sites.data, line],
   );
   return (
-    <section className="panel" aria-labelledby="change-line" data-testid="change-line">
+    <section className="panel t-panel" aria-labelledby="change-line" data-testid="change-line">
       <h3 id="change-line">Change {line.name}</h3>
       <Problem error={sites.error} />
       <EditForm<PurchaseLine, Schemas["PurchaseLinePatch"]>
@@ -1214,7 +1219,7 @@ function Receive({
   return (
     <section
       ref={section}
-      className="panel"
+      className="panel t-panel"
       aria-labelledby="receive-line"
       data-testid="receive-line"
     >
@@ -1223,7 +1228,7 @@ function Receive({
       </h3>
       {stopped ? (
         <>
-          <p className="warning">{stopped}</p>
+          <p className="warning t-message t-warning">{stopped}</p>
           <p className="actions">
             <button type="button" onClick={onClose}>
               Close
@@ -1241,7 +1246,7 @@ function Receive({
           </p>
           <Problem error={action.error} shown={known} labels={labels} onReload={onReload} />
           {found.error && (
-            <div className="alert alert-error" role="alert" data-testid="receive-problem">
+            <div className={NOTICE.error} role="alert" data-testid="receive-problem">
               <p>{found.error}</p>
             </div>
           )}
@@ -1341,7 +1346,7 @@ function Receive({
           <p className="actions">
             <button
               type="submit"
-              className="primary"
+              className="t-primary"
               disabled={action.busy || (typed.trim() === "" && count.trim() === "")}
             >
               Receive {read.total > 0 ? plural(read.total, "item") : "items"}
@@ -1409,7 +1414,7 @@ function Arrived({ line, onClose }: { line: PurchaseLine; onClose: () => void })
   const rows = items.data?.items ?? [];
   const holdsAll = items.data !== undefined && items.data.total <= rows.length;
   return (
-    <section className="panel" aria-labelledby="arrived-on" data-testid="arrived-items">
+    <section className="panel t-panel" aria-labelledby="arrived-on" data-testid="arrived-items">
       <h3 id="arrived-on">Arrived on {line.name}</h3>
       <Problem error={items.error} />
       {items.loading && !items.data && <UnderWay words={LOADING} />}
@@ -1446,7 +1451,11 @@ function Arrived({ line, onClose }: { line: PurchaseLine; onClose: () => void })
                   <th scope="row">
                     <Link to={`/items/${encodeURIComponent(item.hid)}`}>{itemName(item)}</Link>
                     {item.purchase_line_mismatch && (
-                      <span className="badge" data-mark="mismatch" title={MISMATCH_NOTE}>
+                      <span
+                        className="badge t-badge t-attention"
+                        data-mark="mismatch"
+                        title={MISMATCH_NOTE}
+                      >
                         Of another model
                       </span>
                     )}

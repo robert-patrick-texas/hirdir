@@ -94,9 +94,9 @@ function Mismatch({ item }: { item: Item }) {
   const its = modelText(item);
   const theirs = read.data ? lineModel(read.data) : "";
   return (
-    <div className="warning" data-testid="purchase-line-mismatch">
+    <div className="warning t-message t-warning" data-testid="purchase-line-mismatch">
       <p>
-        <span className="badge">Of another model than its line</span>{" "}
+        <span className="badge t-badge t-attention">Of another model than its line</span>{" "}
         {its ? `${itemName(item)} is ${its}` : `${itemName(item)} has no model`}, and {line.name} is
         a line of {theirs || "another model"}. An earlier release let that in. An item put on a line
         now is of the line&apos;s model.
@@ -180,7 +180,7 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
         </p>
       )}
       {mayEdit && editing && (
-        <div className="panel stack" data-testid="set-purchase-line">
+        <div className="panel t-panel stack" data-testid="set-purchase-line">
           <p className="hint">
             Receiving a line names it on each item it makes. Name it here by hand, and the item
             counts as received on that line. The line must have room for it and be of its model.
@@ -211,7 +211,7 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
           <p className="actions">
             <button
               type="button"
-              className="primary"
+              className="t-primary"
               disabled={action.busy || chosen === (item.purchase_line_hid ?? "")}
               onClick={save}
             >

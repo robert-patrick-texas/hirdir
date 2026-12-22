@@ -127,7 +127,7 @@ export function ReferenceChanges(props: ReferenceChangesProps) {
   const sub = beneath(level);
   return (
     <section
-      className="panel reference-changes"
+      className="panel t-panel reference-changes"
       aria-label={`Change ${reference.title}`}
       data-testid="reference-changes"
       data-reference={reference.hid}
@@ -285,7 +285,7 @@ function NewEdition(props: PartProps) {
         <p className="actions">
           <button
             type="submit"
-            className="primary"
+            className="t-primary"
             disabled={action.busy || file === null || refusal !== ""}
           >
             Put the new edition in place
@@ -370,7 +370,7 @@ function PutOn({ reference, level, onChanged, onRemoved }: PartProps) {
           </ul>
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || picked.length === 0}>
+          <button type="submit" className="t-primary" disabled={action.busy || picked.length === 0}>
             {picked.length === 0
               ? "Put it on these records"
               : `Put it on ${plural(picked.length, "record")}`}

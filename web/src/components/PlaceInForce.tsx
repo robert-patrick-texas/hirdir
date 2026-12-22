@@ -93,7 +93,7 @@ export function Stands({ value, sitePath, level, to, children }: StandsProps) {
   if (standing === "inherited") {
     return (
       <span data-standing="inherited">
-        <span className="badge badge-plain mark">Inherited</span> from the {value.source}{" "}
+        <span className="badge t-badge mark">Inherited</span> from the {value.source}{" "}
         {value.source_hid ? (
           <Link to={to(value.source, value.source_hid)}>
             {value.source_path ?? value.source_hid}
@@ -109,7 +109,7 @@ export function Stands({ value, sitePath, level, to, children }: StandsProps) {
     const above = value.overrides_path ?? value.overrides_hid;
     return (
       <span data-standing="override">
-        Set here <span className="badge mark">Overrides</span>{" "}
+        Set here <span className="badge t-badge t-attention mark">Overrides</span>{" "}
         <Link to={to(overriddenLevel(level, sitePath, above), value.overrides_hid)}>{above}</Link>
         {children}
       </span>
@@ -235,7 +235,7 @@ export function InForce(props: InForceProps) {
                                 </Link>
                                 <Reached contact={contact} />
                                 {contact.record_status !== "active" && (
-                                  <span className="badge">
+                                  <span className="badge t-badge t-attention">
                                     {optionLabel(RECORD_STATUSES, contact.record_status)}
                                   </span>
                                 )}
@@ -382,7 +382,7 @@ export function ShippingNote(props: ShippingNoteProps) {
   if (standing === "inherited") {
     return (
       <p className="form-note inherited" data-testid="shipping-note" data-standing="inherited">
-        <span className="badge badge-plain mark">Inherited</span> {lines}.{" "}
+        <span className="badge t-badge mark">Inherited</span> {lines}.{" "}
         {beforeItExists ? "It will be inherited from " : "Inherited from "}
         {from}
         {address.same_as_address && ": the street address of that place"}.{" "}
@@ -400,7 +400,7 @@ export function ShippingNote(props: ShippingNoteProps) {
         : `This ${level} has a shipping address of its own.`}{" "}
       {standing === "override" && address.overrides_hid && above ? (
         <>
-          <span className="badge mark">Overrides</span>{" "}
+          <span className="badge t-badge t-attention mark">Overrides</span>{" "}
           <Link to={to(overriddenLevel(level, sitePath, above), address.overrides_hid)}>
             {above}
           </Link>
@@ -433,7 +433,7 @@ export function PlaceOperatorNote(props: {
         data-testid="place-operator-note"
         data-standing="inherited"
       >
-        <span className="badge badge-plain mark">Inherited</span>{" "}
+        <span className="badge t-badge mark">Inherited</span>{" "}
         <OperatorMark mark={mark} withPerson />. Inherited from{" "}
         <Link to={to(operator.source, operator.source_hid)}>
           {operator.source_path ?? operator.source_hid}
@@ -446,7 +446,8 @@ export function PlaceOperatorNote(props: {
     const above = operator.overrides_path ?? operator.overrides_hid;
     return (
       <p className="form-note" data-testid="place-operator-note" data-standing="override">
-        This {level} has an operator of its own. <span className="badge mark">Overrides</span>{" "}
+        This {level} has an operator of its own.{" "}
+        <span className="badge t-badge t-attention mark">Overrides</span>{" "}
         <Link to={to(overriddenLevel(level, sitePath, above), operator.overrides_hid)}>
           {above}
         </Link>
@@ -469,8 +470,7 @@ export function InstructionsNote(props: {
   if (standing === "inherited" && instructions.source_hid) {
     return (
       <p className="form-note inherited" data-testid="instructions-note" data-standing="inherited">
-        <span className="badge badge-plain mark">Inherited</span> {instructions.value}. Inherited
-        from{" "}
+        <span className="badge t-badge mark">Inherited</span> {instructions.value}. Inherited from{" "}
         <Link to={to(instructions.source, instructions.source_hid)}>
           {instructions.source_path ?? instructions.source_hid}
         </Link>
@@ -482,7 +482,8 @@ export function InstructionsNote(props: {
     const above = instructions.overrides_path ?? instructions.overrides_hid;
     return (
       <p className="form-note" data-testid="instructions-note" data-standing="override">
-        This {level} has instructions of its own. <span className="badge mark">Overrides</span>{" "}
+        This {level} has instructions of its own.{" "}
+        <span className="badge t-badge t-attention mark">Overrides</span>{" "}
         <Link to={to(overriddenLevel(level, sitePath, above), instructions.overrides_hid)}>
           {above}
         </Link>

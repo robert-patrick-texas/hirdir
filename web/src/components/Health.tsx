@@ -195,7 +195,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
         </SelectField>
       </div>
       <p className="actions" ref={foot} tabIndex={-1}>
-        <button type="submit" className="primary" disabled={busy || !set || chosen === status}>
+        <button type="submit" className="t-primary" disabled={busy || !set || chosen === status}>
           Record what is seen
         </button>
         {again && (

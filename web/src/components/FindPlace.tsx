@@ -90,7 +90,9 @@ function Matches({
               {place.record_status !== "active" && (
                 <>
                   {" "}
-                  <span className="badge">{optionLabel(RECORD_STATUSES, place.record_status)}</span>
+                  <span className="badge t-badge t-attention">
+                    {optionLabel(RECORD_STATUSES, place.record_status)}
+                  </span>
                 </>
               )}
             </li>

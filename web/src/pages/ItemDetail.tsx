@@ -198,7 +198,9 @@ export function ItemDetail() {
       <h1>
         {record ? itemName(record) : "Item"}
         {record && record.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, record.record_status)}
+          </span>
         )}
       </h1>
       {/* 0.9.6: what a minor item is and where, under its heading (P-216). */}
@@ -642,7 +644,7 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
               </Link>
               {ownerInherited && <InheritedFrom from={ownerSource(owner, knownAbove(item))} />}
               {item.owner_exception && (
-                <span className="badge" data-testid="owner-exception">
+                <span className="badge t-badge t-attention" data-testid="owner-exception">
                   Outside the operations team
                 </span>
               )}
@@ -843,7 +845,7 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
       </p>
       {mayEdit && (
         <>
-          <section aria-labelledby="set-condition" className="panel">
+          <section aria-labelledby="set-condition" className="panel t-panel">
             <h3 id="set-condition">Record the condition</h3>
             <EditForm<Item, Schemas["ItemPatch"]>
               specs={conditionSpecs}
@@ -856,7 +858,7 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
               submitLabel="Save condition"
             />
           </section>
-          <section aria-labelledby="set-observed" className="panel">
+          <section aria-labelledby="set-observed" className="panel t-panel">
             <h3 id="set-observed">Record what is seen</h3>
             <Observation
               whose={itemName(item)}
@@ -1048,7 +1050,7 @@ function Lifecycle(props: LifecycleProps) {
       )}
       {mayEdit && <Transition {...props} />}
       {mayEdit && item.lifecycle_state && (
-        <section aria-labelledby="standing-form" className="panel">
+        <section aria-labelledby="standing-form" className="panel t-panel">
           <h3 id="standing-form">Change the disposition, Expected online or Watch</h3>
           <p className="hint">
             Within a state this is an ordinary change. {hint} The state itself is changed by a move.
@@ -1158,7 +1160,7 @@ function InheritAgain({
   }
 
   return (
-    <section aria-labelledby="inherit-again" className="panel">
+    <section aria-labelledby="inherit-again" className="panel t-panel">
       <h3 id="inherit-again">A state of its own</h3>
       <Problem error={action.error} onReload={onReload} />
       <p>
@@ -1219,7 +1221,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   }
 
   return (
-    <section aria-labelledby="move" className="panel">
+    <section aria-labelledby="move" className="panel t-panel">
       <h3 id="move">Move to another state</h3>
       {targets.length === 0 ? (
         <p>
@@ -1318,7 +1320,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
           />
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || target === ""}>
+          <button type="submit" className="t-primary" disabled={action.busy || target === ""}>
             Move
           </button>
         </p>

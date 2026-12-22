@@ -6,6 +6,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { hearChanges } from "../lib/hooks";
+import { NOTICE } from "../lib/notice";
 
 /** A record just made: what kind it is, what it is called, and where its page is. */
 export interface Made {
@@ -50,7 +51,7 @@ export function Created({ made }: { made: Made | null }) {
   return (
     <div className="live" role="status" aria-live="polite">
       {shown && (
-        <p className="alert alert-ok">
+        <p className={NOTICE.ok}>
           {shown.kind} <Link to={shown.to}>{shown.name}</Link> created.
         </p>
       )}

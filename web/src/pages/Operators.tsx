@@ -277,7 +277,7 @@ export function Operators() {
         switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New operator
           </button>
         )}
@@ -331,7 +331,7 @@ export function OperatorDetail() {
                     {record.contact.name}
                   </Link>
                   {record.contact.record_status === "retired" && (
-                    <span className="badge">Retired</span>
+                    <span className="badge t-badge t-attention">Retired</span>
                   )}
                 </>
               ) : (
@@ -388,7 +388,7 @@ export function OperatorDetail() {
                   {/* 0.9.14: a retired account is shown still, marked (P-296). */}
                   {record.user.record_status === "retired" ? (
                     <>
-                      <span className="badge">Retired</span>
+                      <span className="badge t-badge t-attention">Retired</span>
                       <span className="muted"> · the person behind it signs in no longer</span>
                     </>
                   ) : (
@@ -723,7 +723,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="new-operator">
+    <section className="panel t-panel" aria-labelledby="new-operator">
       <h2 id="new-operator">New operator</h2>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={names} />
@@ -756,7 +756,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
           disabled={busy}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={busy}>
+          <button type="submit" className="t-primary" disabled={busy}>
             Create operator
           </button>
           <button type="button" onClick={onCancel} disabled={busy}>
@@ -850,7 +850,7 @@ function HandOver({ operator, onChanged, onReload }: ChangeProps) {
       <p className="actions">
         <button
           type="button"
-          className="primary"
+          className="t-primary"
           disabled={action.busy || !chosen}
           onClick={() => send(to, `${operator.label} handed over to {name}.`)}
         >

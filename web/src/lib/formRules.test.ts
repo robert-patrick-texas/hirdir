@@ -30,6 +30,7 @@ import {
   useHeld,
   useRemoved,
 } from "./hooks";
+import { NOTICE } from "./notice";
 import {
   buildCreate,
   buildPatch,
@@ -1248,7 +1249,7 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
     // The record read again may not come: Reload is offered, as under a stale refusal.
     expect(part.now.error && offersReload(part.now.error)).toBe(true);
     // 0.9.27: said as a warning, in orange (P-387 (2)).
-    expect(part.now.error && noticeClass(part.now.error)).toBe("alert alert-warn");
+    expect(part.now.error && noticeClass(part.now.error)).toBe(NOTICE.warn);
     expect(offersReload(refused(409, "Conflict", "taken"))).toBe(false);
     // The newer record does not take the words away: the change was not sent.
     await part.version(4);
@@ -1583,7 +1584,7 @@ describe("a press made while another change of the action is under way", () => {
       "Not sent: another change is under way",
       "Try again.",
     ]);
-    expect(told && noticeClass(told)).toBe("alert alert-warn");
+    expect(told && noticeClass(told)).toBe(NOTICE.warn);
     expect(told && offersReload(told)).toBe(false);
     expect([part.now.refusal("ROW-000061"), part.now.refusal(null)]).toEqual([null, null]);
     expect(part.now.busy).toBe(true);
@@ -1678,7 +1679,7 @@ describe("a change of a row whose record someone else removed meanwhile", () => 
     expect(removedMeanwhile(gone)).toBe(true);
     // Said as a warning, in orange, in the owner's words, with no Reload: the table reads its
     // rows again by itself.
-    expect(noticeClass(gone)).toBe("alert alert-warn");
+    expect(noticeClass(gone)).toBe(NOTICE.warn);
     expect(offersReload(gone)).toBe(false);
     const said = renderToStaticMarkup(
       createElement(
@@ -1703,7 +1704,7 @@ describe("a change of a row whose record someone else removed meanwhile", () => 
     expect(told).toEqual([gone]);
     expect(part.now.error).toBeNull();
     expect([alreadyRemoved(gone), removedMeanwhile(gone)]).toEqual([true, false]);
-    expect(noticeClass(gone)).toBe("alert alert-ok");
+    expect(noticeClass(gone)).toBe(NOTICE.ok);
     const said = renderToStaticMarkup(
       createElement(MemoryRouter, null, createElement(Problem, { error: gone })),
     );
@@ -1717,7 +1718,7 @@ describe("a change of a row whose record someone else removed meanwhile", () => 
     await part.run(() => Promise.reject(gone), { version: 2, hid: "ROW-000042" });
     expect(part.now.error).toBe(gone);
     expect(removedMeanwhile(gone)).toBe(false);
-    expect(noticeClass(gone)).toBe("alert alert-error");
+    expect(noticeClass(gone)).toBe(NOTICE.error);
     await part.leave();
   });
 });

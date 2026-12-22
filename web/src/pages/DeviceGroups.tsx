@@ -646,7 +646,7 @@ export function DeviceGroups() {
         switches={{ archived: SHOW_RETIRED, drafts: SHOW_DRAFTS }}
       >
         {mayEdit && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New group
           </button>
         )}
@@ -903,7 +903,7 @@ function NewGroup({ onCancel, onCreated }: NewGroupProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="new-group" ref={section}>
+    <section className="panel t-panel" aria-labelledby="new-group" ref={section}>
       <h2 id="new-group">New group</h2>
       <Problem error={error} />
       <form onSubmit={submit} className="stack" noValidate>
@@ -937,13 +937,13 @@ function NewGroup({ onCancel, onCreated }: NewGroupProps) {
             disabled={action.busy}
           />
           {problem && (
-            <p className="warning" role="status" data-testid="stack-problem">
+            <p className="warning t-message t-warning" role="status" data-testid="stack-problem">
               {problem}
             </p>
           )}
         </fieldset>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="t-primary" disabled={action.busy}>
             Create group
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>
@@ -990,9 +990,11 @@ export function DeviceGroupDetail() {
       </p>
       <h1>
         {record ? record.name : "Group"}
-        {record && <span className="badge badge-plain">{groupTypeLabel(record.type)}</span>}
+        {record && <span className="badge t-badge">{groupTypeLabel(record.type)}</span>}
         {record && record.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, record.record_status)}
+          </span>
         )}
       </h1>
       <Problem error={group.error} />
@@ -1209,11 +1211,11 @@ function GroupFacts({ group }: { group: DeviceGroup }) {
           )}
           {isFromAbove(owning) && <InheritedFrom from={ownerSource(owning, groupAbove(group))} />}
           {group.owner_exception && (
-            <span className="badge" data-testid="group-owner-exception">
+            <span className="badge t-badge t-attention" data-testid="group-owner-exception">
               Outside the operations team
             </span>
           )}
-          {disputed && <span className="badge">Members disagree</span>}
+          {disputed && <span className="badge t-badge t-attention">Members disagree</span>}
         </dd>
         {group.owner_exception && typeof owning.value === "string" && (
           <>
@@ -1316,14 +1318,14 @@ function GroupFacts({ group }: { group: DeviceGroup }) {
         <dd className="mono">{group.hid}</dd>
       </dl>
       {group.master_as_intended === false && (
-        <p className="note" data-testid="master-differs">
+        <p className="note t-message" data-testid="master-differs">
           The master seen is not the intended one. A stack chooses its master as it boots, and the
           choice may move between members. This is no fault. The stack's serial number is that of
           the master seen.
         </p>
       )}
       {disputed && (
-        <p className="warning" data-testid="owner-disputed">
+        <p className="warning t-message t-warning" data-testid="owner-disputed">
           The owner above is the group&apos;s, its own or that of the group it is in. At least one
           current member has another owner, of its own or from the item it is in. See the Owner
           column of its members in the grid of items.
@@ -1380,7 +1382,7 @@ function GroupHealth({ group, health, mayEdit, onChanged, onReload }: GroupHealt
         Set the number of expected members under Details.
       </p>
       {mayEdit && (
-        <section aria-labelledby="set-observed" className="panel">
+        <section aria-labelledby="set-observed" className="panel t-panel">
           <h3 id="set-observed">Record what is seen of the {what}</h3>
           <Observation
             whose={group.name}
@@ -1629,7 +1631,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
                       <td>{member.position ?? <Dash />}</td>
                       <th scope="row">
                         <Link to={itemPath(member.item_hid)}>{name}</Link>
-                        {ended && <span className="badge badge-plain">Ended</span>}
+                        {ended && <span className="badge t-badge">Ended</span>}
                       </th>
                       <td>
                         {member.item.pid ? (
@@ -1867,7 +1869,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
   }
 
   return (
-    <section className="panel" aria-labelledby="observed-master">
+    <section className="panel t-panel" aria-labelledby="observed-master">
       <h3 id="observed-master">Master seen</h3>
       <p className="hint">
         A stack chooses its master as it boots, and the choice may move between members over time.
@@ -1905,7 +1907,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
         <p className="actions" ref={foot} tabIndex={-1}>
           <button
             type="submit"
-            className="primary"
+            className="t-primary"
             disabled={action.busy || !picked || chosen === group.observed_master_hid}
           >
             Record master seen
@@ -2013,7 +2015,7 @@ function AddMembers({ group, current, taken, onCancel, onAdded }: AddMembersProp
   }
 
   return (
-    <section className="panel" aria-labelledby="add-members">
+    <section className="panel t-panel" aria-labelledby="add-members">
       <h3 id="add-members">Add members</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={known} />
@@ -2043,17 +2045,21 @@ function AddMembers({ group, current, taken, onCancel, onAdded }: AddMembersProp
           />
         </div>
         {problem && (
-          <p className="warning" role="status" data-testid="stack-problem">
+          <p className="warning t-message t-warning" role="status" data-testid="stack-problem">
             {problem}
           </p>
         )}
         {!problem && takes && (
-          <p className="note" role="status" data-testid="takes-the-mark">
+          <p className="note t-message" role="status" data-testid="takes-the-mark">
             The member added as the intended master takes the mark from the member that has it now.
           </p>
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || pending.length === 0}>
+          <button
+            type="submit"
+            className="t-primary"
+            disabled={action.busy || pending.length === 0}
+          >
             {pending.length > 1 ? `Add ${pending.length} members` : "Add member"}
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>
@@ -2086,7 +2092,7 @@ function ChangeMember({
   const ended = member.left_on !== null;
   const specs = useMemo(() => memberSpecs(group.type, ended), [group.type, ended]);
   return (
-    <section className="panel" aria-labelledby="change-member">
+    <section className="panel t-panel" aria-labelledby="change-member">
       <h3 id="change-member">The membership of {itemName(member.item)}</h3>
       {ended && (
         <p className="hint">
@@ -2153,7 +2159,7 @@ function EndMembership({
   }
 
   return (
-    <section className="panel" aria-labelledby="end-member">
+    <section className="panel t-panel" aria-labelledby="end-member">
       <h3 id="end-member">End the membership of {name}</h3>
       <p className="hint">
         The membership stays, with the day it ended, and {name} can join again.
@@ -2185,7 +2191,7 @@ function EndMembership({
           />
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || day === ""}>
+          <button type="submit" className="t-primary" disabled={action.busy || day === ""}>
             End membership
           </button>
           <button type="button" onClick={onClose} disabled={action.busy}>

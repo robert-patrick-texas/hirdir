@@ -153,7 +153,9 @@ export function ItemPicker({
                 >
                   {pickLabel(item)}
                 </button>
-                {item.record_status === "draft" && <span className="badge">Draft</span>}
+                {item.record_status === "draft" && (
+                  <span className="badge t-badge t-attention">Draft</span>
+                )}
                 {!item.is_major && <span className="muted"> minor item</span>}
                 {said && (
                   <span id={factsId} className="pick-facts">

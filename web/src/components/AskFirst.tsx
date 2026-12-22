@@ -45,7 +45,7 @@ export function AskFirst({ title, children, confirmLabel, onConfirm, onCancel }:
         <button type="button" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className="danger" onClick={onConfirm}>
+        <button type="button" className="t-danger" onClick={onConfirm}>
           {confirmLabel}
         </button>
       </p>

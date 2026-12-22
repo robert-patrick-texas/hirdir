@@ -27,6 +27,7 @@ import {
 } from "../lib/capacityTry";
 import { toApiError, useAction, useLoad } from "../lib/hooks";
 import { EVERY } from "../lib/lists";
+import { NOTICE } from "../lib/notice";
 import { fieldErrors, sentence } from "../lib/problems";
 import { decimalValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
@@ -89,7 +90,7 @@ export function CapacityTry({ settings, maySave, onSaved }: CapacityTryProps) {
   // once they are saved and read again.
   const [saved, setSaved] = useState<Saved[]>([]);
   return (
-    <section aria-labelledby="capacity-try" data-testid="capacity-try" className="panel">
+    <section aria-labelledby="capacity-try" data-testid="capacity-try" className="panel t-panel">
       <h2 id="capacity-try">Try</h2>
       <p>
         What would other figures give? Change the defaults and minimums of the support weight, the
@@ -280,7 +281,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
           error={addError}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={busy}>
+          <button type="submit" className="t-primary" disabled={busy}>
             Try
           </button>
           <button type="button" disabled={busy} onClick={startAgain}>
@@ -293,7 +294,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
         <section aria-labelledby="capacity-tried" data-testid="try-answer">
           <h3 id="capacity-tried">The balance tried</h3>
           {stale && (
-            <p className="warning" data-testid="try-stale">
+            <p className="warning t-message t-warning" data-testid="try-stale">
               Figures or staff lines changed since this Try. Try again to see what they give.
             </p>
           )}
@@ -316,7 +317,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
               <p className="actions">
                 <button
                   type="button"
-                  className="primary"
+                  className="t-primary"
                   disabled={busy || stale}
                   onClick={() => save(answer)}
                 >
@@ -369,12 +370,12 @@ export function SavedList({ saved }: { saved: readonly Saved[] }) {
       />
       <div aria-live="assertive" aria-atomic="true">
         {stale.length > 0 && (
-          <div className="alert alert-warn" data-testid="try-stale">
+          <div className={NOTICE.warn} data-testid="try-stale">
             <NotSaved settings={stale} />
           </div>
         )}
         {refused.length > 0 && (
-          <div className="alert alert-error" data-testid="try-refused">
+          <div className={NOTICE.error} data-testid="try-refused">
             <p>
               <strong>Not saved:</strong>
             </p>

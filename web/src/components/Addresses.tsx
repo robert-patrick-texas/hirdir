@@ -351,7 +351,7 @@ function EditAddress(props: EditAddressProps) {
     [networks, address.family],
   );
   return (
-    <section className="panel" aria-labelledby="edit-address">
+    <section className="panel t-panel" aria-labelledby="edit-address">
       <h3 id="edit-address">The address {address.address}</h3>
       <EditForm<Address, Schemas["AddressPatch"]>
         closes
@@ -411,7 +411,7 @@ function NewAddress({ holder, networks, primaries, onCancel, onCreated }: NewAdd
   }
 
   return (
-    <section className="panel" aria-labelledby="new-address">
+    <section className="panel t-panel" aria-labelledby="new-address">
       <h3 id="new-address">New address</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={known} />
@@ -466,7 +466,11 @@ function NewAddress({ holder, networks, primaries, onCancel, onCreated }: NewAdd
           hint={PRIMARY_HINT}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || address.trim() === ""}>
+          <button
+            type="submit"
+            className="t-primary"
+            disabled={action.busy || address.trim() === ""}
+          >
             Add address
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>

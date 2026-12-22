@@ -416,7 +416,7 @@ function NewChoice({ list, after, onCreated }: NewChoiceProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="new-choice">
+    <section className="panel t-panel" aria-labelledby="new-choice">
       <h2 id="new-choice">New value</h2>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={["value", "label", "list"]} />
@@ -444,7 +444,7 @@ function NewChoice({ list, after, onCreated }: NewChoiceProps) {
           />
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || value.trim() === ""}>
+          <button type="submit" className="t-primary" disabled={action.busy || value.trim() === ""}>
             Add value
           </button>
         </p>

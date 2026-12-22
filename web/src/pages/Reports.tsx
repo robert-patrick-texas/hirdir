@@ -274,7 +274,7 @@ function ViewForm<B extends string>(props: ViewFormProps<B>) {
         />
       </div>
       <p className="actions">
-        <button type="submit" className="primary">
+        <button type="submit" className="t-primary">
           Apply
         </button>
         <button

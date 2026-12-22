@@ -92,7 +92,7 @@ export function Tags() {
         <p className="actions">
           <button
             type="button"
-            className="primary"
+            className="t-primary"
             onClick={() => {
               setDone("");
               setAdding(true);
@@ -228,7 +228,7 @@ interface TagFormProps {
  */
 function TagForm({ tag, onSaved, onClose, onReload, onRemoved }: TagFormProps) {
   return (
-    <section className="panel" aria-labelledby="edit-tag" data-testid="tag-form">
+    <section className="panel t-panel" aria-labelledby="edit-tag" data-testid="tag-form">
       <h2 id="edit-tag">The tag {tag.label}</h2>
       <EditForm<Tag, Schemas["TagPatch"]>
         closes

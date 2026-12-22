@@ -156,7 +156,7 @@ export function ObservedHardware({
               {take && (
                 <button
                   type="button"
-                  className="primary"
+                  className="t-primary"
                   ref={openers.opener(TAKE)}
                   disabled={busy}
                   onClick={() => send(taken, takenText(taken, item), TAKE, HEADING)}
@@ -353,7 +353,7 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
   }
 
   return (
-    <section className="panel" aria-labelledby="record-hardware" ref={section}>
+    <section className="panel t-panel" aria-labelledby="record-hardware" ref={section}>
       <h3 id="record-hardware">Record the hardware seen</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem
@@ -412,7 +412,7 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
           They are recorded together, as seen now. Leave blank what was not seen.
         </p>
         <p className="actions" ref={foot} tabIndex={-1}>
-          <button type="submit" className="primary" disabled={action.busy || blank}>
+          <button type="submit" className="t-primary" disabled={action.busy || blank}>
             Record
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>
@@ -467,7 +467,7 @@ export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: 
 
   return (
     <section
-      className="panel"
+      className="panel t-panel"
       aria-labelledby="members-seen"
       data-testid="members-seen"
       data-differs={compared ? differs : undefined}

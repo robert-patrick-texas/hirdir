@@ -46,7 +46,7 @@ export function NewVersionNotice() {
   const { productName } = useSite();
   if (running === null) return null;
   return (
-    <div className="new-version" role="status" data-testid="new-version">
+    <div className="new-version t-message" role="status" data-testid="new-version">
       <p>
         A new version of {productName} is installed: {running}. This page is {BUILT_AS}. Save what
         you are typing, then load the page again.

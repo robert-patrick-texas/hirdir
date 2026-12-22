@@ -33,8 +33,7 @@ test("a required field is marked in colour, and its edge until it is filled", as
       colour: style.color,
       ground: style.backgroundColor,
       weight: Number(style.fontWeight),
-      amber: root.getPropertyValue("--amber").trim(),
-      muted: root.getPropertyValue("--muted").trim(),
+      amber: root.getPropertyValue("--ink-attention").trim(),
     };
   });
   // The colour of what needs a person, not the grey of a note; on a ground; and bold.

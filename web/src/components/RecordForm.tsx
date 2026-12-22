@@ -285,7 +285,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       />
       {/* 0.9.5: at the foot of the window while the form runs on below it (P-190). */}
       <p className="actions form-foot" tabIndex={-1}>
-        <button type="submit" className="primary" disabled={!holdsChange(built)}>
+        <button type="submit" className="t-primary" disabled={!holdsChange(built)}>
           {submitLabel}
         </button>
         <button type="button" disabled={saving !== null || !holdsChange(built)} onClick={undo}>
@@ -494,7 +494,7 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
   }
 
   return (
-    <section className="panel" aria-labelledby={headingId} ref={section}>
+    <section className="panel t-panel" aria-labelledby={headingId} ref={section}>
       <h2 id={headingId}>{title}</h2>
       {children}
       <form
@@ -514,7 +514,7 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
           disabled={action.busy}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy}>
+          <button type="submit" className="t-primary" disabled={action.busy}>
             {submitLabel}
           </button>
           {another && (

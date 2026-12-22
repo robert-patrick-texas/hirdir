@@ -399,7 +399,7 @@ function ViewForm({ view, defaultDays, filterRefused, daysRefused, onShow }: Vie
         />
       </div>
       <p className="actions">
-        <button type="submit" className="primary">
+        <button type="submit" className="t-primary">
           Apply
         </button>
         <button
@@ -439,7 +439,7 @@ function Lists({ report, opened, keep }: PartProps) {
           return (
             <div
               key={one.value}
-              className="panel section-card"
+              className="panel t-panel section-card"
               data-section={one.value}
               data-shown={open ? "true" : "false"}
             >
@@ -704,7 +704,9 @@ function OpenList({ report, opened, query, keep }: OpenListProps) {
         )}
       </p>
       {narrowed && !group && (
-        <p className="warning">That vendor and agreement have nothing left on this list.</p>
+        <p className="warning t-message t-warning">
+          That vendor and agreement have nothing left on this list.
+        </p>
       )}
       {(!narrowed || group) && filter && info.of === "contracts" && (
         <DataGrid<Contract>

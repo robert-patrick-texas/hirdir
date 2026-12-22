@@ -177,7 +177,7 @@ export function EndCoverage({
       ? `the coverage of ${itemName(first.item)} under ${first.contract.number}`
       : `${coverages.length} coverages`;
   return (
-    <section className="panel" aria-labelledby="end-coverage" data-testid="end-coverage">
+    <section className="panel t-panel" aria-labelledby="end-coverage" data-testid="end-coverage">
       <h3 id="end-coverage">End {what}</h3>
       <p className="hint">
         The last day of cover. The coverage is in force until that day ends, and stays on record.
@@ -186,7 +186,7 @@ export function EndCoverage({
       <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={action.error} shown={["ends_on"]} onReload={onReload} />
         {action.error && ended > 0 && (
-          <p className="warning">
+          <p className="warning t-message t-warning">
             {plural(ended, "coverage was", "coverages were")} ended before this one was refused.
           </p>
         )}
@@ -203,7 +203,11 @@ export function EndCoverage({
           />
         </div>
         {follow > 0 && (
-          <div className="warning coverage-follows" role="status" data-testid="end-follows">
+          <div
+            className="warning t-message t-warning coverage-follows"
+            role="status"
+            data-testid="end-follows"
+          >
             <p>
               {day} is the contract&apos;s own last day:{" "}
               {follow === coverages.length
@@ -218,7 +222,7 @@ export function EndCoverage({
           </div>
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || day === ""}>
+          <button type="submit" className="t-primary" disabled={action.busy || day === ""}>
             End {coverages.length === 1 ? "coverage" : `${coverages.length} coverages`}
           </button>
           <button
@@ -321,7 +325,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
         <dd data-testid="item-covered" data-covered={item.covered ? "true" : "false"}>
           {item.covered ? "Yes" : "No: no contract covers it today"}
           {pending && (
-            <span className="badge" data-testid="item-renewal-pending">
+            <span className="badge t-badge t-attention" data-testid="item-renewal-pending">
               {RENEWAL_PENDING_NOTE}
             </span>
           )}
@@ -420,7 +424,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
                     <th scope="row">
                       <Link to={contractPath(row.contract_hid)}>{row.contract.number}</Link>
                       {row.contract.record_status !== "active" && (
-                        <span className="badge">
+                        <span className="badge t-badge t-attention">
                           {optionLabel(RECORD_STATUSES, row.contract.record_status)}
                         </span>
                       )}
@@ -443,7 +447,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
                       {row.in_force ? "Yes" : "No"}
                       {row.left_service && (
                         <span
-                          className="badge"
+                          className="badge t-badge t-attention"
                           data-testid="left-service"
                           title={LEFT_SERVICE_NOTE}
                         >
@@ -711,7 +715,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
   }
 
   return (
-    <section className="panel" aria-labelledby="cover-items" data-testid="cover-items">
+    <section className="panel t-panel" aria-labelledby="cover-items" data-testid="cover-items">
       <h2 id="cover-items">Cover {whom} with a contract</h2>
       <p className="hint">
         {rows.kind === "all" && `All ${plural(count, "item")} that match the filter. `}
@@ -724,7 +728,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={known} labels={{ items: "The items" }} />
         {action.error && covered > 0 && (
-          <p className="warning">
+          <p className="warning t-message t-warning">
             {plural(covered, "item was", "items were")} put under the contract before this was
             refused, and {covered === 1 ? "is" : "are"} covered.
           </p>
@@ -751,7 +755,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
         <p className="actions">
           <button
             type="submit"
-            className="primary"
+            className="t-primary"
             disabled={action.busy || contract === "" || count === 0}
           >
             Cover {whom}
@@ -1097,7 +1101,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
         {open && !adding && (
           <button
             type="button"
-            className="primary"
+            className="t-primary"
             onClick={() => {
               setEnding(null);
               setAdding(true);
@@ -1166,7 +1170,11 @@ function SettleCoverage(props: SettleCoverageProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="settle-coverage" data-testid="settle-coverage">
+    <section
+      className="panel t-panel"
+      aria-labelledby="settle-coverage"
+      data-testid="settle-coverage"
+    >
       <h3 id="settle-coverage">
         {remove ? `Remove ${plural(count, "coverage")}` : `Vendor told: ${plural(count, "item")}`}
       </h3>
@@ -1191,14 +1199,14 @@ function SettleCoverage(props: SettleCoverageProps) {
         }}
       />
       {action.error && settled > 0 && (
-        <p className="warning">
+        <p className="warning t-message t-warning">
           {plural(settled, "coverage was", "coverages were")} done before this one was refused.
         </p>
       )}
       <p className="actions">
         <button
           type="button"
-          className={remove ? "danger" : "primary"}
+          className={remove ? "t-danger" : "t-primary"}
           disabled={action.busy}
           onClick={run}
         >
@@ -1267,13 +1275,13 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="mark-renewal" data-testid="mark-renewal">
+    <section className="panel t-panel" aria-labelledby="mark-renewal" data-testid="mark-renewal">
       <h3 id="mark-renewal">
         {leave
           ? `Leave ${plural(count, "item")} out of the renewal`
           : `Renew ${plural(count, "item")} after all`}
       </h3>
-      <p className="warning" data-testid="mark-renewal-note">
+      <p className="warning t-message t-warning" data-testid="mark-renewal-note">
         {leave
           ? "Not to be renewed is a mark on the item, not on this contract. It holds for every contract that covers the item, until someone removes it."
           : "This removes the mark Not to be renewed from the item, for every contract that covers it. Each then has what its model says."}
@@ -1290,12 +1298,12 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
       </ul>
       <Problem error={action.error} />
       {action.error && made > 0 && (
-        <p className="warning">
+        <p className="warning t-message t-warning">
           {plural(made, "item was", "items were")} done before this one was refused.
         </p>
       )}
       <p className="actions">
-        <button type="button" className="primary" disabled={action.busy} onClick={run}>
+        <button type="button" className="t-primary" disabled={action.busy} onClick={run}>
           {leave
             ? `Mark ${plural(count, "item")} not to be renewed`
             : `Take the mark off ${plural(count, "item")}`}
@@ -1352,7 +1360,7 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="add-coverage" data-testid="add-coverage">
+    <section className="panel t-panel" aria-labelledby="add-coverage" data-testid="add-coverage">
       <h3 id="add-coverage">Add items to {contractLabel(contract)}</h3>
       <p className="hint">
         Find each item and add it to the list. One request then covers all of them, or none. To
@@ -1397,7 +1405,11 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
           />
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || pending.length === 0}>
+          <button
+            type="submit"
+            className="t-primary"
+            disabled={action.busy || pending.length === 0}
+          >
             Cover {plural(pending.length, "item")}
           </button>
           <button type="button" onClick={onCancel} disabled={action.busy}>

@@ -167,7 +167,7 @@ function CostsForm({ view, shown, refused, onShow }: CostsFormProps) {
         />
       </div>
       <p className="actions">
-        <button type="submit" className="primary">
+        <button type="submit" className="t-primary">
           Apply
         </button>
         <button type="button" disabled={shown === null} onClick={() => step(-1)}>

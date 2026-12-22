@@ -400,7 +400,7 @@ export function Contracts() {
           switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
         >
           {allows(user.role, "inventory") && !adding && (
-            <button type="button" className="primary" onClick={() => setAdding(true)}>
+            <button type="button" className="t-primary" onClick={() => setAdding(true)}>
               New contract
             </button>
           )}
@@ -422,7 +422,7 @@ function Lapsed() {
   const lapsed = found.data?.total ?? 0;
   if (lapsed === 0) return null;
   return (
-    <p className="warning" data-testid="lapsed-contracts" data-count={lapsed}>
+    <p className="warning t-message t-warning" data-testid="lapsed-contracts" data-count={lapsed}>
       <Link to={`/contracts?filter=${encodeURIComponent(LAPSED)}`}>
         {plural(lapsed, "contract has", "contracts have")} lapsed
       </Link>
@@ -486,7 +486,7 @@ function GroupedTables() {
       <Problem error={found.error} />
       {found.loading && !data && <UnderWay words={LOADING} />}
       {data && !whole && (
-        <p className="warning">
+        <p className="warning t-message t-warning">
           Too many agreements or contracts to group here. The grid above holds all of them: filter
           it by <span className="mono">agreement.name</span>.
         </p>
@@ -622,7 +622,11 @@ export function ContractDetail() {
                 )}
                 <EndsWithTermMark contract={record} />
                 {record.lapsed && (
-                  <span className="badge" data-testid="lapsed" title={LAPSED_NOTE}>
+                  <span
+                    className="badge t-badge t-attention"
+                    data-testid="lapsed"
+                    title={LAPSED_NOTE}
+                  >
                     Lapsed
                   </span>
                 )}
@@ -648,7 +652,11 @@ export function ContractDetail() {
                       ? "Its term has not ended yet"
                       : `${plural(record.renewal_pending_days, "day")} since the end of the term the renewal is for`}
                     {record.renewal_overdue && (
-                      <span className="badge" data-mark="overdue" title={OVERDUE_NOTE}>
+                      <span
+                        className="badge t-badge t-attention"
+                        data-mark="overdue"
+                        title={OVERDUE_NOTE}
+                      >
                         Overdue
                       </span>
                     )}
@@ -1024,7 +1032,7 @@ function InAgreement({ contract, onChanged, onReload }: ChangeProps) {
       <p className="actions">
         <button
           type="button"
-          className="primary"
+          className="t-primary"
           disabled={action.busy || chosen === ""}
           onClick={() => send(chosen, `${contract.number} is now grouped into {name}.`)}
         >

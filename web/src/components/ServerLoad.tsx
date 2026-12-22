@@ -48,6 +48,7 @@ import {
   whyNothingRefused,
   workerWords,
 } from "../lib/load";
+import { NOTICE } from "../lib/notice";
 import { againText } from "../lib/readAgain";
 import { allows } from "../lib/roles";
 import { bandHealth, bandLabels, healthWords, speedWords } from "../lib/serverHealth";
@@ -156,7 +157,9 @@ const Health = memo(function Health({
       {/* Said aloud when the health becomes another: the words are the same until then. */}
       <div role="status">
         <p
-          className={`alert ${said && said.health === "good" && said.refusing === "nothing" ? "alert-ok" : "alert-warn"}`}
+          className={
+            said && said.health === "good" && said.refusing === "nothing" ? NOTICE.ok : NOTICE.warn
+          }
           data-testid="load-health"
           data-health={health}
           data-refusing={refusing}
@@ -210,7 +213,9 @@ const Health = memo(function Health({
                           of {plural(measures.requests, "request")}
                         </span>
                       )}
-                      {past && <span className="badge">The health stands on it</span>}
+                      {past && (
+                        <span className="badge t-badge t-attention">The health stands on it</span>
+                      )}
                     </th>
                     <td className="number" data-testid={`load-now-${measure}`}>
                       {now(measure)}
@@ -617,7 +622,7 @@ export function ServerLoad() {
         <>
           <Since at={load.at} failed={failed} />
           {workerWords(load.worker).notice && (
-            <p className="alert alert-warn" data-testid="load-worker-stopped">
+            <p className={NOTICE.warn} data-testid="load-worker-stopped">
               <strong>Background work not running.</strong> Imports and bulk edits wait until it
               starts.
             </p>

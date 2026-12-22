@@ -357,7 +357,7 @@ function chipRenderer<T>(chip: NonNullable<GridColumn<T>["chip"]>, context: Colu
     cell.append(link);
     if (about.note) {
       const note = document.createElement("span");
-      note.className = "badge badge-plain mark";
+      note.className = "badge t-badge mark";
       note.textContent = about.note;
       cell.append(" ", note);
     }

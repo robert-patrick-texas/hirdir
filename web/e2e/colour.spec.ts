@@ -260,9 +260,7 @@ test("with the colours held back the box takes a colour, and the picker fits 360
   expect(fits.own).toBe(false);
   await noSidewaysScroll(page);
   // The dark theme's text, on the dark ground.
-  expect(await next.locator("legend").evaluate((legend) => getComputedStyle(legend).color)).toBe(
-    "rgb(228, 232, 236)",
-  );
+  await expect(next.locator("legend")).toHaveCSS("color", "rgb(238, 240, 243)");
   await swatch(next, "red, shade 1 of 8, #fee0dc").click();
   expect(await chipText(next)).toBe(BLACK);
   await region(page, "New tag").getByRole("button", { name: "Cancel", exact: true }).click();

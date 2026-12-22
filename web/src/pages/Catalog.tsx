@@ -18,6 +18,7 @@ import { formatTime } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
 import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import { useChoices, useTags, useVendorOptions, withCurrent } from "../lib/lists";
+import { NOTICE } from "../lib/notice";
 import {
   CATALOG_KINDS,
   choiceFilterOptions,
@@ -402,7 +403,7 @@ export function Catalog() {
           switches={{ archived: SHOW_RETIRED, drafts: SHOW_DRAFTS }}
         >
           {allows(user.role, "inventory") && !adding && (
-            <button type="button" className="primary" onClick={() => setAdding(true)}>
+            <button type="button" className="t-primary" onClick={() => setAdding(true)}>
               New catalog entry
             </button>
           )}
@@ -443,7 +444,7 @@ function NewEntry({ choices, onCancel, onCreated }: NewEntryProps) {
     >
       <Problem error={vendors.error ?? tags.error} />
       {vendors.data?.length === 0 && (
-        <p className="alert alert-info">
+        <p className={NOTICE.info}>
           No vendor yet. <Link to="/vendors">Create a vendor</Link> first.
         </p>
       )}
@@ -478,7 +479,9 @@ export function CatalogEntryDetail() {
       <h1>
         {record ? `${record.vendor.name} ${record.pid}` : "Catalog entry"}
         {record && record.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, record.record_status)}
+          </span>
         )}
       </h1>
       <Problem error={entry.error} />

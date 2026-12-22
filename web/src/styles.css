@@ -1,52 +1,7 @@
-/* hirdir: one stylesheet, no framework. Colours are custom properties, light and dark. */
-
-:root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --surface: #f4f6f8;
-  --text: #1a1f24;
-  --muted: #55606b;
-  --border: #c9d1d9;
-  --accent: #1a5aa0;
-  --accent-contrast: #ffffff;
-  --danger: #ab1f14;
-  --danger-surface: #fdecea;
-  --ok: #1c6b3a;
-  --ok-surface: #e6f4ea;
-  --info-surface: #e8f0fa;
-  /* 0.9.27: a warning is orange, an error red (P-387 (2)). */
-  --warn: #ad4600;
-  --warn-surface: #ffecd6;
-  /* 0.9.27: the amber of a state to notice, apart from the orange of a warning: a badge,
-     the dot of a degraded health and the mark of a field that must be filled (P-387 (2)). */
-  --amber: #7a5200;
-  --amber-surface: #fff4cc;
-  --focus: #0b63ce;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14181c;
-    --surface: #1d2329;
-    --text: #e4e8ec;
-    --muted: #a0abb6;
-    --border: #3a444e;
-    --accent: #78b0ee;
-    --accent-contrast: #0c1620;
-    --danger: #ff7b72;
-    --danger-surface: #3b1c19;
-    --ok: #7fd39b;
-    --ok-surface: #17301f;
-    --info-surface: #1b2a3c;
-    --warn: #ff9f43;
-    --warn-surface: #3a2410;
-    --amber: #f2cc60;
-    --amber-surface: #3a2f0d;
-    --focus: #8fc1ff;
-  }
-}
+/* hirdir: one stylesheet, no framework, over the shared themes in web/public/themes. Those
+   files draw what every page has: a button, a box, a table, a message, a badge, a panel, a
+   tab. Here such a part has its size and its place alone. Each colour here is a variable of
+   the theme, by its own name: none is written out, and none has a second value for dark. */
 
 *,
 *::before,
@@ -55,11 +10,19 @@
 }
 
 html {
-  font-family: var(--font);
   font-size: 15px;
   line-height: 1.45;
-  background: var(--bg);
-  color: var(--text);
+}
+
+/* What is behind the words, for a part that stays in view and covers what scrolls beneath
+   it: the page, or the box the part is in. */
+.t-content {
+  --ground: var(--page);
+}
+
+.t-panel,
+dialog {
+  --ground: var(--surface);
 }
 
 body {
@@ -85,15 +48,6 @@ p {
   margin: 0 0 0.75rem;
 }
 
-a {
-  color: var(--accent);
-}
-
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -107,11 +61,11 @@ a {
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .mono {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
 }
 
 .nowrap {
@@ -137,15 +91,12 @@ a {
   align-items: center;
   gap: 0.5rem 1.25rem;
   padding: 0.5rem 1rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
 }
 
 .brand {
   font-weight: 700;
   font-size: 1.15rem;
-  letter-spacing: 0.01em;
-  color: var(--text);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -165,19 +116,31 @@ nav ul {
 nav a {
   display: block;
   padding: 0.3rem 0.65rem;
-  border-radius: 4px;
-  color: var(--text);
+  color: var(--ink);
   text-decoration: none;
 }
 
-nav a:hover {
+/* An entry of the menu bar that is on show for a page outside its own address, such as
+   Circuits for a circuit group, looks as the current tab does. */
+.t-tab.active {
+  color: var(--ink);
+  background: var(--tab-current-background);
+  box-shadow: var(--tab-current-shadow);
+}
+
+/* The rows of links within a page: the one on show is filled, as a chosen tab is. */
+main nav a {
+  border-radius: var(--radius-small);
+}
+
+main nav a:hover {
   text-decoration: underline;
 }
 
-nav a[aria-current="page"],
-nav a.active {
-  background: var(--accent);
-  color: var(--accent-contrast);
+main nav a[aria-current="page"],
+main nav a.active {
+  background: var(--action);
+  color: var(--on-brand);
 }
 
 .who {
@@ -192,7 +155,7 @@ nav a.active {
 }
 
 .who-role {
-  color: var(--muted);
+  color: var(--ink-secondary);
   font-size: 0.9rem;
 }
 
@@ -232,9 +195,6 @@ section {
 
 .panel {
   padding: 0.9rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 
 /* --- forms ------------------------------------------------------------------------ */
@@ -244,22 +204,10 @@ input,
 select,
 textarea {
   font: inherit;
-  color: inherit;
 }
 
 button {
   padding: 0.3rem 0.8rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-/* 0.9.27: a button in a warning or an error is in the colour of the text, not in the colour
-   of its words (P-387 (2)). It stands before the rules of a button's own colour, and is no
-   more specific, so that a main button, a danger button and a disabled one keep theirs. */
-:where(.alert-error, .alert-warn) button {
-  color: var(--text);
 }
 
 /* A form opened beneath a row, across the table, is a form as any other: see .row-form. */
@@ -267,22 +215,8 @@ td:where(:not(.row-form > td)) button {
   padding: 0.1rem 0.6rem;
 }
 
-button:disabled {
-  color: var(--muted);
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-contrast);
+.t-primary {
   font-weight: 600;
-}
-
-button.danger {
-  border-color: var(--danger);
-  color: var(--danger);
 }
 
 input[type="text"],
@@ -296,20 +230,11 @@ textarea {
   width: 100%;
   max-width: 26rem;
   padding: 0.3rem 0.5rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 textarea {
   max-width: 52rem;
   resize: vertical;
-}
-
-input[aria-invalid="true"],
-select[aria-invalid="true"],
-textarea[aria-invalid="true"] {
-  border-color: var(--danger);
 }
 
 .stack {
@@ -345,8 +270,8 @@ textarea[aria-invalid="true"] {
   margin-left: 0.35rem;
   padding: 0 0.35rem 0 0.1rem;
   border-radius: 0.25rem;
-  background: var(--amber-surface);
-  color: var(--amber);
+  background: var(--fill-attention);
+  color: var(--ink-attention);
   font-weight: 600;
   font-size: 0.8rem;
   white-space: nowrap;
@@ -354,13 +279,13 @@ textarea[aria-invalid="true"] {
 
 .hint {
   margin: 0.15rem 0 0;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.87rem;
 }
 
 .field-error {
   margin: 0.15rem 0 0;
-  color: var(--danger);
+  color: var(--ink-error);
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -368,7 +293,7 @@ textarea[aria-invalid="true"] {
 /* 0.9.27: words that warn, in orange, such as the note beneath a field that someone else
    changed meanwhile (P-387 (2)). */
 .warn-words {
-  color: var(--warn);
+  color: var(--ink-warning);
   font-weight: 600;
 }
 
@@ -392,8 +317,6 @@ fieldset {
   margin: 0;
   padding: 0.4rem 0.75rem 0.5rem;
   max-width: 26rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 legend {
@@ -469,15 +392,12 @@ html {
 }
 
 .live:not(:empty) {
-  background: var(--bg);
+  background: var(--ground);
 }
 
 .alert {
   margin: 0 0 0.75rem;
   padding: 0.55rem 0.8rem;
-  border: 1px solid var(--border);
-  border-left-width: 4px;
-  border-radius: 4px;
 }
 
 .alert ul {
@@ -485,32 +405,13 @@ html {
   padding-left: 1.25rem;
 }
 
-.alert-error {
-  background: var(--danger-surface);
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.alert-ok {
-  background: var(--ok-surface);
-  border-color: var(--ok);
-}
-
-.alert-info {
-  background: var(--info-surface);
-  border-color: var(--accent);
-}
-
 .secret {
   margin: 0 0 1.25rem;
   padding: 0.8rem 1rem;
-  background: var(--warn-surface);
-  border: 2px solid var(--warn);
-  border-radius: 6px;
 }
 
 .secret-warning {
-  color: var(--warn);
+  color: var(--ink-warning);
 }
 
 .secret-row {
@@ -545,10 +446,6 @@ dialog {
   padding: 1rem 1.25rem;
   white-space: normal;
   overflow-wrap: anywhere;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 
 /* 0.9.26: a word of a dialog's question that holds a hyphen, as a contract's number, is
@@ -557,10 +454,6 @@ dialog {
    the word's hyphen alone would end a line (P-381 (5)). */
 .whole {
   display: inline-block;
-}
-
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.45);
 }
 
 dialog .actions {
@@ -601,23 +494,16 @@ table {
 th,
 td {
   padding: 0.3rem 0.6rem;
-  border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
 }
 
 thead th {
-  background: var(--surface);
-  border-bottom: 2px solid var(--border);
   white-space: nowrap;
 }
 
 tbody th {
   font-weight: 600;
-}
-
-tbody tr:hover {
-  background: var(--surface);
 }
 
 .number {
@@ -627,20 +513,25 @@ tbody tr:hover {
 
 tr.dim td,
 tr.dim th {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* Change, beside a fact of an item, to the field of its form that changes it (P-185). */
 .change-link {
   margin-left: 0.6rem;
   padding: 0;
-  color: var(--accent);
+  color: var(--ink-link);
   background: none;
   border: 0;
   font: inherit;
   font-size: 0.9rem;
   text-decoration: underline;
   cursor: pointer;
+}
+
+.change-link:disabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
 }
 
 /* 0.9.5: beside a place among an item's first facts, the items there (P-189). */
@@ -651,8 +542,8 @@ tr.dim th {
 
 /* 0.9.6: the row of a list that was opened, on coming back to the list (P-203). */
 .grid-host .ag-row.row-opened {
-  box-shadow: inset 4px 0 0 var(--accent);
-  background-color: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  box-shadow: inset 4px 0 0 var(--action);
+  background-color: var(--fill-selected);
 }
 
 /* 0.9.6: beneath the search for a catalog entry in New item, a model added (P-201). */
@@ -675,12 +566,8 @@ tr.dim th {
   bottom: 0;
   z-index: 1;
   padding: 0.5rem 0;
-  background: var(--bg);
+  background: var(--ground);
   border-top: 1px solid var(--border);
-}
-
-.panel .form-foot {
-  background: var(--surface);
 }
 
 /* 0.9.23: Saving…, beside the buttons. In a narrow window it takes no room, and runs back
@@ -720,7 +607,7 @@ tr.dim th {
 
 .hid {
   display: block;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.8rem;
 }
 
@@ -740,7 +627,7 @@ tr.dim th {
 
 .pager p {
   margin: 0 0.5rem 0 0;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .facts {
@@ -751,7 +638,7 @@ tr.dim th {
 }
 
 .facts dt {
-  color: var(--muted);
+  color: var(--ink-secondary);
 }
 
 /* A value of one long word, as an address or an identifier, breaks where the window is
@@ -779,10 +666,6 @@ tr.dim th {
 .badge {
   margin-left: 0.6rem;
   padding: 0.1rem 0.5rem;
-  background: var(--amber-surface);
-  border: 1px solid var(--amber);
-  border-radius: 4px;
-  color: var(--amber);
   font-size: 0.85rem;
   font-weight: 600;
   vertical-align: middle;
@@ -992,7 +875,7 @@ td:where(:not(.row-form > td)) .field-check {
   display: inline-block;
   width: 0.9rem;
   height: 0.9rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--edge-control);
   border-radius: 3px;
   vertical-align: middle;
 }
@@ -1046,9 +929,6 @@ main:has(.grid-page) {
 
 .grid-columns summary {
   padding: 0.1rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  cursor: pointer;
 }
 
 .grid-columns-menu {
@@ -1057,10 +937,6 @@ main:has(.grid-page) {
   right: 0;
   width: 17rem;
   margin-top: 0.25rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
 }
 
 /* 0.9.27: with no filter box before it, the button is at the left edge of the page: the menu
@@ -1097,7 +973,7 @@ main:has(.grid-page) {
 .grid-columns button {
   width: 100%;
   border-width: 1px 0 0;
-  border-radius: 0 0 4px 4px;
+  border-radius: 0 0 var(--radius-small) var(--radius-small);
 }
 
 .grid-retry {
@@ -1110,7 +986,7 @@ main:has(.grid-page) {
 .grid-status {
   min-height: 1.45em;
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* The count of rows, and what can be done with the ones selected. */
@@ -1149,59 +1025,55 @@ main:has(.grid-page) {
   min-height: 22rem;
 }
 
-/* AG Grid's Quartz theme, in hirdir's own colours. They follow the colour scheme. The grid
-   puts the theme's class on each popup it opens as well, so the colours are set there too. */
+/* AG Grid's Quartz theme, in the colours of the page's theme, whose light or dark its icons,
+   checkboxes and scrollbars follow too. The grid puts the theme's class on each popup it
+   opens as well, so the colours are set there too. */
 .grid-host.ag-theme-quartz,
 .grid-host .ag-theme-quartz {
-  --ag-font-family: var(--font);
+  --ag-font-family: var(--font-body);
   --ag-font-size: 14px;
-  --ag-background-color: var(--bg);
-  --ag-foreground-color: var(--text);
-  --ag-secondary-foreground-color: var(--muted);
-  --ag-header-background-color: var(--surface);
-  --ag-header-foreground-color: var(--text);
+  --ag-background-color: var(--surface);
+  --ag-foreground-color: var(--ink);
+  --ag-secondary-foreground-color: var(--ink-muted);
+  --ag-header-background-color: var(--surface-alt);
+  --ag-header-foreground-color: var(--ink);
   --ag-border-color: var(--border);
   --ag-row-border-color: var(--border);
-  --ag-odd-row-background-color: var(--bg);
-  --ag-row-hover-color: var(--surface);
-  --ag-active-color: var(--accent);
-  --ag-selected-row-background-color: var(--info-surface);
-  --ag-range-selection-border-color: var(--focus);
-  --ag-input-focus-border-color: var(--focus);
-  --ag-control-panel-background-color: var(--surface);
-  --ag-menu-background-color: var(--bg);
-  --ag-panel-background-color: var(--bg);
-  --ag-popup-background-color: var(--bg);
-  --ag-tooltip-background-color: var(--surface);
-  --ag-modal-overlay-background-color: rgb(0 0 0 / 0.45);
-  --ag-invalid-color: var(--danger);
-  --ag-disabled-foreground-color: var(--muted);
-  --ag-input-border-color: var(--border);
-  --ag-checkbox-unchecked-color: var(--muted);
-  --ag-wrapper-border-radius: 6px;
+  --ag-odd-row-background-color: var(--surface);
+  /* As a row of any table under the pointer. */
+  --ag-row-hover-color: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  --ag-active-color: var(--action);
+  --ag-selected-row-background-color: var(--fill-selected);
+  --ag-range-selection-border-color: var(--focus-ring);
+  --ag-input-focus-border-color: var(--focus-ring);
+  --ag-control-panel-background-color: var(--surface-alt);
+  --ag-menu-background-color: var(--surface);
+  --ag-panel-background-color: var(--surface);
+  --ag-tooltip-background-color: var(--surface-alt);
+  --ag-invalid-color: var(--edge-error);
+  --ag-disabled-foreground-color: var(--ink-muted);
+  --ag-input-border-color: var(--edge-control);
+  --ag-checkbox-unchecked-color: var(--edge-control);
+  --ag-wrapper-border-radius: var(--radius-small);
   --ag-row-height: 32px;
   --ag-header-height: 36px;
 }
 
-.grid-host .ag-cell a {
-  color: var(--accent);
-}
-
 .grid-host .ag-cell-focus:not(.ag-cell-range-selected):focus-within,
 .grid-host .ag-header-cell:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 
 /* All that match the filter are selected: every row is shown as a selected row is. */
 .grid-host.grid-all .ag-row {
-  background-color: var(--info-surface);
+  background-color: var(--fill-selected);
 }
 
 /* Drafts, and retired and archived records, when they are asked for. */
 .grid-host .row-dim,
 .grid-host .row-dim a {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .grid-host .row-dim {
@@ -1211,7 +1083,7 @@ main:has(.grid-page) {
 /* A value that is inherited, not set on the record itself. */
 .grid-host .cell-inherited,
 .inherited {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .choice-filter {
@@ -1232,6 +1104,14 @@ main:has(.grid-page) {
 
 /* --- previews: an import, a bulk edit --------------------------------------------- */
 
+/* A box about one number, drawn as a panel is. */
+.counts > div,
+.totals > div {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
 .counts {
   display: flex;
   flex-wrap: wrap;
@@ -1242,13 +1122,10 @@ main:has(.grid-page) {
 .counts > div {
   min-width: 7rem;
   padding: 0.4rem 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .counts dt {
-  color: var(--muted);
+  color: var(--ink-secondary);
   font-size: 0.85rem;
 }
 
@@ -1267,21 +1144,17 @@ main:has(.grid-page) {
 }
 
 .outcome-unchanged {
-  color: var(--muted);
+  color: var(--ink-muted);
   font-weight: 400;
 }
 
 .outcome-rejected,
 .preview-rows .reason {
-  color: var(--danger);
+  color: var(--ink-error);
 }
 
 .preview-rows tr[data-stale] {
-  background: var(--danger-surface);
-}
-
-tr[aria-current="true"] {
-  background: var(--info-surface);
+  background: var(--fill-error);
 }
 
 .apply-preview {
@@ -1334,13 +1207,10 @@ input[type="file"] {
 
 .totals > div {
   padding: 0.6rem 0.8rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 
 .totals dt {
-  color: var(--muted);
+  color: var(--ink-secondary);
   font-size: 0.9rem;
 }
 
@@ -1354,7 +1224,7 @@ input[type="file"] {
 
 caption {
   padding: 0.3rem 0;
-  color: var(--muted);
+  color: var(--ink-muted);
   text-align: left;
 }
 
@@ -1362,17 +1232,6 @@ caption {
 .warning {
   margin: 0 0 0.75rem;
   padding: 0.45rem 0.8rem;
-  background: var(--warn-surface);
-  border: 1px solid var(--warn);
-  border-left-width: 4px;
-  border-radius: 4px;
-}
-
-/* A badge that only names something, and warns of nothing. */
-.badge-plain {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--muted);
 }
 
 /* The items a search found, each a button to choose it. */
@@ -1393,8 +1252,6 @@ fieldset.plain {
   max-width: none;
   margin: 0;
   padding: 0.6rem 0.9rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 
 fieldset.plain legend {
@@ -1430,31 +1287,31 @@ td:where(:not(.row-form > td)) select {
   flex: none;
   width: 0.7rem;
   height: 0.7rem;
-  background: var(--muted);
+  background: var(--edge-neutral);
   border-radius: 50%;
 }
 
 .health-good .health-dot {
-  background: var(--ok);
+  background: var(--edge-good);
 }
 
 .health-degraded .health-dot {
-  background: var(--amber);
+  background: var(--edge-attention);
 }
 
 .health-failed .health-dot {
-  background: var(--danger);
+  background: var(--edge-error);
 }
 
 /* Unknown is a ring, so that it is told from the rest by more than its grey. */
 .health-unknown .health-dot {
   background: transparent;
-  border: 2px solid var(--muted);
+  border: 2px solid var(--edge-neutral);
 }
 
 .health-reasons {
   margin-top: 0.15rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* 0.9.4: the health of a row of the scoreboard in one cell (P-178): a bar in four parts,
@@ -1483,21 +1340,21 @@ td:where(:not(.row-form > td)) select {
 }
 
 .health-part-good {
-  background: var(--ok);
+  background: var(--edge-good);
 }
 
 .health-part-degraded {
-  background: var(--amber);
+  background: var(--edge-attention);
 }
 
 .health-part-failed {
-  background: var(--danger);
+  background: var(--edge-error);
 }
 
 /* Unknown is hollow, as its mark is a ring. */
 .health-part-unknown {
   background: transparent;
-  box-shadow: inset 0 0 0 2px var(--muted);
+  box-shadow: inset 0 0 0 2px var(--edge-neutral);
 }
 
 .health-figures {
@@ -1512,7 +1369,7 @@ td:where(:not(.row-form > td)) select {
 }
 
 .health-counts dt {
-  color: var(--text);
+  color: var(--ink);
 }
 
 /* What the grid says of the cell that has the focus: the reasons of a health, the source
@@ -1520,7 +1377,7 @@ td:where(:not(.row-form > td)) select {
 .grid-cell-note {
   min-height: 1.4rem;
   margin: 0.3rem 0 0;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.9rem;
 }
 
@@ -1528,10 +1385,6 @@ td:where(:not(.row-form > td)) select {
 .note {
   margin: 0 0 0.75rem;
   padding: 0.45rem 0.8rem;
-  background: var(--info-surface);
-  border: 1px solid var(--border);
-  border-left-width: 4px;
-  border-radius: 4px;
 }
 
 /* --- geography --------------------------------------------------------------------- */
@@ -1653,7 +1506,7 @@ main:has(.geography) {
 
 .place-path {
   margin: -0.4rem 0 0.75rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .place-detail h3 {
@@ -1698,8 +1551,8 @@ main:has(.geography) {
 .form-note {
   margin: 0;
   padding: 0.4rem 0.7rem;
-  border-left: 4px solid var(--border);
-  background: var(--surface);
+  border-left: 4px solid var(--edge-neutral);
+  background: var(--fill-neutral);
 }
 
 /* The button that gives an override up, after what it would give up. */
@@ -1761,7 +1614,7 @@ main:has(.geography) {
   display: block;
   font-size: 0.8rem;
   font-weight: 400;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* The Rank column is as narrow as its header, so that a table that fit before still fits. */
@@ -1792,7 +1645,7 @@ td.rank {
 .bar-fill {
   display: block;
   block-size: 100%;
-  background: var(--accent);
+  background: var(--action);
   border-radius: 1px;
   print-color-adjust: exact;
 }
@@ -1869,7 +1722,7 @@ td.rank {
 }
 
 .section-card[data-shown="true"] {
-  border-color: var(--accent, currentColor);
+  border-color: var(--action);
   border-width: 2px;
 }
 
@@ -1924,10 +1777,6 @@ td.rank {
   /* As wide as the content of the page beneath it. */
   margin: 0.75rem max(1rem, calc((100% - 76rem) / 2)) 0;
   padding: 0.5rem 0.9rem;
-  background: var(--warn-surface);
-  border: 1px solid var(--warn);
-  border-left-width: 4px;
-  border-radius: 4px;
 }
 
 .renewal-alert p {
@@ -1967,7 +1816,7 @@ td.rank {
 /* 0.9.6: the tables by agreement, folded after the grid of every contract (P-212). */
 .contracts-by-agreement > summary {
   cursor: pointer;
-  color: var(--accent);
+  color: var(--ink-link);
   width: fit-content;
 }
 
@@ -1978,7 +1827,7 @@ td.rank {
 /* 0.9.6: what a minor item is and where, under its heading (P-216). */
 .minor-line {
   margin: -0.25rem 0 0.75rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* 0.9.6: what a renewal carries, under the button of its form (P-214). */
@@ -2004,37 +1853,10 @@ td.rank {
 }
 
 .outcome-stale {
-  color: var(--danger);
+  color: var(--ink-error);
 }
 
 /* --- the trend of the capacity balance --------------------------------------------- */
-
-:root {
-  --trend-demand: #a64b12;
-  --trend-supply: var(--accent);
-  --trend-over: var(--ok);
-  --trend-short: var(--danger);
-  --trend-layer-0: #1a5aa0;
-  --trend-layer-1: #2e7d4f;
-  --trend-layer-2: #7a4fb8;
-  --trend-layer-3: #a87800;
-  --trend-layer-4: #1f8593;
-  --trend-layer-5: #a8395f;
-  /* The amber of a state to notice, which a corrected week had before 0.9.27 too. */
-  --trend-adjusted: var(--amber);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --trend-demand: #f0a46c;
-    --trend-layer-0: #78b0ee;
-    --trend-layer-1: #7fd39b;
-    --trend-layer-2: #b99be6;
-    --trend-layer-3: #f2cc60;
-    --trend-layer-4: #7fd0da;
-    --trend-layer-5: #e88aa8;
-  }
-}
 
 .trend {
   margin: 0 0 1rem;
@@ -2050,13 +1872,13 @@ td.rank {
 
 .trend-axis text,
 .trend-adjusted-label {
-  fill: var(--muted);
+  fill: var(--ink-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .trend-grid {
-  stroke: var(--border);
+  stroke: var(--chart-grid);
   stroke-width: 1;
 }
 
@@ -2065,12 +1887,12 @@ td.rank {
 }
 
 .trend-band-over {
-  fill: var(--trend-over);
+  fill: var(--edge-good);
   fill-opacity: 0.2;
 }
 
 .trend-band-short {
-  fill: var(--trend-short);
+  fill: var(--edge-error);
   fill-opacity: 0.22;
 }
 
@@ -2083,79 +1905,75 @@ td.rank {
   stroke-linecap: round;
 }
 
+/* Drawn over all six layers, so in the colour of the text. */
 .trend-demand {
-  stroke: var(--trend-demand);
+  stroke: var(--ink);
   stroke-width: 2.5;
 }
 
 .trend-supply {
-  stroke: var(--trend-supply);
+  stroke: var(--series-in);
   stroke-width: 2.5;
 }
 
 .trend-infrastructure {
-  stroke: var(--trend-demand);
+  stroke: var(--ink);
   stroke-width: 1.5;
   stroke-dasharray: 6 4;
 }
 
 .trend-recorded-demand {
-  stroke: var(--trend-demand);
+  stroke: var(--ink);
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }
 
 .trend-layer {
-  stroke: var(--bg);
+  stroke: var(--ground);
   stroke-width: 0.5;
+  fill: var(--layer);
   fill-opacity: 0.55;
 }
 
 .trend-layer-0 {
-  fill: var(--trend-layer-0);
-  background: var(--trend-layer-0);
+  --layer: var(--series-in);
 }
 
 .trend-layer-1 {
-  fill: var(--trend-layer-1);
-  background: var(--trend-layer-1);
+  --layer: var(--series-out);
 }
 
 .trend-layer-2 {
-  fill: var(--trend-layer-2);
-  background: var(--trend-layer-2);
+  --layer: var(--series-3);
 }
 
 .trend-layer-3 {
-  fill: var(--trend-layer-3);
-  background: var(--trend-layer-3);
+  --layer: var(--series-4);
 }
 
 .trend-layer-4 {
-  fill: var(--trend-layer-4);
-  background: var(--trend-layer-4);
+  --layer: var(--series-5);
 }
 
 .trend-layer-5 {
-  fill: var(--trend-layer-5);
-  background: var(--trend-layer-5);
+  --layer: var(--series-6);
 }
 
 .trend-dot-demand {
-  fill: var(--trend-demand);
-  stroke: var(--bg);
+  fill: var(--ink);
+  stroke: var(--ground);
   stroke-width: 1.5;
 }
 
 .trend-dot-supply {
-  fill: var(--trend-supply);
-  stroke: var(--bg);
+  fill: var(--series-in);
+  stroke: var(--ground);
   stroke-width: 1.5;
 }
 
 .trend-adjusted {
   fill: none;
-  stroke: var(--trend-adjusted);
+  stroke: var(--edge-attention);
   stroke-width: 2;
 }
 
@@ -2165,7 +1983,7 @@ td.rank {
 }
 
 .trend-point:hover .trend-hit {
-  fill: var(--text);
+  fill: var(--ink);
   fill-opacity: 0.06;
 }
 
@@ -2189,40 +2007,41 @@ td.rank {
 
 .trend-key-demand {
   height: 0;
-  border-top: 3px solid var(--trend-demand);
+  border-top: 3px solid var(--ink);
 }
 
 .trend-key-supply {
   height: 0;
-  border-top: 3px solid var(--trend-supply);
+  border-top: 3px solid var(--series-in);
 }
 
 .trend-key-infrastructure {
   height: 0;
-  border-top: 2px dashed var(--trend-demand);
+  border-top: 2px dashed var(--ink);
 }
 
 .trend-key-recorded {
   height: 0;
-  border-top: 2px dotted var(--trend-demand);
+  border-top: 2px dotted var(--ink);
 }
 
 .trend-key.trend-band-over {
-  background: color-mix(in srgb, var(--trend-over) 25%, transparent);
+  background: color-mix(in srgb, var(--edge-good) 25%, transparent);
 }
 
 .trend-key.trend-band-short {
-  background: color-mix(in srgb, var(--trend-short) 25%, transparent);
+  background: color-mix(in srgb, var(--edge-error) 25%, transparent);
 }
 
 .trend-key-layer {
+  background: var(--layer);
   opacity: 0.7;
 }
 
 .trend-key-adjusted {
   width: 0.9rem;
   height: 0.9rem;
-  border: 2px solid var(--trend-adjusted);
+  border: 2px solid var(--edge-attention);
   border-radius: 50%;
 }
 
@@ -2240,7 +2059,7 @@ td.rank {
 
 .link-address {
   display: block;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.85rem;
 }
 
@@ -2256,7 +2075,7 @@ fieldset.link-draft {
 }
 
 fieldset.link-draft[data-invalid="true"] {
-  border-color: var(--danger);
+  border-color: var(--edge-error);
 }
 
 /* === 0.9.0: reference files ========================================================= */
@@ -2266,14 +2085,14 @@ fieldset.link-draft[data-invalid="true"] {
 .references {
   margin: 1rem 0;
   padding: 0.25rem 0;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
 }
 
 /* Files dragged over the section, to be dropped on it. */
 .references[data-dragging="true"] {
-  outline: 2px dashed var(--accent);
+  outline: 2px dashed var(--action);
   outline-offset: 4px;
-  background: var(--info-surface);
+  background: var(--fill-selected);
 }
 
 .references-table th[scope="row"] {
@@ -2315,7 +2134,7 @@ fieldset.chosen-file legend {
 
 [data-state="refused"] > fieldset.chosen-file,
 [data-state="failed"] > fieldset.chosen-file {
-  border-color: var(--danger);
+  border-color: var(--edge-error);
 }
 
 .upload-bar {
@@ -2396,7 +2215,7 @@ fieldset.extension-list {
   display: flex;
   align-items: center;
   padding: 0 0.3rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .walk-arrow svg {
@@ -2415,16 +2234,12 @@ fieldset.extension-list {
   min-inline-size: 7rem;
   max-inline-size: 15rem;
   padding: 0.35rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  color: var(--text);
 }
 
 .walk-kind,
 .walk-state {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .walk-title {
@@ -2436,40 +2251,41 @@ fieldset.extension-list {
   overflow-wrap: anywhere;
 }
 
-/* The step that decides: in the accent of the theme. */
+/* The step that decides: as what is chosen is drawn in the theme. */
 .walk-decides {
-  border: 2px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  border: 2px solid var(--action);
+  background: var(--fill-selected);
 }
 
 .walk-decides .walk-state,
 .walk-raises .walk-state,
 .walk-decides-word {
-  color: var(--accent);
+  color: var(--ink-link);
   font-weight: 600;
 }
 
 /* The minimum of a support weight that raises the value found: after the step that
-   decides, outlined in the accent, the value it raises to written plainly. */
+   decides, outlined as it is, the value it raises to written plainly. */
 .walk-raises {
-  border: 2px solid var(--accent);
+  border: 2px solid var(--action);
 }
 
 /* A step passed over, by the one before it or as retired: muted, its value struck. */
 .walk-passed_over,
 .walk-retired {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .walk-passed_over .walk-title a,
 .walk-retired .walk-title a {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* A step that holds nothing: dashed. */
 .walk-nothing {
   border-style: dashed;
-  color: var(--muted);
+  border-color: var(--edge-control);
+  color: var(--ink-muted);
 }
 
 .walk-overrides {
@@ -2479,7 +2295,7 @@ fieldset.extension-list {
 
 .walk-overrides-word {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--ink-link);
 }
 
 .walk-as-table {
@@ -2520,14 +2336,14 @@ fieldset.extension-list {
 
 .walk-as-table > summary {
   cursor: pointer;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.9rem;
 }
 
 /* --- what a record is on: a tree of boxes joined by lines (P-177) -------------------- */
 
 .tree {
-  --tree-line: 2px solid var(--border);
+  --tree-line: 2px solid var(--chart-axis);
   /* Where the line down a column runs, from the left of the column or of the box above. */
   --tree-spine: 1rem;
   /* How far down a box its line comes in. */
@@ -2547,21 +2363,17 @@ fieldset.extension-list {
   gap: 0.1rem;
   max-inline-size: 22rem;
   padding: 0.35rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  color: var(--text);
 }
 
 .tree-root {
   display: inline-flex;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--action);
 }
 
 .tree-kind,
 .tree-detail {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .tree-title {
@@ -2582,7 +2394,7 @@ fieldset.extension-list {
 /* A box with something within it that is someone else's: marked, and said in words. */
 .tree-has-exceptions {
   border-style: dashed;
-  border-color: var(--accent);
+  border-color: var(--action);
 }
 
 .tree-exceptions {
@@ -2595,9 +2407,9 @@ fieldset.extension-list {
   place-items: center;
   inline-size: 1.1rem;
   block-size: 1.1rem;
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--action);
   border-radius: 50%;
-  color: var(--accent);
+  color: var(--ink-link);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
@@ -2763,7 +2575,7 @@ fieldset.extension-list {
 
 .why-each-value > summary {
   cursor: pointer;
-  color: var(--accent);
+  color: var(--ink-link);
   width: fit-content;
 }
 
@@ -2782,7 +2594,7 @@ fieldset.extension-list {
 
 .pick-refused {
   display: block;
-  color: var(--warn);
+  color: var(--ink-warning);
   font-weight: 600;
 }
 
@@ -2841,7 +2653,7 @@ main.fault-whole {
 .fault-text {
   display: block;
   width: 100%;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 0.85rem;
   white-space: pre;
   overflow: auto;
@@ -2856,10 +2668,6 @@ main.fault-whole {
   gap: 0.5rem 1rem;
   margin: 0.75rem max(1rem, calc((100% - 76rem) / 2)) 0;
   padding: 0.5rem 0.9rem;
-  background: var(--info-surface);
-  border: 1px solid var(--accent);
-  border-left-width: 4px;
-  border-radius: 4px;
 }
 
 .new-version p {
@@ -2883,11 +2691,6 @@ a.value-link {
 a.value-link:hover,
 a.value-link:focus-visible {
   text-decoration: underline;
-}
-
-.grid-host .ag-cell a.value-link {
-  color: inherit;
-  text-decoration: none;
 }
 
 .grid-host .ag-cell-focus a.value-link,
@@ -2980,7 +2783,7 @@ dialog.removal-dialog {
    to notice, in the ground of a badge. */
 .to-look-at,
 .registration-review-line {
-  background: var(--amber-surface);
+  background: var(--fill-attention);
 }
 
 /* 0.9.8, lane W3 */
@@ -2989,7 +2792,7 @@ dialog.removal-dialog {
 .review-mark {
   margin-left: 0;
   border-style: dashed;
-  color: var(--text);
+  color: var(--ink);
 }
 
 /* What runs on a record (P-250): what runs on those indented beneath them. */
@@ -3006,14 +2809,6 @@ dialog.removal-dialog {
 }
 
 /* === 0.9.10: the server's own measures on About (P-266) =============================== */
-
-/* A warning (P-387 (2)): something to act on where nothing typed is wrong, as Record
-   changed, a busy server or background work that does not run. */
-.alert-warn {
-  background: var(--warn-surface);
-  border-color: var(--warn);
-  color: var(--warn);
-}
 
 /* A table of a few numbers is as wide as what it holds, not as the page. */
 table.load-table {
@@ -3040,19 +2835,19 @@ table.load-table {
 }
 
 .load-graph text {
-  fill: var(--muted);
+  fill: var(--ink-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .load-graph text.load-plot-name {
-  fill: var(--text);
+  fill: var(--ink);
   font-size: 12px;
   font-weight: 600;
 }
 
 .load-grid {
-  stroke: var(--border);
+  stroke: var(--chart-grid);
   stroke-width: 1;
 }
 
@@ -3065,52 +2860,52 @@ table.load-table {
 }
 
 .load-time-line {
-  stroke: var(--accent);
+  stroke: var(--series-in);
 }
 
 .load-time-dot {
-  fill: var(--accent);
+  fill: var(--series-in);
 }
 
 .load-time-bars {
-  fill: var(--accent);
+  fill: var(--series-in);
   fill-opacity: 0.22;
 }
 
 .load-cpu {
-  stroke: var(--trend-demand);
+  stroke: var(--series-out);
 }
 
 .load-cpu-dot {
-  fill: var(--trend-demand);
+  fill: var(--series-out);
 }
 
 .load-cpu-area {
-  fill: var(--trend-demand);
+  fill: var(--series-out);
   fill-opacity: 0.16;
 }
 
 .load-ceiling {
-  stroke: var(--muted);
+  stroke: var(--ink-muted);
   stroke-width: 1;
   stroke-dasharray: 5 4;
 }
 
 /* A third and two thirds of the ceiling of time: fainter than the ceiling itself. */
 .load-bound {
-  stroke: var(--muted);
+  stroke: var(--ink-muted);
   stroke-width: 1;
   stroke-dasharray: 1 5;
 }
 
 .load-busy-band {
-  fill: var(--danger);
+  fill: var(--edge-error);
   fill-opacity: 0.16;
 }
 
 .load-busy-mark {
-  fill: var(--danger);
-  stroke: var(--bg);
+  fill: var(--edge-error);
+  stroke: var(--ground);
   stroke-width: 1;
 }
 
@@ -3120,7 +2915,7 @@ table.load-table {
 }
 
 .load-step:hover .load-hit {
-  fill: var(--text);
+  fill: var(--ink);
   fill-opacity: 0.08;
 }
 
@@ -3143,27 +2938,27 @@ table.load-table {
 
 .load-key-time-line {
   height: 0;
-  border-top: 2px solid var(--accent);
+  border-top: 2px solid var(--series-in);
 }
 
 .load-key-time-bars {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--series-in) 22%, transparent);
 }
 
 /* A line over what lies under it, as the plot of the processor is drawn. */
 .load-key-cpu {
-  border-top: 2px solid var(--trend-demand);
-  background: color-mix(in srgb, var(--trend-demand) 16%, transparent);
+  border-top: 2px solid var(--series-out);
+  background: color-mix(in srgb, var(--series-out) 16%, transparent);
 }
 
 .load-key-ceiling {
   height: 0;
-  border-top: 1px dashed var(--muted);
+  border-top: 1px dashed var(--ink-muted);
 }
 
 .load-key-bound {
   height: 0;
-  border-top: 1px dotted var(--muted);
+  border-top: 1px dotted var(--ink-muted);
 }
 
 /* The triangle of a step in which an answer of busy was given. */
@@ -3172,58 +2967,42 @@ table.load-table {
   height: 0;
   border-left: 0.4rem solid transparent;
   border-right: 0.4rem solid transparent;
-  border-top: 0.7rem solid var(--danger);
+  border-top: 0.7rem solid var(--edge-error);
 }
 
 .load-busy-steps {
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.9rem;
 }
 
 /* === 0.9.10: the health of the server, in the menu bar and on About (P-270) =========== */
 
-/* Green, yellow, orange and red, each on the page's ground in light and in dark. The
-   yellow is no darker than a yellow is, so every shape has an outline in the colour of
-   the text, and each health has a shape of its own. */
-:root {
-  --health-good: #1f7a43;
-  --health-slow: #f0c000;
-  --health-very-slow: #e2600a;
-  --health-busy: #b0182b;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --health-good: #6fcf8f;
-    --health-slow: #f5d547;
-    --health-very-slow: #f58a1f;
-    --health-busy: #ff5c8a;
-  }
-}
-
+/* Green, yellow, orange and red, the marks of a state in the theme. The yellow is no darker
+   than a yellow is, so every shape has an outline in the colour of the words beside it, and
+   each health has a shape of its own. */
 .health-shape {
   width: 0.95rem;
   height: 0.95rem;
   vertical-align: -0.12em;
-  stroke: var(--text);
+  stroke: currentColor;
   stroke-width: 1;
   stroke-linejoin: round;
 }
 
 .health-good {
-  fill: var(--health-good);
+  fill: var(--status-good);
 }
 
 .health-slow {
-  fill: var(--health-slow);
+  fill: var(--status-warning);
 }
 
 .health-very_slow {
-  fill: var(--health-very-slow);
+  fill: var(--status-serious);
 }
 
 .health-busy {
-  fill: var(--health-busy);
+  fill: var(--status-critical);
 }
 
 /* The mark of the menu bar: as tall as a button of it, and no wider than it is tall. */
@@ -3234,9 +3013,6 @@ table.load-table {
   flex: none;
   width: 1.9rem;
   height: 1.9rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .health-mark .health-shape {
@@ -3245,10 +3021,10 @@ table.load-table {
   vertical-align: 0;
 }
 
-/* A server that refuses something: the mark is framed in the colour of its red. */
+/* A server that refuses something: the mark is framed in the red of an error. */
 .health-mark[data-refusing="long"],
 .health-mark[data-refusing="reads"] {
-  border: 2px solid var(--health-busy);
+  border: 2px solid var(--edge-error);
 }
 
 /* The name of a band of time may be long: it is wrapped, under its shape. */
@@ -3259,7 +3035,7 @@ table.load-table th.load-band {
 
 /* A request ID is taken whole by one click, to be copied. */
 .load-request-id {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 0.9em;
   user-select: all;
 }
@@ -3302,7 +3078,7 @@ table.load-table th.load-band {
 
 /* Who is what on the lists and pages of people (P-280): plain words where there is none. */
 .people-gap {
-  color: var(--muted);
+  color: var(--ink-muted);
   font-style: italic;
 }
 
@@ -3322,7 +3098,7 @@ table.load-table th.load-band {
 
 .gap-links ul {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   padding: 0.15rem;
 }
 
@@ -3347,7 +3123,7 @@ table.load-table th.load-band {
 }
 
 .user-person .user-email {
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.9em;
   overflow-wrap: anywhere;
 }
@@ -3414,8 +3190,7 @@ table[data-testid="users"] th[scope="row"] {
   overflow-y: auto;
   margin: 0;
   border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
+  border-radius: var(--radius-small);
 }
 
 .table-exports-list > table > thead th {
@@ -3454,7 +3229,7 @@ table[data-testid="users"] th[scope="row"] {
 .table-export-said [role="status"]:not(:empty) {
   display: block;
   margin-top: 0.2rem;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.87rem;
   overflow-wrap: anywhere;
 }
@@ -3511,25 +3286,24 @@ fieldset.colour-picker > p {
 
 .colour-typed input[type="text"] {
   width: 7.5rem;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
 }
 
 /* The value on a chip filled with the colour, its text black or white as reckoned. */
 .colour-chip {
   display: inline-block;
   padding: 0.05rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-family: var(--mono);
+  border: 1px solid var(--edge-control);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
   font-size: 0.9rem;
   white-space: nowrap;
 }
 
 .colour-chip-none {
   border-style: dashed;
-  background: var(--bg);
-  color: var(--muted);
-  font-family: var(--font);
+  color: var(--ink-muted);
+  font-family: var(--font-body);
 }
 
 .colour-sample {
@@ -3580,7 +3354,7 @@ fieldset.colour-picker > p {
   left: calc(var(--thumb) / 2 - (100% - var(--thumb)) / 62);
   right: calc(var(--thumb) / 2 - (100% - var(--thumb)) / 62);
   display: flex;
-  border: 1px solid var(--border);
+  border: 1px solid var(--edge-control);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -3614,20 +3388,20 @@ fieldset.colour-picker > p {
   box-sizing: border-box;
   width: var(--thumb);
   height: 1.7rem;
-  border: 3px solid var(--text);
+  border: 3px solid var(--ink);
   border-radius: 3px;
   background: transparent;
-  box-shadow: 0 0 0 2px var(--bg);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .colour-slider input[type="range"]::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--thumb);
   height: 1.7rem;
-  border: 3px solid var(--text);
+  border: 3px solid var(--ink);
   border-radius: 3px;
   background: transparent;
-  box-shadow: 0 0 0 2px var(--bg);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 /* Resting at no step of its own: the thumb is hollow and dashed, and the words say so. */
@@ -3645,6 +3419,7 @@ fieldset.colour-picker > p {
 table.colour-grid {
   width: calc(100% + 0.5rem);
   max-width: 19.5rem;
+  background: none;
   border-collapse: separate;
   border-spacing: 0.25rem;
   margin: -0.25rem;
@@ -3665,7 +3440,7 @@ table.colour-grid {
   width: 100%;
   aspect-ratio: 1;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--edge-control);
   border-radius: 4px;
   font-weight: 700;
   line-height: 1;
@@ -3674,8 +3449,8 @@ table.colour-grid {
 /* The one chosen is pressed, ringed in the colour of the text, and ticked. */
 .colour-swatch[aria-pressed="true"] {
   box-shadow:
-    0 0 0 1px var(--bg),
-    0 0 0 3px var(--text);
+    0 0 0 1px var(--surface),
+    0 0 0 3px var(--ink);
 }
 
 /* 0.9.14, the profile page (P-289, P-294) */
@@ -3743,7 +3518,7 @@ table.colour-grid {
   margin: 0;
   padding: 0.15rem 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   list-style: none;
 }
 
@@ -3758,11 +3533,11 @@ table.colour-grid {
 .chain-part + .chain-part::before {
   content: "›";
   margin: 0 0.6rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .chain-kind {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* The record the page is of. */
@@ -3788,7 +3563,7 @@ dialog.person-dialog {
 .person-row {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-small);
 }
 
 .person-about {
@@ -3797,7 +3572,7 @@ dialog.person-dialog {
 
 .field-check + .person-about {
   margin-left: 1.6rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .person-choice > fieldset {
@@ -3863,7 +3638,7 @@ dialog.person-dialog {
 
 /* The SNMP identifiers of a model (P-337): one to a line. */
 .facts .identifiers {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   white-space: pre-line;
 }
 
@@ -3902,7 +3677,7 @@ dialog.person-dialog {
 
 /* A row that found no record is no error: it is not in the colour of one. */
 .outcome-unmatched {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* The hardware on record beside the hardware seen: as wide as its words, a long serial
@@ -3923,14 +3698,10 @@ dialog.person-dialog {
    for the same elements all through this file, and stands after them, so that the order of
    the file is the order in which the rules win. */
 
-button:hover:not(:disabled) {
-  border-color: var(--text);
-}
-
 .field input:required:invalid,
 .field select:required:invalid,
 .field textarea:required:invalid {
-  box-shadow: inset 3px 0 0 var(--amber);
+  box-shadow: inset 3px 0 0 var(--edge-attention);
 }
 
 .alert p:last-child,

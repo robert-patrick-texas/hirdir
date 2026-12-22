@@ -350,7 +350,7 @@ export function Systems() {
           switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
         >
           {allows(user.role, "inventory") && !adding && (
-            <button type="button" className="primary" onClick={() => setAdding(true)}>
+            <button type="button" className="t-primary" onClick={() => setAdding(true)}>
               New system
             </button>
           )}
@@ -483,12 +483,14 @@ export function SystemDetail() {
       <h1>
         {record ? record.name : "External system"}
         {record && (
-          <span className="badge badge-plain" data-testid="system-kind">
+          <span className="badge t-badge" data-testid="system-kind">
             {kind}
           </span>
         )}
         {record && record.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, record.record_status)}
+          </span>
         )}
       </h1>
       <Problem error={system.error ?? choices.error ?? vendors.error ?? idsHeld.error} />

@@ -37,7 +37,11 @@ export function SecretBox({ title, secret, note, onDone }: SecretBoxProps) {
   }
 
   return (
-    <section className="secret" aria-labelledby={`${id}-title`} data-testid="secret-box">
+    <section
+      className="secret t-message t-warning"
+      aria-labelledby={`${id}-title`}
+      data-testid="secret-box"
+    >
       <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>
         {title}
       </h2>

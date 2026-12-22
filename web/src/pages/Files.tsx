@@ -228,7 +228,7 @@ export function Files() {
                           reference.title
                         )}
                         {reference.content_missing && (
-                          <span className="badge">Content missing</span>
+                          <span className="badge t-badge t-attention">Content missing</span>
                         )}
                       </th>
                       <td>{choiceLabel(choices.data, KIND_LIST, reference.kind)}</td>

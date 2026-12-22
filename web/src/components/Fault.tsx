@@ -75,7 +75,7 @@ export class FaultBoundary extends Component<BoundaryProps, BoundaryState> {
     const page = <FaultPage error={this.state.error} componentStack={this.state.componentStack} />;
     if (!this.props.whole) return page;
     return (
-      <main className="center fault-whole">
+      <main className="t-content center fault-whole">
         <NewVersionNotice />
         {page}
       </main>

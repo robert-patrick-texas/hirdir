@@ -54,7 +54,7 @@ export function HealthMark() {
   const words = healthWords(said);
   return (
     <Link
-      className="health-mark"
+      className="health-mark t-badge"
       to="/about"
       title={healthTitle(said)}
       aria-label={`Server health: ${words}`}

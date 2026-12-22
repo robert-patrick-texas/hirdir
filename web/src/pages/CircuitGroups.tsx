@@ -180,7 +180,7 @@ export function CircuitGroups() {
         switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New circuit group
           </button>
         )}
@@ -219,7 +219,9 @@ export function CircuitGroupDetail() {
       <h1>
         {record ? record.name : "Circuit group"}
         {record && record.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, record.record_status)}
+          </span>
         )}
       </h1>
       <Problem error={group.error} />
@@ -490,7 +492,7 @@ function AddCircuits({
   }
 
   return (
-    <section aria-labelledby="add-circuits" className="panel">
+    <section aria-labelledby="add-circuits" className="panel t-panel">
       <h3 id="add-circuits">Add circuits</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} />
@@ -547,7 +549,11 @@ function AddCircuits({
           </div>
         )}
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || pending.length === 0}>
+          <button
+            type="submit"
+            className="t-primary"
+            disabled={action.busy || pending.length === 0}
+          >
             {pending.length === 0
               ? "Put the circuits in"
               : pending.length === 1

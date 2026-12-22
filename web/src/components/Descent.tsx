@@ -37,7 +37,7 @@ export function InheritedFrom({ from }: { from: SourceRecord | null }) {
   return (
     <span className="inherited">
       {" "}
-      · <span className="badge badge-plain mark">Inherited</span> from{" "}
+      · <span className="badge t-badge mark">Inherited</span> from{" "}
       {from ? <Link to={from.path}>{from.text}</Link> : "above"}
     </span>
   );
@@ -59,7 +59,7 @@ export function OwnerNote({ effective, from, what }: OwnerNoteProps) {
   if (typeof effective.value !== "string") return null;
   return (
     <p className="form-note inherited" data-testid="owner-note" data-source={effective.source}>
-      <span className="badge badge-plain mark">Inherited</span>{" "}
+      <span className="badge t-badge mark">Inherited</span>{" "}
       <Link to={`/owners/${encodeURIComponent(effective.value)}`}>
         {effective.label ?? effective.value}
       </Link>
@@ -86,7 +86,7 @@ export function PlaceNote({ kind, effective, what }: PlaceNoteProps) {
   const from = placeSource(effective);
   return (
     <p className="form-note inherited" data-testid={`${kind}-note`} data-source={effective.source}>
-      <span className="badge badge-plain mark">Inherited</span>{" "}
+      <span className="badge t-badge mark">Inherited</span>{" "}
       {kind === "location" ? "It is in" : "It is planned for"}{" "}
       <Link to={placePath("location", effective.value)}>{effective.label ?? effective.value}</Link>,
       from {from ? <Link to={from.path}>{from.text}</Link> : "above"}. A {placeNoun(kind)} chosen

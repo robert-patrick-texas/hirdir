@@ -76,7 +76,9 @@ export function WhatRunsOnIt({ of, hid, count, version }: WhatRunsOnItProps) {
                     <td>{item.catalog ? optionLabel(CATALOG_KINDS, item.catalog.kind) : ""}</td>
                     <td>
                       {effectiveText(item.effective.lifecycle_state)}
-                      {item.record_status === "retired" && <span className="badge">Retired</span>}
+                      {item.record_status === "retired" && (
+                        <span className="badge t-badge t-attention">Retired</span>
+                      )}
                     </td>
                     <td className="mono">{managementText(item.addresses)}</td>
                   </tr>

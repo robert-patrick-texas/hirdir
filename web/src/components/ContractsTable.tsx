@@ -120,7 +120,7 @@ export function ContractsTable({ contracts, agreement, empty }: ContractsTablePr
                 <th scope="row">
                   <Link to={contractPath(contract.hid)}>{contract.number}</Link>
                   {contract.record_status !== "active" && (
-                    <span className="badge">
+                    <span className="badge t-badge t-attention">
                       {optionLabel(RECORD_STATUSES, contract.record_status)}
                     </span>
                   )}
@@ -138,7 +138,11 @@ export function ContractsTable({ contracts, agreement, empty }: ContractsTablePr
                 >
                   {optionLabel(CONTRACT_STATUSES, contract.status)}
                   {contract.lapsed && (
-                    <span className="badge" data-mark="lapsed" title={LAPSED_NOTE}>
+                    <span
+                      className="badge t-badge t-attention"
+                      data-mark="lapsed"
+                      title={LAPSED_NOTE}
+                    >
                       Lapsed
                     </span>
                   )}
@@ -157,7 +161,8 @@ export function ContractsTable({ contracts, agreement, empty }: ContractsTablePr
                   <td data-testid="overrides">
                     {own.length > 0 ? (
                       <>
-                        <span className="badge mark">Overrides</span> {own.map(label).join(", ")}
+                        <span className="badge t-badge t-attention mark">Overrides</span>{" "}
+                        {own.map(label).join(", ")}
                       </>
                     ) : (
                       <span className="muted">Nothing: all of it is the agreement&apos;s</span>

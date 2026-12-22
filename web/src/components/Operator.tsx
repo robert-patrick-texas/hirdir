@@ -42,9 +42,9 @@ export function OperatorMark({ mark, withPerson = false, testId }: OperatorMarkP
         {mark.label}
       </Link>
       {mark.released ? (
-        <span className="badge mark">released</span>
+        <span className="badge t-badge t-attention mark">released</span>
       ) : mark.open ? (
-        <span className="badge badge-plain mark">open</span>
+        <span className="badge t-badge mark">open</span>
       ) : (
         withPerson && mark.person && <span className="muted operator-person">{mark.person}</span>
       )}
@@ -81,7 +81,7 @@ export function Operator({ effective, testId }: OperatorProps) {
       ) : (
         <span className="inherited">
           {" "}
-          · <span className="badge badge-plain mark">Inherited</span> from{" "}
+          · <span className="badge t-badge mark">Inherited</span> from{" "}
           {from ? <Link to={from.path}>{from.text}</Link> : "above"}
         </span>
       )}
@@ -112,10 +112,9 @@ export function OperatorNote({ effective, what }: OperatorNoteProps) {
   const from = operatorSource(effective);
   return (
     <p className="form-note inherited" data-testid="operator-note" data-source={effective.source}>
-      <span className="badge badge-plain mark">Inherited</span>{" "}
-      <OperatorMark mark={mark} withPerson />. Inherited from{" "}
-      {from ? <Link to={from.path}>{from.text}</Link> : "above"}. Choose an operator here to give
-      this {what} one of its own.
+      <span className="badge t-badge mark">Inherited</span> <OperatorMark mark={mark} withPerson />.
+      Inherited from {from ? <Link to={from.path}>{from.text}</Link> : "above"}. Choose an operator
+      here to give this {what} one of its own.
     </p>
   );
 }

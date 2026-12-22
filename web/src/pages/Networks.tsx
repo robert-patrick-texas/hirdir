@@ -242,7 +242,7 @@ export function Networks() {
         <p className="actions">
           <button
             type="button"
-            className="primary"
+            className="t-primary"
             onClick={() => {
               setDone("");
               setAdding(true);
@@ -346,7 +346,7 @@ export function Networks() {
         </div>
       )}
       {mayEdit && open && (
-        <section key={open.hid} className="panel" aria-labelledby="edit-network">
+        <section key={open.hid} className="panel t-panel" aria-labelledby="edit-network">
           <h2 id="edit-network">The network {open.label}</h2>
           <EditForm<Network, Schemas["NetworkPatch"]>
             closes

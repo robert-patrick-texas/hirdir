@@ -399,7 +399,7 @@ function Headline(props: { title: string; view: CapacityView; which: "active" | 
   const tone = balanceTone(view.balance);
   return (
     <section
-      className="panel"
+      className="panel t-panel"
       aria-label={title}
       data-testid={`capacity-${which}`}
       data-balance={tone}
@@ -416,7 +416,7 @@ function Headline(props: { title: string; view: CapacityView; which: "active" | 
         ))}
       </dl>
       <p
-        className={tone === "short" ? "warning" : undefined}
+        className={tone === "short" ? "warning t-message t-warning" : undefined}
         data-testid={`${which}-balance-words`}
       >
         {balanceWords(view.balance)}.

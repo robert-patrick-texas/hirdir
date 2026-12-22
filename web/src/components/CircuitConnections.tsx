@@ -31,7 +31,7 @@ function Status({ status }: { status: string }) {
   return status === "active" ? (
     "Active"
   ) : (
-    <span className="badge">{optionLabel(RECORD_STATUSES, status)}</span>
+    <span className="badge t-badge t-attention">{optionLabel(RECORD_STATUSES, status)}</span>
   );
 }
 

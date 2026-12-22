@@ -104,7 +104,7 @@ export function Groups() {
         </div>
       )}
 
-      <section className="panel" aria-labelledby="new-group">
+      <section className="panel t-panel" aria-labelledby="new-group">
         <h2 id="new-group">New group</h2>
         <form onSubmit={submit} className="stack">
           <Problem error={action.error} shown={["name", "description"]} />
@@ -128,7 +128,7 @@ export function Groups() {
             error={fields.description}
           />
           <p className="actions">
-            <button type="submit" className="primary" disabled={action.busy}>
+            <button type="submit" className="t-primary" disabled={action.busy}>
               Create group
             </button>
           </p>

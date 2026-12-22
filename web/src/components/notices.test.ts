@@ -57,9 +57,9 @@ function text(markup: string): string {
     .replace(/&#x27;/g, "'");
 }
 
-/** The classes of the first notice in some markup. */
+/** The kind of the first notice in some markup, before the classes of the shared style. */
 function classOf(markup: string): string | undefined {
-  return /class="(alert [^"]*)"/.exec(markup)?.[1];
+  return /class="(alert alert-\w+)[^"]*"/.exec(markup)?.[1];
 }
 
 describe("the words of a stale save (P-387 (1))", () => {
@@ -141,10 +141,9 @@ describe("the settings a Save of the Capacity Try did not save", () => {
     message: "Must be greater than 0.",
   };
   const notices = (markup: string) =>
-    [...markup.matchAll(/<div class="(alert [^"]*)"[^>]*>(.*?)<\/div>/g)].map(([, kind, inner]) => [
-      kind,
-      text(inner ?? ""),
-    ]);
+    [...markup.matchAll(/<div class="(alert alert-\w+)[^>]*>(.*?)<\/div>/g)].map(
+      ([, kind, inner]) => [kind, text(inner ?? "")],
+    );
 
   it("are a warning where each was changed after the Try, and an error where any was refused", () => {
     const markup = (saved: (typeof stale | typeof refused)[]) =>

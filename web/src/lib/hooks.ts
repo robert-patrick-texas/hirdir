@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { ApiError } from "../api/client";
+import { NOTICE } from "./notice";
 import { meanwhileSaid } from "./patch";
 import { titleOf, useSite } from "./product";
 
@@ -517,8 +518,8 @@ export function warns(error: ApiError): boolean {
  * was removed already is no failure: it is done.
  */
 export function noticeClass(error: ApiError): string {
-  if (alreadyRemoved(error)) return "alert alert-ok";
-  return warns(error) ? "alert alert-warn" : "alert alert-error";
+  if (alreadyRemoved(error)) return NOTICE.ok;
+  return warns(error) ? NOTICE.warn : NOTICE.error;
 }
 
 /**

@@ -516,7 +516,7 @@ export function Capacity() {
             switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
           >
             {allows(user.role, "inventory") && !adding && (
-              <button type="button" className="primary" onClick={() => setAdding(true)}>
+              <button type="button" className="t-primary" onClick={() => setAdding(true)}>
                 New line
               </button>
             )}
@@ -555,9 +555,11 @@ export function CapacityLineDetail() {
       </p>
       <h1>
         {record ? record.name : "Capacity line"}
-        {record && <span className="badge badge-plain">{optionLabel(SIDES, record.side)}</span>}
+        {record && <span className="badge t-badge">{optionLabel(SIDES, record.side)}</span>}
         {record && record.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, record.record_status)}
+          </span>
         )}
       </h1>
       <Problem error={line.error} />

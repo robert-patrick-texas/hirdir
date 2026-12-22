@@ -139,7 +139,7 @@ function SerialOf({ item, mayChange, onChanged, onReload }: MakeHostProps) {
 
 /** The mark of a reason to look at an item: a word, not the colour of a fault. */
 export function ReviewMark() {
-  return <span className="badge badge-plain review-mark">To be looked at</span>;
+  return <span className="badge t-badge review-mark">To be looked at</span>;
 }
 
 /** Whether an item's page says what it runs on: one of a kind that runs on a host. */

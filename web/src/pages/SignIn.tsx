@@ -4,6 +4,7 @@ import { TextField } from "../components/Field";
 import { Problem } from "../components/Problem";
 import { HelpList } from "../components/WhomToAsk";
 import { toApiError, useTitle } from "../lib/hooks";
+import { NOTICE } from "../lib/notice";
 import { sentence } from "../lib/problems";
 import { useSite } from "../lib/product";
 
@@ -67,22 +68,22 @@ export function SignIn() {
   }
 
   return (
-    <main className="center">
+    <main className="t-content center">
       <h1>Sign in to {productName}</h1>
       {ended === "ended" && !error && (
-        <p className="alert alert-info" role="status">
+        <p className={NOTICE.info} role="status">
           Session ended. Sign in again to go back to where you were.
         </p>
       )}
       {ended === "signed-out" && !error && (
-        <p className="alert alert-info" role="status">
+        <p className={NOTICE.info} role="status">
           Signed out.
         </p>
       )}
       {noRole && (
         // Announced as it comes, as the refusal of a wrong code is in its live region.
         <section
-          className="alert alert-info"
+          className={NOTICE.info}
           role="alert"
           aria-labelledby="no-role"
           data-testid="no-role"
@@ -123,7 +124,7 @@ export function SignIn() {
           error={error?.fields.access_code}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={busy || waiting}>
+          <button type="submit" className="t-primary" disabled={busy || waiting}>
             Sign in
           </button>
         </p>

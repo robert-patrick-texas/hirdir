@@ -183,7 +183,7 @@ export function Owners() {
         switches={{ archived: SHOW_RETIRED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New owner
           </button>
         )}
@@ -226,12 +226,14 @@ export function OwnerDetail() {
       <h1>
         {record ? record.label : "Owner"}
         {record?.is_external && (
-          <span className="badge" data-testid="owner-external">
+          <span className="badge t-badge t-attention" data-testid="owner-external">
             Outside the operations team
           </span>
         )}
         {record && record.record_status !== "active" && (
-          <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+          <span className="badge t-badge t-attention">
+            {optionLabel(RECORD_STATUSES, record.record_status)}
+          </span>
         )}
       </h1>
       <Problem error={owner.error} />
@@ -450,7 +452,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
                       {member.contact.name}
                     </Link>
                     {member.contact.record_status !== "active" && (
-                      <span className="badge">
+                      <span className="badge t-badge t-attention">
                         {optionLabel(RECORD_STATUSES, member.contact.record_status)}
                       </span>
                     )}
@@ -581,7 +583,7 @@ function AddPerson({ owner, onChanged }: { owner: Owner; onChanged: (text: strin
   }
 
   return (
-    <section aria-labelledby="add-person" className="panel">
+    <section aria-labelledby="add-person" className="panel t-panel">
       <h3 id="add-person">Add a person</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={contacts.error} />
@@ -622,7 +624,7 @@ function AddPerson({ owner, onChanged }: { owner: Owner; onChanged: (text: strin
           </SelectField>
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || contact === ""}>
+          <button type="submit" className="t-primary" disabled={action.busy || contact === ""}>
             Add person
           </button>
         </p>

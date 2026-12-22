@@ -180,7 +180,7 @@ function MakeOperatorForm(props: MakeOperatorFormProps) {
         disabled={busy}
       />
       <p className="actions">
-        <button type="submit" className="primary" disabled={busy}>
+        <button type="submit" className="t-primary" disabled={busy}>
           Make the operator
         </button>
         {props.cancel && (

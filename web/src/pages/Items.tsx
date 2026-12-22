@@ -177,7 +177,7 @@ export function Items() {
           minor={{ label: "Show minor items", without: MAJOR_ITEMS, start: withMinor }}
         >
           {mayChange && !adding && (
-            <button type="button" className="primary" onClick={() => setAdding(true)}>
+            <button type="button" className="t-primary" onClick={() => setAdding(true)}>
               New item
             </button>
           )}

@@ -148,7 +148,7 @@ export function Vendors() {
         startFilter={startFilter}
       >
         {allows(user.role, "inventory") && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New vendor
           </button>
         )}
@@ -179,7 +179,9 @@ export function VendorDetail() {
       </p>
       <h1>
         {record ? record.name : "Vendor"}
-        {record?.review_status === "unreviewed" && <span className="badge">Unreviewed</span>}
+        {record?.review_status === "unreviewed" && (
+          <span className="badge t-badge t-attention">Unreviewed</span>
+        )}
       </h1>
       <Problem error={vendor.error} />
       <Notice text={done} />

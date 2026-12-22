@@ -326,7 +326,7 @@ function Agreements({ agreements }: { agreements: Portfolio["agreements"] }) {
                   <th scope="row">
                     <Link to={agreementPath(row.hid)}>{row.name}</Link>
                     {row.record_status !== "active" && (
-                      <span className="badge">
+                      <span className="badge t-badge t-attention">
                         {optionLabel(RECORD_STATUSES, row.record_status)}
                       </span>
                     )}
@@ -412,7 +412,7 @@ function Contracts({ contracts, vendorHid, money }: ContractsProps) {
                   <th scope="row">
                     <Link to={contractPath(row.hid)}>{row.number}</Link>
                     {row.record_status !== "active" && (
-                      <span className="badge">
+                      <span className="badge t-badge t-attention">
                         {optionLabel(RECORD_STATUSES, row.record_status)}
                       </span>
                     )}
@@ -501,7 +501,7 @@ function CapacityLines({ lines, money }: { lines: Portfolio["capacity_lines"]; m
                   <th scope="row">
                     <Link to={capacityLinePath(row.hid)}>{row.name}</Link>
                     {row.record_status !== "active" && (
-                      <span className="badge">
+                      <span className="badge t-badge t-attention">
                         {optionLabel(RECORD_STATUSES, row.record_status)}
                       </span>
                     )}

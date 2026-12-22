@@ -199,7 +199,7 @@ export function PickField(props: SearchProps) {
                 >
                   {option.label}
                 </button>
-                {option.draft && <span className="badge">Draft</span>}
+                {option.draft && <span className="badge t-badge t-attention">Draft</span>}
               </li>
             ))}
           </ul>

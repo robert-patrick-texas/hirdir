@@ -304,7 +304,7 @@ function ExternalIdForm(props: ExternalIdFormProps) {
   }
 
   return (
-    <section className="panel" aria-labelledby="external-id" data-testid="external-id">
+    <section className="panel t-panel" aria-labelledby="external-id" data-testid="external-id">
       <h3 id="external-id">
         The ID of {whose} in {system.name}
       </h3>
@@ -341,7 +341,7 @@ function ExternalIdForm(props: ExternalIdFormProps) {
         <p className="actions">
           <button
             type="submit"
-            className="primary"
+            className="t-primary"
             disabled={action.busy || id === "" || id === held?.external_id}
           >
             Save

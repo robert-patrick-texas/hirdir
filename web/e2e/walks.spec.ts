@@ -149,11 +149,7 @@ test("the walk of each value of an item and of a group, as a row of boxes", asyn
   await expect(steps.nth(3).locator("s")).toHaveText(label("LM"));
   await expect(steps.nth(4)).toHaveAttribute("data-state", "passed_over");
   await expect(steps.nth(4).locator("s")).toHaveText(label("PR"));
-  // The box that decides is drawn in the accent of the theme, and the others are not.
-  const accent = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
-  );
-  expect(accent).not.toBe("");
+  // The box that decides is drawn in the colour the theme gives a chosen thing, and the others are not.
   const colourOf = (box: Locator) =>
     box.locator(".walk-box").evaluate((one) => getComputedStyle(one).borderTopColor);
   const deciding = await colourOf(decides);

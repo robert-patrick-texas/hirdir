@@ -63,7 +63,7 @@ function ContactCells({
           {contact.name}
         </Link>
         {contact.record_status !== "active" && (
-          <span className="badge" data-mark="contact-status">
+          <span className="badge t-badge t-attention" data-mark="contact-status">
             {optionLabel(RECORD_STATUSES, contact.record_status)}
           </span>
         )}
@@ -432,7 +432,7 @@ function OwnNamings(props: CircuitContactsProps) {
                       {naming.contact.name}
                     </Link>
                     {naming.contact.record_status !== "active" && (
-                      <span className="badge" data-mark="contact-status">
+                      <span className="badge t-badge t-attention" data-mark="contact-status">
                         {optionLabel(RECORD_STATUSES, naming.contact.record_status)}
                       </span>
                     )}
@@ -528,7 +528,7 @@ function NameCircuitContact(props: {
   }
 
   return (
-    <section aria-labelledby="name-circuit-contact" className="panel">
+    <section aria-labelledby="name-circuit-contact" className="panel t-panel">
       <h3 id="name-circuit-contact">Name a contact</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={known} />
@@ -591,7 +591,7 @@ function NameCircuitContact(props: {
           />
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !ready}>
+          <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             Name the contact
           </button>
         </p>
@@ -762,7 +762,7 @@ function NameVendorContact(props: {
   }
 
   return (
-    <section aria-labelledby="name-vendor-contact" className="panel">
+    <section aria-labelledby="name-vendor-contact" className="panel t-panel">
       <h3 id="name-vendor-contact">Name a contact</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={known} />
@@ -809,7 +809,7 @@ function NameVendorContact(props: {
           />
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !ready}>
+          <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             Name the contact
           </button>
         </p>

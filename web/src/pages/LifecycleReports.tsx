@@ -167,7 +167,7 @@ function ViewForm(props: ViewFormProps) {
         />
       </div>
       <p className="actions">
-        <button type="submit" className="primary">
+        <button type="submit" className="t-primary">
           Apply
         </button>
         <button
@@ -203,7 +203,11 @@ interface SectionCardProps {
 function SectionCard({ name, label, about, section, shown, onShow }: SectionCardProps) {
   const count = section?.count ?? 0;
   return (
-    <div className="panel section-card" data-section={name} data-shown={shown ? "true" : "false"}>
+    <div
+      className="panel t-panel section-card"
+      data-section={name}
+      data-shown={shown ? "true" : "false"}
+    >
       <h3>{label}</h3>
       <p className="section-count" data-testid={`count-${name}`} data-count={count}>
         {plural(count, "item")}
@@ -341,7 +345,7 @@ export function CoverageReport() {
               </div>
             </dl>
             <p
-              className={data.lapsed_contracts.count > 0 ? "warning" : "muted"}
+              className={data.lapsed_contracts.count > 0 ? "warning t-message t-warning" : "muted"}
               data-testid="lapsed-contracts"
               data-count={data.lapsed_contracts.count}
             >
@@ -687,7 +691,7 @@ export function EndOfLifeReport() {
                         {row.value === data.date ? (
                           <>
                             {row.label}
-                            <span className="badge badge-plain">Shown beneath</span>
+                            <span className="badge t-badge">Shown beneath</span>
                           </>
                         ) : (
                           <Link
@@ -761,7 +765,7 @@ export function EndOfLifeReport() {
                           <th scope="row">
                             FY {year.fiscal_year}
                             {standing === "current" && (
-                              <span className="badge badge-plain">This year</span>
+                              <span className="badge t-badge">This year</span>
                             )}
                           </th>
                           <td className="nowrap">{year.starts_on}</td>

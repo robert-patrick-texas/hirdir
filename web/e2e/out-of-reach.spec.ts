@@ -214,7 +214,7 @@ test("a job whose reads fail says so in its own part, once, and the past imports
   const words = job.getByTestId("trying");
   await expect(words).toHaveText(trying("import"));
   // 0.9.27: the server out of reach is an error, in red, where it was a warning (P-387 (2)).
-  await expect(words).toHaveClass("alert alert-error");
+  await expect(words).toHaveClass(/\balert-error\b/);
   await reads.more("job", 3);
   // While the server starts again, a proxy before it answers: shown, and not heard anew.
   reads.job = { status: 502, title: "Bad gateway" };

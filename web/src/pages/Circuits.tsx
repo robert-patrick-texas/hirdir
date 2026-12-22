@@ -472,7 +472,7 @@ export function Circuits() {
         switches
       >
         {mayChange && !adding && (
-          <button type="button" className="primary" onClick={() => setAdding(true)}>
+          <button type="button" className="t-primary" onClick={() => setAdding(true)}>
             New circuit
           </button>
         )}
@@ -508,9 +508,9 @@ export function CircuitDetail() {
       </p>
       <h1>
         {record ? record.name : "Circuit"}
-        {record?.speed && <span className="badge badge-plain">{record.speed}</span>}
+        {record?.speed && <span className="badge t-badge">{record.speed}</span>}
         {record && record.record_status !== "active" && (
-          <span className="badge" data-testid="circuit-status">
+          <span className="badge t-badge t-attention" data-testid="circuit-status">
             {optionLabel(RECORD_STATUSES, record.record_status)}
           </span>
         )}

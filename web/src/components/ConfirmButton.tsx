@@ -73,7 +73,7 @@ export function ConfirmButton(props: ConfirmButtonProps) {
       <button
         type="button"
         ref={opener}
-        className="danger"
+        className="t-danger"
         disabled={disabled}
         onClick={() => {
           onOpen?.();
@@ -92,7 +92,7 @@ export function ConfirmButton(props: ConfirmButtonProps) {
           </button>
           <button
             type="button"
-            className="danger"
+            className="t-danger"
             onClick={confirm}
             disabled={busy || confirmDisabled}
           >

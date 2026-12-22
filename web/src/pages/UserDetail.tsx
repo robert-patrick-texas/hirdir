@@ -78,7 +78,7 @@ function UserPage({ hid }: { hid: string }) {
       </p>
       <h1>
         {user.data ? user.data.username : "User"}
-        {retired && <span className="badge">Retired</span>}
+        {retired && <span className="badge t-badge t-attention">Retired</span>}
       </h1>
       <Problem error={user.error} />
       <Notice text={done} />
@@ -100,7 +100,7 @@ function UserPage({ hid }: { hid: string }) {
             }}
           />
           {retired && (
-            <p className="alert" data-testid="user-retired">
+            <p className="alert t-message" data-testid="user-retired">
               {accountWords(user.data.kind).retiredAlert}
             </p>
           )}
@@ -258,7 +258,7 @@ function Facts({ user, onRoleChanged }: { user: User; onRoleChanged: () => void 
                   <span className="muted"> ({user.answerable.username})</span>
                 )}
                 {user.answerable.record_status === "retired" && (
-                  <span className="badge">Retired</span>
+                  <span className="badge t-badge t-attention">Retired</span>
                 )}
               </>
             ) : (
@@ -288,7 +288,9 @@ function Facts({ user, onRoleChanged }: { user: User; onRoleChanged: () => void 
               <span key={agent.hid}>
                 {index > 0 && ", "}
                 <Link to={`/admin/users/${encodeURIComponent(agent.hid)}`}>{agent.username}</Link>
-                {agent.record_status === "retired" && <span className="badge">Retired</span>}
+                {agent.record_status === "retired" && (
+                  <span className="badge t-badge t-attention">Retired</span>
+                )}
               </span>
             ))}
           </dd>
@@ -478,7 +480,7 @@ function Answerable({ user, reload }: { user: User; reload: () => void }) {
           disabled={action.busy}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || chosen === ""}>
+          <button type="submit" className="t-primary" disabled={action.busy || chosen === ""}>
             {chosen && name ? `Hand ${user.username} to ${name}` : "Hand over"}
           </button>
         </p>
@@ -572,7 +574,9 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
           <dt>Contact</dt>
           <dd>
             <Link to={`/contacts/${encodeURIComponent(contact.hid)}`}>{contact.name}</Link>
-            {contact.record_status === "retired" && <span className="badge">Retired</span>}
+            {contact.record_status === "retired" && (
+              <span className="badge t-badge t-attention">Retired</span>
+            )}
             <span className="muted"> · the user shows what follows from the contact</span>
           </dd>
           <dt>Email</dt>
@@ -738,7 +742,7 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
           disabled={action.busy}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !ready}>
+          <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             {choice.way === "none" ? "Remove its contact" : "Give it this contact"}
           </button>
         </p>
@@ -1050,7 +1054,7 @@ function Tokens({ user, refresh }: { user: User; refresh: () => void }) {
               error={fields.expires_at}
             />
             <p className="actions">
-              <button type="submit" className="primary" disabled={create.busy}>
+              <button type="submit" className="t-primary" disabled={create.busy}>
                 Create token
               </button>
             </p>

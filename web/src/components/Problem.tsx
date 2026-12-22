@@ -13,6 +13,7 @@ import {
   staleAfterLost,
 } from "../lib/hooks";
 import { headingOver, keyboardAfterReload, keyboardToHeading } from "../lib/keyboard";
+import { NOTICE } from "../lib/notice";
 import { existingLead, existingPath, fieldErrors, fieldLine, sentence } from "../lib/problems";
 import { runOnItLead } from "../lib/removal";
 
@@ -276,7 +277,7 @@ export function Notice({
   return (
     <div className="live" role="status" aria-live="polite">
       {shown && (
-        <p className="alert alert-ok">
+        <p className={NOTICE.ok}>
           {parts ? <Parts parts={parts} /> : shown}
           {/* 0.9.5: what was made, as a link to it (P-192). */}
           {link && (

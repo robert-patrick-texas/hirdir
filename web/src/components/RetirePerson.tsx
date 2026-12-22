@@ -49,6 +49,7 @@ import {
   startChoices,
   userState,
 } from "../lib/linked";
+import { NOTICE } from "../lib/notice";
 import { briefMark } from "../lib/onboarding";
 import {
   type BroughtBack,
@@ -144,7 +145,7 @@ export function RetirePerson(props: RetirePersonProps) {
       <button
         ref={opener}
         type="button"
-        className="danger"
+        className="t-danger"
         disabled={disabled}
         onClick={() => {
           setTurn((count) => count + 1);
@@ -313,12 +314,12 @@ function RetireAsk(props: RetireAskProps) {
           dependsLead={notSaidLead}
         />
         {reread && !changed && !action.error && (
-          <p className="alert alert-info" data-testid="confirm-reread">
+          <p className={NOTICE.info} data-testid="confirm-reread">
             {REREAD}
           </p>
         )}
         {changed && !unlisted && (
-          <p className="alert alert-info" data-testid="retire-list-changed">
+          <p className={NOTICE.info} data-testid="retire-list-changed">
             {LIST_CHANGED}
           </p>
         )}
@@ -338,7 +339,7 @@ function RetireAsk(props: RetireAskProps) {
           />
         )}
         {blocked && (
-          <p className="alert alert-error" data-testid="retire-blocked">
+          <p className={NOTICE.error} data-testid="retire-blocked">
             {blocked}
           </p>
         )}
@@ -355,7 +356,7 @@ function RetireAsk(props: RetireAskProps) {
         {!blocked && (
           <button
             type="button"
-            className="danger"
+            className="t-danger"
             data-testid="retire-go"
             onClick={() => void retire()}
             disabled={action.busy || !linked}
@@ -768,12 +769,12 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
             : {})}
         />
         {reread && !changed && !action.error && (
-          <p className="alert alert-info" data-testid="confirm-reread">
+          <p className={NOTICE.info} data-testid="confirm-reread">
             {REREAD}
           </p>
         )}
         {changed && (
-          <p className="alert alert-info" data-testid="bring-back-changed">
+          <p className={NOTICE.info} data-testid="bring-back-changed">
             {changed}
           </p>
         )}
@@ -870,7 +871,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
         </button>
         <button
           type="button"
-          className="primary"
+          className="t-primary"
           onClick={() => void bringBack()}
           disabled={
             action.busy || !linked || (person && role === "") || (personGone && answerable === "")

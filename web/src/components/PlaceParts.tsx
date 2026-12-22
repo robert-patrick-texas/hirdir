@@ -331,9 +331,11 @@ export function PlaceDetail(props: PlaceDetailProps) {
       >
         <h2 id="place">
           {record ? record.name : levelLabel(level)}
-          <span className="badge badge-plain">{levelLabel(level)}</span>
+          <span className="badge t-badge">{levelLabel(level)}</span>
           {record && record.record_status !== "active" && (
-            <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
+            <span className="badge t-badge t-attention">
+              {optionLabel(RECORD_STATUSES, record.record_status)}
+            </span>
           )}
         </h2>
         <Problem error={place.error} />
@@ -759,7 +761,7 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                             {assignment.contact.name}
                           </Link>
                           {assignment.contact.record_status !== "active" && (
-                            <span className="badge">
+                            <span className="badge t-badge t-attention">
                               {optionLabel(RECORD_STATUSES, assignment.contact.record_status)}
                             </span>
                           )}
@@ -863,7 +865,7 @@ function Assign(props: {
   }
 
   return (
-    <section aria-labelledby="assign-contact" className="panel">
+    <section aria-labelledby="assign-contact" className="panel t-panel">
       <h4 id="assign-contact">Assign a contact</h4>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={contacts.error} />
@@ -924,7 +926,7 @@ function Assign(props: {
           hint={`Says that this ${level} has nobody in the role, in place of a contact. It stands alone for the role.`}
         />
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !ready}>
+          <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             {none ? "Say there is none" : "Assign contact"}
           </button>
         </p>
@@ -1047,7 +1049,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
           </SelectField>
         </div>
         <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || wanted === now}>
+          <button type="submit" className="t-primary" disabled={action.busy || wanted === now}>
             Move {levelLabel(level).toLowerCase()}
           </button>
         </p>
