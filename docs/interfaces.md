@@ -5855,6 +5855,14 @@ table, in green, as what was asked for is done (P-386). The row goes too. This h
 Remove in each list above, for Disconnect of a device, for a person of an owner, and for Remove
 from this record and Delete of a reference file.
 
+0.9.33: on a contract's page, a change of several coverages does not stop at one that
+someone else removed or changed meanwhile (P-397). This holds for End coverage, Vendor told,
+Remove coverage, Leave out of the renewal and Renew after all. The rest are changed. The page
+then names those it missed, in orange: "Not saved: someone else removed sw1." and "Not saved:
+someone else changed sw2 first." Remove coverage says "Already removed: sw1.", in green. A
+refusal of any other kind, as a busy server's, stops the rest as before, and the page says how
+many were done. The same button pressed again does not send those that were done.
+
 0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
 heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put
 the keyboard elsewhere meanwhile keeps it there, and a pointer gets no ring. An ID in another

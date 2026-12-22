@@ -3,8 +3,9 @@
 // through the API, under this file's mark, and nothing here writes a setting, a choice or a
 // capacity line, so the file runs beside the others.
 
-import { expect, type Page } from "@playwright/test";
-import { make, session } from "./referenceSteps";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { gridRow, openContract } from "./contractSteps";
+import { type Headers, make, session } from "./referenceSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -74,4 +75,107 @@ test("a list says a filter that the server refuses at its box, and goes back to 
   await expect(total).toHaveText("2 vendors");
   await expect(box).not.toHaveAttribute("aria-invalid", "true");
   await expectClean(page, seen, await refusedReads(seen));
+});
+
+interface Covered {
+  number: string;
+  /** The path in the API of the coverage of an item, by the name it was made for. */
+  path: (host: string) => string;
+}
+
+/** A contract that covers one item of each name, by the API. */
+async function covering(
+  request: APIRequestContext,
+  headers: Headers,
+  part: string,
+  hosts: readonly string[],
+): Promise<Covered> {
+  const vendor = await make(request, headers, "/vendors", { name: name(`Example ${part}`) });
+  const number = `CON-${part}-${suffix}`;
+  const contract = await make(request, headers, "/contracts", {
+    number,
+    vendor_hid: vendor.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  const made = new Map<string, string>();
+  for (const host of hosts) {
+    const item = await make(request, headers, "/items", { hostname: `${host}-${suffix}` });
+    made.set(item.hid, host);
+  }
+  const items = [...made.keys()].map((hid) => ({ item_hid: hid }));
+  const base = `/contracts/${contract.hid}/coverage`;
+  await make(request, headers, base, { items });
+  const read = await request.get(`./api/v1${base}`, { headers });
+  const rows = (await read.json()) as { items: Array<{ hid: string; item_hid: string }> };
+  const path = (host: string) => {
+    const row = rows.items.find((one) => made.get(one.item_hid) === host);
+    return `./api/v1${base}/${row?.hid}`;
+  };
+  return { number, path };
+}
+
+/** Select every row of the coverage of the contract on show. */
+async function selectAll(page: Page, count: number) {
+  await expect(page.getByTestId("grid-total")).toHaveText(`${count} coverages`);
+  await page.getByTestId("grid-tick-all").click();
+  await expect(page.getByTestId("grid-selected")).toContainText(`${count} selected`);
+}
+
+test("several coverages are ended, or removed, past one that someone else removed or changed", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const hosts = ["sw1", "sw2", "sw3", "sw4", "sw5"];
+  const { number, path } = await covering(request, headers, "S", hosts);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await openContract(page, number);
+  await selectAll(page, 5);
+  await page.getByRole("button", { name: "End coverage (5)" }).click();
+  // Meanwhile somebody else removes the first and changes the second.
+  expect((await request.delete(path("sw1"), { headers })).status()).toBe(204);
+  const changed = await request.patch(path("sw2"), {
+    headers,
+    data: { row_version: 1, ends_on: "2030-06-30" },
+  });
+  expect(changed.status()).toBe(200);
+  const form = page.getByTestId("end-coverage");
+  await form.getByLabel("Last day (required)").fill("2031-12-31");
+  await form.getByRole("button", { name: "End 5 coverages" }).click();
+  await expect(page.getByText("3 coverages ended on 2031-12-31. Nothing removed.")).toBeVisible();
+  const missed = page.getByTestId("coverage-missed");
+  await expect(missed).toHaveText(
+    `Not saved: someone else removed sw1-${suffix}. Not saved: someone else changed sw2-${suffix} first.`,
+  );
+  await expect(missed).toHaveClass(/alert-warn/);
+  await expect(form).toHaveCount(0);
+  const rows = "grid-contract-coverage";
+  for (const [host, end] of [
+    ["sw2", "2030-06-30"],
+    ["sw3", "2031-12-31"],
+    ["sw5", "2031-12-31"],
+  ] as const) {
+    await expect(gridRow(page, rows, `${host}-${suffix}`)).toContainText(end);
+  }
+
+  // Removed: one that is gone already is as it was asked to be, and the rest go too.
+  await selectAll(page, 4);
+  await page.getByRole("button", { name: "Remove coverage (4)" }).click();
+  expect((await request.delete(path("sw3"), { headers })).status()).toBe(204);
+  await page
+    .getByTestId("settle-coverage")
+    .getByRole("button", { name: "Remove 4 coverages" })
+    .click();
+  await expect(
+    page.getByText(
+      `3 coverages removed. The audit trail keeps what they were. Already removed: sw3-${suffix}.`,
+    ),
+  ).toBeVisible();
+  await expect(missed).toHaveCount(0);
+  await expect(page.getByTestId("grid-total")).toHaveText("No coverages");
+  await expectClean(page, seen, ["404 PATCH", "409 PATCH", "404 DELETE"]);
 });
