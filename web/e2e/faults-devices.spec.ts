@@ -549,3 +549,40 @@ test("Register with, pressed again for many groups while it is out, is not sent,
   await expectClean(page, seen);
   await retireSystems(request, account, [system.hid]);
 });
+
+test("the last membership of a later page ended leaves a way to the members before it", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const members: { item_hid: string }[] = [];
+  for (let one = 0; one <= 100; one += 1) {
+    const hostname = `${id}-${String(one).padStart(3, "0")}`;
+    members.push({ item_hid: (await make(request, headers, "/items", { hostname })).hid });
+  }
+  const group = await make(request, headers, "/device-groups", {
+    type: "custom",
+    name: `${id}-many`,
+    members,
+  });
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./groups/${group.hid}`);
+  const part = region(page, "Members");
+  const rows = part.getByTestId("members").locator("tbody tr[data-item]");
+  await expect(rows).toHaveCount(100);
+  await part.getByRole("button", { name: "Next" }).click();
+  await expect(rows).toHaveCount(1);
+  await part.getByRole("button", { name: /^End the membership of / }).click();
+  await part.getByRole("button", { name: "End membership" }).click();
+  await expect(page.getByText(/^The membership of .* ended on /)).toBeVisible();
+  await settled();
+  // The page leads back to them by itself, or by Previous.
+  const previous = part.getByRole("button", { name: "Previous", disabled: false });
+  await expect(async () => {
+    if (await previous.isVisible()) await previous.click();
+    await expect(rows).toHaveCount(101, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await expectClean(page, seen);
+});

@@ -5866,7 +5866,9 @@ removed too_small." It said that the value moved was removed.
 
 0.9.33: Replace this item stays on the item's page while the item is read again, with what was
 typed in it, as every form of a record's page does (P-397). It goes once the item is replaced.
-The save of another form, or Reload under it, took it away.
+The save of another form, or Reload under it, took it away. Where the last row of a later page
+of a group's members, or of an item's minor items, has gone, the rows before it are still
+reached. They were out of reach until the page was opened again.
 
 0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
 heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put

@@ -1573,7 +1573,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
       <Problem error={members.error} />
       <Problem error={removed.error} />
       {members.loading && !members.data && <UnderWay words={LOADING} />}
-      {members.data && rows.length === 0 && (
+      {members.data?.total === 0 && rows.length === 0 && (
         <p className="muted">
           {group.name} has no {past ? "" : "current "}member.
         </p>
@@ -1719,7 +1719,9 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           </table>
         </div>
       )}
-      {members.data && members.data.total > MEMBERS_PAGE && (
+      {/* 0.9.33: also past the end, as the last of a later page has ended: the members before
+          it could not be reached (P-397). */}
+      {members.data && (members.data.total > MEMBERS_PAGE || offset > 0) && (
         <Pager
           total={members.data.total}
           limit={MEMBERS_PAGE}
