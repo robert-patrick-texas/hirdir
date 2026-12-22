@@ -262,6 +262,8 @@ test("P-283: a new engineer is made by one Create, and read on the three lists",
   await expect(row.getByTestId("user-notes")).toHaveAttribute("title", engineer.notes);
   await expect(row.getByTestId("user-email")).toHaveText(engineer.email);
   await row.getByRole("rowheader").getByRole("link").click();
+  // The address changes a moment before the page does: the list has the same marks.
+  await expect(page.getByRole("heading", { level: 1, name: engineer.username })).toBeVisible();
   made.engineer = new URL(page.url()).pathname;
   made.users.push(decodeURIComponent(made.engineer.split("/").at(-1) ?? ""));
   await expect(page.getByTestId("user-operators").getByRole("link")).toHaveText(engineer.username);
