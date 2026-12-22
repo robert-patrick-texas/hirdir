@@ -120,6 +120,8 @@ export class SessionStore {
   /** Forget the session. */
   clear(reason: EndReason): void {
     if (reason === "signed-out") this.held = null;
+    // What has ended is the one held: another may have begun meanwhile, in another tab.
+    if (this.held && parseSession(this.read(), this.now())?.token !== this.held.token) return;
     if (this.read() !== null) this.endReason = reason;
     try {
       this.storage.removeItem(SESSION_KEY);

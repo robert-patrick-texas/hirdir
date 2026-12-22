@@ -161,6 +161,19 @@ describe("SessionStore", () => {
     expect(store.get()?.token).toBe("other");
   });
 
+  it("leaves another that has begun when a request of the one held is refused (P-397)", () => {
+    const storage = memoryStorage();
+    const store = new SessionStore(storage, () => NOW);
+    store.set({ token: "t", expires_at: LATER });
+    const letGo = store.hold();
+    // Signed in again in another tab, with the code that this one still shows.
+    storage.setItem(SESSION_KEY, stored({ token: "other", expires_at: LATER }));
+    store.clear("ended");
+    expect(store.get()?.token).toBe("t");
+    letGo();
+    expect(store.get()?.token).toBe("other");
+  });
+
   it("keeps the session for the life of the page when storage refuses to write", () => {
     const storage = {
       getItem: () => null,
