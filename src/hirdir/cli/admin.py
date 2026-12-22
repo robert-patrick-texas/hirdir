@@ -791,7 +791,7 @@ def _restore(
     if lost and not allow_missing_files:
         where = f"in {source.root}" if source.root.is_dir() else f"no {source.root}"
         raise _fail(
-            f"{len(lost)} of the {len(references)} reference files that {file} names "
+            f"{len(lost)} of the {counted(len(references), 'reference file')} that {file} names "
             f"{'has its' if len(lost) == 1 else 'have their'} content neither in {live.root} nor, "
             f"readable and with its checksum, {where}: {_listed(lost)}. Nothing was changed. "
             "Name where the files are with --files DIR, or restore without them with "

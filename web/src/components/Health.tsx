@@ -5,6 +5,7 @@
 import { useRef } from "react";
 import { Link } from "react-router";
 import type { ApiError } from "../api";
+import { plural } from "../lib/format";
 import {
   type Health,
   type HealthCount,
@@ -84,7 +85,7 @@ export function HealthCounts({
               ) : (
                 <Link
                   to={to}
-                  aria-label={`${countText(health.count)} components, ${healthLabel(health.value).toLowerCase()}`}
+                  aria-label={`${plural(health.count, "component")}, ${healthLabel(health.value).toLowerCase()}`}
                 >
                   {countText(health.count)}
                 </Link>

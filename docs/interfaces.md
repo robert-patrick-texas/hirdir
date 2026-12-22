@@ -4212,7 +4212,7 @@ What 0.9.6 changes:
   catalog entry of New item and of an item's details, and the successor of a catalog
   entry, among them: each word typed is looked for in the PID, the model name and the
   vendor's name, those with the most items first, each offered with its vendor beside its
-  PID. Beneath the box, what the field holds and how to search are two sentences (P-396). A list that stays a list is read to its end, past the first 1,000 (P-200). Where someone makes or removes a record while it is read, it is read again, three times at the most: a record was in it twice, or left out (0.9.33, P-397). New item offers to add a model that the search does not
+  PID. Beneath the box, what the field holds and how to search are two sentences (P-396). A list that stays a list is read to its end, past the first 1,000 (P-200). Where someone makes or removes a record while it is read, it is read again from its start, three times in all at the most: a record was in it twice, or left out (0.9.33, P-397). New item offers to add a model that the search does not
   find, within the page, and keeps what was typed (P-201). What is typed into a form
   after its Save, while the page reads the record again, stays; where the record read
   again has a new value in a field kept so, from someone else, the field says so beneath

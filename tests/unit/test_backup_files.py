@@ -594,7 +594,7 @@ def test_a_restore_from_files_it_may_not_read_says_so(installed: Config, tmp_pat
     finally:
         Store(elsewhere).path_of(sha256).chmod(0o640)
     assert not isinstance(refused.exception, PermissionError)
-    assert f"1 of the 1 reference files that {backup} names" in refused.output
+    assert f"1 of the 1 reference file that {backup} names" in refused.output
     assert f"readable and with its checksum, in {elsewhere}" in refused.output
     assert f"{hid} (disk.pdf)" in refused.output
     assert "Nothing was changed" in refused.output

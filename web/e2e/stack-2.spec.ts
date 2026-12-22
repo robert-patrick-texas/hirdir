@@ -776,10 +776,10 @@ test("S68: a registration with a system that knows the node goes to the switch t
   await page.getByTestId("stack-member").getByRole("button", { name: "Join a stack" }).click();
   const joins = page.getByRole("region", { name: "Join a stack" });
   await joins.getByLabel("Stack", { exact: true }).fill(came);
-  await joins
-    .getByRole("list", { name: "Stacks that match" })
-    .getByRole("button", { name: came })
-    .click();
+  const offered = joins.getByRole("list", { name: "Stacks that match" });
+  // One member is said as one (P-397).
+  await expect(offered).toContainText(/\b1 member\b/);
+  await offered.getByRole("button", { name: came }).click();
   await expect(joins.getByTestId("registrations-stay-on-it")).toHaveText(
     `Its registration with ${monitor} stays on it until a person clears it: the system takes the stack in its place.`,
   );
