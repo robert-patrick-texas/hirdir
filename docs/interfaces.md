@@ -4657,7 +4657,7 @@ P-292, P-296 to P-298):
 - **A user's page.** State says Active, Disabled or Retired, and a retired account is
   marked at its name. 0.9.33: an Admin who resets their own access code keeps the page
   until Done is pressed, though their session has ended: whatever the page asks meanwhile,
-  as on coming back to its tab, does not take the code away. Disabled, as it is ticked for
+  as on coming back to its tab, does not take the code away. Disabled, as it is selected for
   one's own account, says what Retire says of it (P-397). Retire, at the foot of the page of an account that is not
   retired, opens the confirmation below; an Admin who retires their own account, here
   or as the account of a contact or of a label, is told so there, and is signed out

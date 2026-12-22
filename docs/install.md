@@ -1738,8 +1738,8 @@ What is new, for the work of each day:
   loaded yet says that it is loading. If the fault page is ever seen, its text is what
   to send to whoever looks after the installation.
 - **Lists.** Every value that names another record, a stack, a place, an owner, a
-  vendor, a model, opens that record; rows are ticked by a box at their left; and the
-  rows ticked are retired at once by the Inventory role.
+  vendor, a model, opens that record; rows are selected by a box at their left; and the
+  rows selected are retired at once by the Inventory role.
 - **A wrong import.** A past import lists the records it made. Those that should never
   have been are retired there, or deleted by an Admin where nothing else depends on
   them, with a reason, and the audit trail keeps each record as it was. "Fixing a wrong
@@ -1815,7 +1815,7 @@ What is new, for the work of each day:
 - **Retiring a host retires what runs on it.** Retire lists them first and asks. A
   stack or a cluster that something runs on is not retired until each is given
   another host or retired. A replacement hands what runs on the item that left to the
-  item that came, unless its box is unticked.
+  item that came, unless its box is cleared.
 - **An import may be read from an external system.** The import of items has Read
   from, a system, and its rows `external_id`, that system's identifier of each: a
   thing renamed or moved in the tool is the same record. With This file is everything
@@ -1899,7 +1899,7 @@ Circuits, Catalog, External systems or Capacity, went to another tab of the brow
 five seconds or more and came back, was shown "This page could not be drawn" with the
 text `TypeError: Cannot read properties of undefined (reading 'filter')` where the list
 had been; with 0.9.6 and before, the window was left blank. The list now stays as it
-was, with its rows, its place and what was ticked. Nothing was lost by the fault: Load
+was, with its rows, its place and what was selected. Nothing was lost by the fault: Load
 again brought the list back each time.
 
 A web page that was open while the upgrade ran says under its menu bar, the next time
@@ -2140,7 +2140,7 @@ What an Admin sees that is new:
   are an Admin's to read as to write: a person's own sign-in does not give them.
 - **A new person in one step.** The New user form makes the user, the contact it is and
   the operator it works as, with its role and its groups, in one Create; Also a contact
-  and Also an operator are ticked from the start, and the operator's label is the
+  and Also an operator are selected from the start, and the operator's label is the
   username and its colour the next that no operator has. A user's groups are changed
   from its page. The page of a user or a contact behind no operator has Make an
   operator, and the page of an operator has Details first.
@@ -2219,7 +2219,7 @@ What an Admin sees changed:
   operator show, under One person, the operators, the contact and the user of the
   person the record belongs to, each a link. Retire account, Retire contact and
   Release open one confirmation, which lists each linked record that is not retired,
-  with Retire ticked: the account, the contact, and each label with a choice of
+  with Retire selected: the account, the contact, and each label with a choice of
   Release, Hand over to, Leave open and Keep. One press makes one change. A contact
   is not retired while its account or a label stands on it, which the confirmation
   holds before anything is sent.
@@ -2685,7 +2685,7 @@ person sees changed:
   place of the form Register with a system. There is a box for each registered system,
   and only where that system takes the record. A system that identifies the node takes a
   stack and not its members, and the page of a member names the stack. A cleared box
-  stays cleared. A tool's next report does not tick it again, as it did before.
+  stays cleared. A tool's next report does not select it again, as it did before.
 - **A linked system shows as a link** on the records it relates to: a carrier's portal on
   the circuits of that carrier, a building system on a building. No system is linked
   until a person makes it so.
@@ -2735,7 +2735,7 @@ Look also at the scripts that register things, and at the files of what a tool r
   are then rejected, but for those that are `removed`. Add the column `integration` to it
   first, with `registered`.
 - **A report leaves a removed registration removed.** To register a record again, set its
-  registration to `pending`, or tick its box.
+  registration to `pending`, or select its box.
 - **A report that moves only the time something was seen** writes no audit event and no
   new row version (P-350). Its rows are `unchanged`. A reading older than the one on
   record is passed over, and its row says so.
@@ -2757,8 +2757,8 @@ projects share (P-346, P-352). To set them up after the upgrade:
    as files of items and of device groups.
 4. Give sunstone a service account with View-only, and a token, to read the bundle of
    everything hirdir shares, `GET /exports/netops`.
-5. Tick vakr's box on each item and stack that it is to watch, or on many at once with a
-   bulk edit. What was registered with it before the upgrade is ticked already. The
+5. Select vakr's box on each item and stack that it is to watch, or on many at once with a
+   bulk edit. What was registered with it before the upgrade is selected already. The
    bundle for vakr holds no other device.
 
 `hirdir export --format netops --audience vakr --output vakr.json` writes the same bundle
@@ -2785,7 +2785,7 @@ and answers which were `changed`, `already` so, `refused` and `missing`.
 
 Going back to 0.9.19 is by the backup the upgrade took, as
 [Going back to the release before](#going-back-to-the-release-before) says, since the
-schema changed: what was entered since is lost, every box ticked since among it.
+schema changed: what was entered since is lost, every box selected since among it.
 
 ### If the upgrade stops
 
@@ -2855,7 +2855,7 @@ scripts that send any of these:
 
 A membership that holds a day to come keeps it. An export that has one loads: the row is
 taken, and its notes ask for the date to be corrected. To correct it, open the group,
-tick Show past memberships, and press Correct dates on the row.
+select Show past memberships, and press Correct dates on the row.
 
 Going back to 0.9.20 needs no backup, because the schema is the same:
 

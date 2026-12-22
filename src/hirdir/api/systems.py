@@ -107,7 +107,7 @@ def create_registration(
     registration is then on the stack, and each of its members says what its stack is
     registered with.
 
-    With the status `pending` it is the box of the system ticked on the record. It is
+    With the status `pending` it is the box of the system selected on the record. It is
     refused with a system that is not `registered`, a `422` on `system_hid`, and where the
     system shows no box on the record, on `item_hid` or `group_hid`, which says why. An
     `external_id` that another registration with the system has, which has not ended, is a
@@ -130,7 +130,7 @@ def update_registration(
     hid: str, body: r.RegistrationPatch, _: Inventory, context: Audit, db: Db
 ) -> r.RegistrationOut:
     """Change a registration. One that ends is given the status `removed`, which is its
-    box cleared, and one that begins again `pending`, its box ticked: it is then not
+    box cleared, and one that begins again `pending`, its box selected: it is then not
     confirmed yet, keeps its ID unless another has taken that, and is refused where a new
     one is. So is an `external_id` that another has (P-349)."""
     changed = systems.update_registration(

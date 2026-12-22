@@ -2575,7 +2575,7 @@
           },
           "register_with": {
             "default": [],
-            "description": "The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why.",
+            "description": "The external systems to register each item with, by HID: their box is selected, and a row where one shows no box is rejected, with why.",
             "items": {
               "maxLength": 36,
               "type": "string"
@@ -30244,7 +30244,7 @@
         "description": "Device groups to register with external systems, or to take from them, at once.",
         "properties": {
           "groups": {
-            "description": "The groups a person ticked. One named twice counts once.",
+            "description": "The groups a person selected. One named twice counts once.",
             "items": {
               "$ref": "#/components/schemas/GroupToRegister"
             },
@@ -30255,7 +30255,7 @@
           },
           "register_with": {
             "default": [],
-            "description": "The systems whose box is ticked, by HID.",
+            "description": "The systems whose box is selected, by HID.",
             "items": {
               "maxLength": 36,
               "type": "string"
@@ -31730,7 +31730,7 @@
       },
       "RetireMany": {
         "additionalProperties": false,
-        "description": "Items or device groups to retire at once, as a person ticked them.",
+        "description": "Items or device groups to retire at once, as a person selected them.",
         "properties": {
           "dry_run": {
             "default": false,
@@ -43390,7 +43390,7 @@
     },
     "/api/v1/device-groups/registrations": {
       "post": {
-        "description": "Tick and clear the boxes of external systems on several device groups, each as its\nown page does, with an audit event for each registration. A group that a\nsystem shows no box on, or that is retired, is refused with why, and leaves the others\nas they went. One that stood so already is counted, not refused.",
+        "description": "Select and clear the boxes of external systems on several device groups, each as its\nown page does, with an audit event for each registration. A group that a\nsystem shows no box on, or that is retired, is refused with why, and leaves the others\nas they went. One that stood so already is counted, not refused.",
         "operationId": "register_groups_api_v1_device_groups_registrations_post",
         "parameters": [
           {
@@ -51579,7 +51579,7 @@
         ]
       },
       "post": {
-        "description": "Register one item or one device group with an external system.\n\nA stack that the system knows as one device is registered as the stack: the\nregistration is then on the stack, and each of its members says what its stack is\nregistered with.\n\nWith the status `pending` it is the box of the system ticked on the record. It is\nrefused with a system that is not `registered`, a `422` on `system_hid`, and where the\nsystem shows no box on the record, on `item_hid` or `group_hid`, which says why. An\n`external_id` that another registration with the system has, which has not ended, is a\n`409` that names its record.",
+        "description": "Register one item or one device group with an external system.\n\nA stack that the system knows as one device is registered as the stack: the\nregistration is then on the stack, and each of its members says what its stack is\nregistered with.\n\nWith the status `pending` it is the box of the system selected on the record. It is\nrefused with a system that is not `registered`, a `422` on `system_hid`, and where the\nsystem shows no box on the record, on `item_hid` or `group_hid`, which says why. An\n`external_id` that another registration with the system has, which has not ended, is a\n`409` that names its record.",
         "operationId": "create_registration_api_v1_registrations_post",
         "parameters": [
           {
@@ -51717,7 +51717,7 @@
         ]
       },
       "patch": {
-        "description": "Change a registration. One that ends is given the status `removed`, which is its\nbox cleared, and one that begins again `pending`, its box ticked: it is then not\nconfirmed yet, keeps its ID unless another has taken that, and is refused where a new\none is. So is an `external_id` that another has.",
+        "description": "Change a registration. One that ends is given the status `removed`, which is its\nbox cleared, and one that begins again `pending`, its box selected: it is then not\nconfirmed yet, keeps its ID unless another has taken that, and is refused where a new\none is. So is an `external_id` that another has.",
         "operationId": "update_registration_api_v1_registrations__hid__patch",
         "parameters": [
           {

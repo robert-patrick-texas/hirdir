@@ -34,6 +34,20 @@ def test_no_text_of_the_contract_names_a_decision() -> None:
     assert re.findall(r"[^\"]{0,40}\b[PDO]-\d+\b", contract) == []
 
 
+def test_a_box_is_selected_and_cleared_in_the_contract_and_the_documentation() -> None:
+    """A row or a box is selected, never ticked (P-392). `scripts/words.py` holds the pages
+    and the messages to it; these are the texts that it does not read."""
+    # The list of words names the word to leave out, and the decisions keep their history.
+    pages = set((ROOT / "docs").glob("*.md")) - {
+        ROOT / "docs" / "words.md",
+        ROOT / "docs" / "decisions.md",
+    }
+    for path in (ROOT / "contract" / "openapi.json", *sorted(pages)):
+        text = path.read_text(encoding="utf-8")
+        found = re.findall(r"[^\"\n]{0,40}\b(?:un)?tick(?:s|ed|ing)?\b", text, re.IGNORECASE)
+        assert found == [], path.name
+
+
 def test_the_contract_says_a_refusal_as_it_is_sent() -> None:
     """A refusal is a problem document. The contract said that a `422` was the answer of the
     framework, with a list as its `detail`, which hirdir never sends (P-397)."""

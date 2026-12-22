@@ -2670,7 +2670,7 @@ LABEL = (
 
 
 class RetireMany(Model):
-    """Items or device groups to retire at once, as a person ticked them."""
+    """Items or device groups to retire at once, as a person selected them."""
 
     hids: list[Hid] = Field(
         min_length=1,
@@ -3900,10 +3900,10 @@ class RegisterGroups(Model):
     groups: list[GroupToRegister] = Field(
         min_length=1,
         max_length=removal.MOST_AT_ONCE,
-        description="The groups a person ticked. One named twice counts once.",
+        description="The groups a person selected. One named twice counts once.",
     )
     register_with: list[Hid] = Field(
-        default=[], max_length=100, description="The systems whose box is ticked, by HID."
+        default=[], max_length=100, description="The systems whose box is selected, by HID."
     )
     unregister_from: list[Hid] = Field(
         default=[], max_length=100, description="The systems whose box is cleared, by HID."
@@ -5694,7 +5694,7 @@ class BulkUpdate(Model):
         default=[],
         max_length=100,
         description="The external systems to register each item with, by HID: their box is "
-        "ticked, and a row where one shows no box is rejected, with why (P-349).",
+        "selected, and a row where one shows no box is rejected, with why (P-349).",
     )
     unregister_from: list[Hid] = Field(
         default=[],

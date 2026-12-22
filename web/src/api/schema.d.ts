@@ -3826,7 +3826,7 @@ export interface paths {
   };
   "/api/v1/device-groups/registrations": {
     /**
-     * Tick and clear the boxes of external systems on several device groups, each as its
+     * Select and clear the boxes of external systems on several device groups, each as its
      * own page does, with an audit event for each registration. A group that a
      * system shows no box on, or that is retired, is refused with why, and leaves the others
      * as they went. One that stood so already is counted, not refused.
@@ -7847,7 +7847,7 @@ export interface paths {
      * registration is then on the stack, and each of its members says what its stack is
      * registered with.
      *
-     * With the status `pending` it is the box of the system ticked on the record. It is
+     * With the status `pending` it is the box of the system selected on the record. It is
      * refused with a system that is not `registered`, a `422` on `system_hid`, and where the
      * system shows no box on the record, on `item_hid` or `group_hid`, which says why. An
      * `external_id` that another registration with the system has, which has not ended, is a
@@ -7937,7 +7937,7 @@ export interface paths {
     };
     /**
      * Change a registration. One that ends is given the status `removed`, which is its
-     * box cleared, and one that begins again `pending`, its box ticked: it is then not
+     * box cleared, and one that begins again `pending`, its box selected: it is then not
      * confirmed yet, keeps its ID unless another has taken that, and is refused where a new
      * one is. So is an `external_id` that another has.
      */
@@ -10397,7 +10397,7 @@ export interface components {
       hids?: string[] | null;
       include_archived?: boolean;
       include_drafts?: boolean;
-      /** The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why. */
+      /** The external systems to register each item with, by HID: their box is selected, and a row where one shows no box is rejected, with why. */
       register_with?: string[];
       remove_tags?: string[];
       /** Columns of an import and their new values. Null clears a field. */
@@ -15066,9 +15066,9 @@ export interface components {
     };
     /** Device groups to register with external systems, or to take from them, at once. */
     RegisterGroups: {
-      /** The groups a person ticked. One named twice counts once. */
+      /** The groups a person selected. One named twice counts once. */
       groups: components["schemas"]["GroupToRegister"][];
-      /** The systems whose box is ticked, by HID. */
+      /** The systems whose box is selected, by HID. */
       register_with?: string[];
       /** The systems whose box is cleared, by HID. */
       unregister_from?: string[];
@@ -15352,7 +15352,7 @@ export interface components {
       via_hid: string | null;
       via_name: string | null;
     };
-    /** Items or device groups to retire at once, as a person ticked them. */
+    /** Items or device groups to retire at once, as a person selected them. */
     RetireMany: {
       /** Answer what it would do, `hosted` among it, and change nothing. */
       dry_run?: boolean;
