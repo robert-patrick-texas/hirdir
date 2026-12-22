@@ -370,7 +370,7 @@ SPECS: dict[str, Spec] = {
     "currency": Spec("USD", "label only", _currency()),
     "time_zone": Spec(
         clock.DEFAULT_ZONE,
-        "the zone times are shown in where the reader's own zone is not known",
+        "the time zone every time is shown in, to everybody. A site with none of its own has it",
         _time_zone(),
     ),
     "fiscal_year_start_month": Spec(
