@@ -1902,12 +1902,12 @@ td.rank {
 
 .trend-band-over {
   fill: var(--edge-good);
-  fill-opacity: 0.2;
+  fill-opacity: 0.35;
 }
 
 .trend-band-short {
   fill: var(--edge-error);
-  fill-opacity: 0.22;
+  fill-opacity: 0.35;
 }
 
 .trend-demand,
@@ -2040,11 +2040,11 @@ td.rank {
 }
 
 .trend-key.trend-band-over {
-  background: color-mix(in srgb, var(--edge-good) 25%, transparent);
+  background: color-mix(in srgb, var(--edge-good) 40%, transparent);
 }
 
 .trend-key.trend-band-short {
-  background: color-mix(in srgb, var(--edge-error) 25%, transparent);
+  background: color-mix(in srgb, var(--edge-error) 40%, transparent);
 }
 
 .trend-key-layer {
