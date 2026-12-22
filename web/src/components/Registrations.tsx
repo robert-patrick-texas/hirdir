@@ -579,8 +579,15 @@ function Boxes(props: BoxesProps) {
     const row = rows.find(
       ({ system }) => next.includes(system.hid) !== ticked.includes(system.hid),
     );
-    // A box pressed again before the page has read what the first press did waits for it.
-    if (!row || pressed[row.system.hid]) return;
+    if (!row) return;
+    // Pressed again before the page has read what the press before did, it is not sent, and says
+    // so (P-397).
+    const before = pressed[row.system.hid];
+    if (before) {
+      const known = registrations.find((one) => one.system_hid === row.system.hid);
+      action.holdBack(before.done, known?.hid);
+      return;
+    }
     const on = next.includes(row.system.hid);
     // One that the system takes no more cannot be ticked again: it asks first too.
     if (!on && (!row.box || asksBeforeClearing(row.registration))) setAsking(row);

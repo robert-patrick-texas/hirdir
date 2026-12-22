@@ -5809,7 +5809,10 @@ and the first pressed could be stored last. The buttons of a coverage, a registr
 member to review change that record alone, and two rows may be changed at once. They follow
 the same rule within the row: pressed again while its change is under way, the row says so
 until the change is answered, and then says what became of it. The boxes of the external
-systems may be pressed several at once, as before.
+systems may be pressed several at once, as before. 0.9.33: a box pressed again before the page
+has read what the press before did is not sent, and says so above the boxes: that its change
+is under way, or that the record is still loading. So does Enter, or Set priority, in the box
+of a priority. Before, neither did anything, and neither said so (P-397).
 
 0.9.27: a person's own second change is never called someone else's (P-386). A change taken
 answers the new version of its record, and a page reads the record again a moment later. A
@@ -5821,7 +5824,9 @@ stands, in orange, with Reload, until the next press. So Down pressed twice move
 list of choices once, until the list is read again. The same holds where another form of the
 page made the first change of the record, and where the record was changed as a part of
 another change: the item that Replace takes away, and the account that Bring back brings
-back. Pressed while the first change is still out, the change of another form or row is not
+back. 0.9.33: so are the address that was the primary one before Make primary, and the member
+that was the intended master before another is marked (P-397). A form open on either stays,
+with what was typed. Pressed while the first change is still out, the change of another form or row is not
 sent either, and says "Not sent: another change is under way. Try again.", with no Reload.
 Before, the second change was sent at the version before the first, and refused as "Record
 changed. Not saved: someone else changed it first."
@@ -5845,6 +5850,13 @@ removed.
 table, in green, as what was asked for is done (P-386). The row goes too. This holds for
 Remove in each list above, for Disconnect of a device, for a person of an owner, and for Remove
 from this record and Delete of a reference file.
+
+0.9.33: a row that was refused as changed, and that someone else then removed, goes on Reload
+with the same words above its table: "Not saved: someone else removed it." (P-397). It went
+without a word. Nothing is said where the list is one page of many, or where a filter
+narrows it, as the row may only be out of view. Up or Down of a value whose neighbour someone
+else removed moves the value, and says which one was removed: "poor_fit moved. Someone else
+removed too_small." It said that the value moved was removed.
 
 0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
 heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put

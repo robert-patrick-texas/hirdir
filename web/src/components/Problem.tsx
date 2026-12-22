@@ -193,8 +193,7 @@ export function Problem(props: ProblemProps) {
                   if (event.currentTarget.matches(":focus-visible")) setByKeyboard(visible);
                   setReloaded(visible);
                   // A press made before the newer record has come is not sent (P-384).
-                  noteReload(visible);
-                  onReload();
+                  noteReload(visible, onReload);
                 }}
               >
                 Reload
