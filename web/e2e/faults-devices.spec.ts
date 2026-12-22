@@ -406,6 +406,27 @@ test("the link to the addresses of a network finds them, whatever its label hold
   await expectClean(page, seen);
 });
 
+test("Networks lists every network, past the first 1,000", async ({ page, account }) => {
+  const { seen } = await open(page, account);
+  // The server's list, as long as no scenario makes one: 1,000 networks, and a last one.
+  await page.route(/\/api\/v1\/networks\?/, async (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+      hid: `made-up-${offset + at}`,
+      label: `Tenant ${String(offset + at).padStart(4, "0")}`,
+      kind: "vrf",
+      uses: 0,
+      row_version: 1,
+    }));
+    await route.fulfill({ json: { items, total: 1001, limit: 1000, offset } });
+  });
+  await page.goto("./networks");
+  const rows = page.getByTestId("networks").locator("tbody tr");
+  await expect(rows).toHaveCount(1001);
+  await expect(rows.last()).toContainText("Tenant 1000");
+  await expectClean(page, seen);
+});
+
 test("a network and an address that get a new name are said to be saved by it", async ({
   page,
   account,

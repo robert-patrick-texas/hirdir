@@ -23,7 +23,7 @@ import {
 import { formatTime, itemName, plural } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
 import { useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
-import { EVERY } from "../lib/lists";
+import { EVERY, whole } from "../lib/lists";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
 import { allows } from "../lib/roles";
@@ -193,9 +193,11 @@ export function Networks() {
   const { user } = useAuth();
   const mayEdit = allows(user.role, "inventory");
   // 0.9.27: read again with what was read on show, so that the form of a network stays
-  // with what was typed in it (P-386).
+  // with what was typed in it (P-386). 0.9.33: read to its end, past the first 1,000 (P-397).
   const networks = useLoad("networks", (signal) =>
-    api.request("get", "/api/v1/networks", { query: { limit: EVERY }, signal }),
+    whole((offset) =>
+      api.request("get", "/api/v1/networks", { query: { limit: EVERY, offset }, signal }),
+    ),
   );
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState("");
@@ -204,18 +206,13 @@ export function Networks() {
   // networks are read again, so that its row goes, and its form (P-386).
   const removed = useRemoved(networks.reload);
   const action = useAction(undefined, undefined, removed.heard);
-  const rows = networks.data?.items ?? [];
+  const rows = networks.data ?? [];
   const open = rows.find((network) => network.hid === editing) ?? null;
-  // The list is read whole, and is sorted here only when it is.
-  const sorting = useSorting(
-    rows,
-    {
-      label: (network) => network.label,
-      kind: (network) => optionLabel(NETWORK_KINDS, network.kind),
-      uses: (network) => network.uses,
-    },
-    { enabled: (networks.data?.total ?? 0) <= rows.length },
-  );
+  const sorting = useSorting(rows, {
+    label: (network) => network.label,
+    kind: (network) => optionLabel(NETWORK_KINDS, network.kind),
+    uses: (network) => network.uses,
+  });
 
   function changed(text: string) {
     setDone(text);
