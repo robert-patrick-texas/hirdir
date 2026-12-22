@@ -238,10 +238,10 @@ describe("the shared themes", () => {
     expect(files.sort()).toEqual([...named, "SHA256SUMS", "SOURCE"].sort());
   });
 
-  it("are the seven that the menu offers beside Match system", () => {
+  it("are those that the menu offers beside Match system", () => {
     const offered = [...read("./public/themes/theme.js").matchAll(/"id": "(\w+)"/g)];
     expect(offered.map(([, id]) => id)).toEqual(["system", ...themes.keys()]);
-    expect(themes.size).toBe(7);
+    expect(themes.size).toBeGreaterThan(1);
   });
 });
 

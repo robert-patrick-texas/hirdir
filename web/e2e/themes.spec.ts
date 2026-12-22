@@ -12,7 +12,9 @@ import { expect, type Page } from "@playwright/test";
 import { expectClean, signIn, test, watch } from "./support";
 
 const KEY = "hirdir.theme";
-const THEMES = ["Light", "Dark", "America", "Energy", "Federal", "Military", "Texas"];
+
+/** The themes of the menu after Match system, as theme.js lists them: a new one is tried too. */
+const listed = (page: Page) => page.evaluate(() => window.theme.list.slice(1));
 
 /** The button of the menu, which says what is chosen. */
 const button = (page: Page) => page.getByRole("button", { name: /^Theme: / });
@@ -60,8 +62,12 @@ test("a theme applies at once, is sent nowhere, and stays: a reload, another tab
   await expect(button(page)).toHaveAccessibleName("Theme: Match system");
   expect(await asBodyCame()).toBe("none");
   expect(await saved(page)).toBeNull();
+  const themes = await listed(page);
   await button(page).click();
-  await expect(menu(page).getByRole("menuitemradio")).toHaveText(["Match system", ...THEMES]);
+  await expect(menu(page).getByRole("menuitemradio")).toHaveText([
+    "Match system",
+    ...themes.map(({ label }) => label),
+  ]);
   await expect(menu(page).getByRole("menuitemradio", { checked: true })).toHaveText("Match system");
   await button(page).click();
   await expect(menu(page)).toHaveCount(0);
@@ -73,19 +79,20 @@ test("a theme applies at once, is sent nowhere, and stays: a reload, another tab
     if (!/\/themes\/[\w-]+\.svg$/.test(request.url())) sent.push(request.url());
   });
   const grounds = new Set<string>();
-  for (const theme of THEMES) {
-    await choose(page, theme);
-    await expect(button(page)).toHaveAccessibleName(`Theme: ${theme}`);
+  for (const { id, label, scheme } of themes) {
+    await choose(page, label);
+    await expect(button(page)).toHaveAccessibleName(`Theme: ${label}`);
     const now = await look(page);
-    expect(now.theme).toBe(theme.toLowerCase());
-    expect(await saved(page)).toBe(theme.toLowerCase());
+    expect([now.theme, now.scheme]).toEqual([id, scheme]);
+    expect(await saved(page)).toBe(id);
     grounds.add(now.ground);
   }
-  expect(grounds.size, "each theme has a page colour of its own").toBe(THEMES.length);
+  expect(grounds.size, "each theme has a page colour of its own").toBe(themes.length);
+  await choose(page, "Texas");
   await page.waitForLoadState("networkidle");
   expect(sent, "requests sent for a choice").toEqual([]);
 
-  // Texas, the last, is there before the first paint of the page loaded again.
+  // Texas is there before the first paint of the page loaded again.
   const texas = await look(page);
   expect(texas.scheme).toBe("dark");
   await signIn(page, account);
@@ -121,6 +128,7 @@ test("the menu works by the keyboard, from the button beside Sign out", async ({
   await signIn(page, account);
   const item = (theme: string) =>
     menu(page).getByRole("menuitemradio", { name: theme, exact: true });
+  const [oneBefore = "", last = ""] = (await listed(page)).slice(-2).map(({ label }) => label);
 
   await page.getByRole("banner").getByRole("button", { name: "Sign out" }).focus();
   await page.keyboard.press("Tab");
@@ -131,28 +139,31 @@ test("the menu works by the keyboard, from the button beside Sign out", async ({
   await expect(button(page)).toHaveAttribute("aria-expanded", "true");
   await expect(item("Match system")).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await expect(item("Texas")).toBeFocused();
+  await expect(item(last)).toBeFocused();
   await page.keyboard.press("Home");
+  await expect(item("Match system")).toBeFocused();
   await page.keyboard.press("End");
+  await expect(item(last)).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await expect(item("Military")).toBeFocused();
+  await expect(item(oneBefore)).toBeFocused();
   expect((await look(page)).theme, "nothing is chosen on the way").toBe("none");
 
   // Enter chooses, closes the menu and puts the keyboard back on its button.
   await page.keyboard.press("Enter");
   await expect(menu(page)).toHaveCount(0);
   await expect(button(page)).toBeFocused();
-  await expect(button(page)).toHaveAccessibleName("Theme: Military");
-  expect((await look(page)).theme).toBe("military");
+  await expect(button(page)).toHaveAccessibleName(`Theme: ${oneBefore}`);
+  const chosen = await look(page);
+  expect(chosen.theme).not.toBe("none");
 
   // Escape closes it and chooses nothing.
   await page.keyboard.press("ArrowDown");
-  await expect(item("Military")).toBeFocused();
+  await expect(item(oneBefore)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
   await expect(button(page)).toBeFocused();
-  expect((await look(page)).theme).toBe("military");
+  expect(await look(page)).toEqual(chosen);
   await expectClean(page, seen);
 });
 

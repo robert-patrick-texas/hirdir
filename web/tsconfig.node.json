@@ -19,6 +19,7 @@
     "playwright.config.ts",
     "index.html.test.ts",
     "themes.test.ts",
+    "public/themes/theme.d.ts",
     "e2e"
   ]
 }
