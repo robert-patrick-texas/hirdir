@@ -487,6 +487,60 @@ def test_a_record_that_was_a_mistake_is_removed_with_what_it_was(make: Maker, db
     make.delete(f"/capacity-records/{made['hid']}", expect=404)
 
 
+def test_a_record_keeps_the_balance_and_the_coverage_as_the_report_answered_them(
+    make: Maker, staff: dict, db
+) -> None:
+    # A demand of 1.2321 and a supply of 7.505: rounded first, and only then subtracted
+    # and divided, they give 6.28 and 610.57.
+    line(make, "other_work", "Site consolidation project", "1.11", "1.11")
+    line(make, "tools", "A small script", "0.1", "0.05")
+    worked = ("demand", "supply", "balance", "coverage_pct")
+    report = make.get("/reports/capacity")
+    exact = {"demand": "1.23", "supply": "7.51", "balance": "6.27", "coverage_pct": "609.12"}
+    assert {name: report["active"][name] for name in worked} == exact
+    made = make.post("/capacity-records", {})
+    for view in ("active", "with_drafts"):
+        assert {name: made[view][name] for name in worked} == exact, view
+    # A corrected view follows its two figures, and the other stays as it was answered.
+    path = f"/capacity-records/{made['hid']}"
+    body = {"row_version": made["row_version"], "note": "more", "active": {"supply": "9.51"}}
+    corrected = make.patch(path, body)
+    assert (corrected["active"]["balance"], corrected["active"]["coverage_pct"]) == (
+        "8.28",
+        "773.17",
+    )
+    assert {name: corrected["with_drafts"][name] for name in worked} == exact
+    # A record that kept neither has both worked out from its figures.
+    record = db.get(CapacityRecord, made["hid"])
+    record.with_drafts = {
+        name: value
+        for name, value in record.with_drafts.items()
+        if name not in ("balance", "coverage_pct")
+    }
+    db.commit()
+    older = make.get(path)["with_drafts"]
+    assert (older["balance"], older["coverage_pct"]) == ("6.28", "610.57")
+
+
+def test_the_records_are_sorted_by_the_coverage_they_show(make: Maker, staff: dict, db) -> None:
+    line(make, "other_work", "Site consolidation project", "1", "1")
+    zone = ZoneInfo("America/New_York")
+    # The first keeps a coverage below what its rounded figures give, and the second none.
+    for weeks, view in (
+        (1, {"demand": "2.11", "supply": "9", "coverage_pct": "425.87"}),
+        (2, {"demand": "100", "supply": "426"}),
+    ):
+        wednesday = monday() - timedelta(weeks=weeks) + timedelta(days=2)
+        moment = datetime.combine(wednesday, time(12), tzinfo=zone)
+        record = balance.record(db, audit.SYSTEM, moment)
+        kept = {name: value for name, value in record.active.items() if name != "coverage_pct"}
+        record.active = {**kept, **view}
+    db.commit()
+    rows = make.get("/capacity-records", sort="-active.coverage_pct")["items"]
+    shown = [row["active"]["coverage_pct"] for row in rows]
+    assert shown == ["426", "425.87"]
+
+
 def test_the_records_are_the_oldest_week_first_and_sorted_by_any_column(
     make: Maker, staff: dict, db
 ) -> None:

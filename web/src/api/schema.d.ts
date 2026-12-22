@@ -10557,11 +10557,11 @@ export interface components {
     };
     /** The balance of one view as a record of a week keeps it. */
     CapacityRecordView: {
-      /** Supply less demand, worked out when it is read. */
+      /** Supply less demand, as the report answered it; worked out from the two figures in a view that was corrected. */
       balance: string;
       by_category: components["schemas"]["CapacityCategory"][];
       circuits_weight: string | null;
-      /** Supply over demand, worked out when it is read. Blank with no demand. */
+      /** Supply over demand, as the report answered it; worked out from the two figures in a view that was corrected. Blank with no demand. */
       coverage_pct: string | null;
       /** As the report answered them: blank in a week recorded before 0.8.0. */
       defaulted: components["schemas"]["WeightCounts"] | null;

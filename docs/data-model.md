@@ -1725,7 +1725,7 @@ The balance as it was in a week, kept to show the trend (R14.7, D-188).
 | `week_of` | date, unique | the Monday that begins the week, in the application's time zone |
 | `recorded_at` | timestamp | when the figures were worked out |
 | `weight_per_resource_unit` | decimal | the setting as it was then |
-| `active`, `with_drafts` | JSON | the balance as the capacity report answered it, each with `support_weight`, its parts `items_weight`, `places_weight` and `circuits_weight`, `defaulted` and `raised`, `infrastructure_demand`, `other_demand`, `demand`, `supply`, `own_units`, `outside_units` and `by_category`. A week recorded before 0.8.0 kept no parts of the support weight, and reads them blank |
+| `active`, `with_drafts` | JSON | the balance as the capacity report answered it, each with `support_weight`, its parts `items_weight`, `places_weight` and `circuits_weight`, `defaulted` and `raised`, `infrastructure_demand`, `other_demand`, `demand`, `supply`, `balance`, `coverage_pct`, `own_units`, `outside_units` and `by_category`. A week recorded before 0.8.0 kept no parts of the support weight, and reads them blank |
 | `adjusted` | boolean | a person has corrected the figures |
 | `note` | text | why; required once the figures are corrected |
 
@@ -1734,8 +1734,10 @@ after midnight in the application's time zone, and when it starts in a week that
 no record, with `via` of `system`. A person records it again by hand on any day, which
 replaces the record of that week, and may correct the `demand` and the `supply` of a
 saved week, each of `active` and `with_drafts`, with a note that says why: the record
-is then `adjusted`. The `balance` and the `coverage_pct` of a record are worked out
-from its demand and its supply when it is read. The trend is a graph of one point a week: demand and supply as two lines with the balance between them, which a switch breaks into the supply of each category and the demand of the infrastructure and of other work; a corrected week shows its corrected totals, and its parts as they were recorded. A record is not worked out again from
+is then `adjusted`. The `balance` and the `coverage_pct` of a record are as the report
+answered them, worked out exactly and rounded once. In a view that was corrected, and in
+an older record that kept neither, they are worked out from its demand and its supply when
+it is read. The trend is a graph of one point a week: demand and supply as two lines with the balance between them, which a switch breaks into the supply of each category and the demand of the infrastructure and of other work; a corrected week shows its corrected totals, and its parts as they were recorded. A record is not worked out again from
 the records it was made of. One that was a mistake is removed outright, with an audit
 event that holds what it was.
 

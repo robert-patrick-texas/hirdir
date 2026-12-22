@@ -3608,7 +3608,7 @@
         "description": "The balance of one view as a record of a week keeps it.",
         "properties": {
           "balance": {
-            "description": "Supply less demand, worked out when it is read.",
+            "description": "Supply less demand, as the report answered it; worked out from the two figures in a view that was corrected.",
             "examples": [
               "1.5"
             ],
@@ -3651,7 +3651,7 @@
                 "type": "null"
               }
             ],
-            "description": "Supply over demand, worked out when it is read. Blank with no demand.",
+            "description": "Supply over demand, as the report answered it; worked out from the two figures in a view that was corrected. Blank with no demand.",
             "title": "Coverage Pct"
           },
           "defaulted": {

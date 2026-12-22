@@ -287,17 +287,25 @@ DUPLICATES = Table(
 
 def _figures(view: str) -> dict[str, Field]:
     """Return the fields of one view of a record of the balance: its demand and supply,
-    as kept, and its balance and coverage, worked out from them as the page shows them."""
+    and its balance and coverage, as kept, or worked out from the two where the record
+    does not keep them, as the page shows them."""
     column = getattr(CapacityRecord, view)
     demand = dialect.number_in_json(column, "demand")
     supply = dialect.number_in_json(column, "supply")
     return {
         f"{view}.demand": Field("number", ordered_by=demand),
         f"{view}.supply": Field("number", ordered_by=supply),
-        f"{view}.balance": Field("number", ordered_by=supply - demand),
+        f"{view}.balance": Field(
+            "number",
+            ordered_by=func.coalesce(dialect.number_in_json(column, "balance"), supply - demand),
+        ),
         # Blank where there is no demand, as the record shows it.
         f"{view}.coverage_pct": Field(
-            "number", ordered_by=case((demand > 0, supply * 100 / demand))
+            "number",
+            ordered_by=func.coalesce(
+                dialect.number_in_json(column, "coverage_pct"),
+                case((demand > 0, supply * 100 / demand)),
+            ),
         ),
     }
 

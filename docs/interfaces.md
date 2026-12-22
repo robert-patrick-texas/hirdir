@@ -3127,10 +3127,11 @@ to show the trend. Each record is of one week, `week_of`, the Monday that begins
 the application's time zone, with `recorded_at`, `weight_per_resource_unit`, and for
 `active` and `with_drafts` the figures as the report answered them: `support_weight`,
 `items_weight`, `places_weight`, `circuits_weight`, `defaulted`, `raised`,
-`infrastructure_demand`, `other_demand`, `demand`, `supply`, `own_units`,
-`outside_units` and `by_category`. A week recorded before 0.8.0 kept no parts of the
-support weight, and answers them blank. `balance` and `coverage_pct` are worked out from
-the record's own demand and supply when it is read. The list is paged with `limit` and
+`infrastructure_demand`, `other_demand`, `demand`, `supply`, `balance`,
+`coverage_pct`, `own_units`, `outside_units` and `by_category`. A week recorded before
+0.8.0 kept no parts of the support weight, and answers them blank. In a view that a
+person corrected, and in an older record that kept neither, `balance` and `coverage_pct`
+are worked out from the record's own demand and supply when it is read. The list is paged with `limit` and
 `offset`, the oldest week first, and takes `sort` (see [Sorting](#sorting)); any role
 reads it.
 

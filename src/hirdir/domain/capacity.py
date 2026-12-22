@@ -420,6 +420,9 @@ KEPT = (
     "outside_units",
 )
 CORRECTED = ("demand", "supply")
+# What the report works out of the two before it rounds them. A record keeps both as they
+# were answered, but for a corrected view and a record made before they were kept.
+WORKED_OUT = ("balance", "coverage_pct")
 # The parts of the support weight, and how many items, sites and circuits counted at a
 # default and were raised to a minimum: kept since 0.8.0 (P-155), and blank in a record
 # of a week before it, which is read as it was kept.
@@ -467,8 +470,9 @@ def _rounded(value: Decimal) -> Decimal:
 
 
 def figures(kept: Mapping[str, Any]) -> dict[str, Any]:
-    """Return the figures of one view of a record, with the balance and the coverage
-    worked out from its demand and its supply, as they are when it is read."""
+    """Return the figures of one view of a record. The balance and the coverage are as the
+    report answered them, or worked out from the demand and the supply where the record
+    does not keep them."""
     found: dict[str, Any] = {name: Decimal(str(kept.get(name) or 0)) for name in KEPT}
     for name in WEIGHT_PARTS:
         found[name] = None if kept.get(name) is None else Decimal(str(kept[name]))
@@ -480,8 +484,13 @@ def figures(kept: Mapping[str, Any]) -> dict[str, Any]:
             else None
         )
     demand, supply = found["demand"], found["supply"]
-    found["balance"] = _rounded(supply - demand)
-    found["coverage_pct"] = _rounded(supply / demand * 100) if demand else None
+    worked: dict[str, Any] = {
+        "balance": supply - demand,
+        "coverage_pct": supply / demand * 100 if demand else None,
+    }
+    for name in WORKED_OUT:
+        value = kept.get(name, worked[name])
+        found[name] = None if value is None else _rounded(Decimal(str(value)))
     found["by_category"] = list(kept.get("by_category") or [])
     return found
 
@@ -565,6 +574,9 @@ def correct_record(
         for name in CORRECTED:
             if given.get(name) is not None:
                 kept[name] = figure_text(_figure(f"{view}.{name}", given[name]))
+        if kept != getattr(record, view):
+            for name in WORKED_OUT:
+                kept.pop(name, None)
         values[view] = kept
     if any(values.get(view, getattr(record, view)) != getattr(record, view) for view in VIEWS):
         values["adjusted"] = True

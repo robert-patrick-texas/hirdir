@@ -4309,9 +4309,17 @@ class CapacityRecordView(Model):
     other_demand: Units
     demand: Units
     supply: Units
-    balance: Units = Field(description="Supply less demand, worked out when it is read.")
+    balance: Units = Field(
+        description=(
+            "Supply less demand, as the report answered it; worked out from the two "
+            "figures in a view that was corrected."
+        )
+    )
     coverage_pct: Units | None = Field(
-        description="Supply over demand, worked out when it is read. Blank with no demand."
+        description=(
+            "Supply over demand, as the report answered it; worked out from the two "
+            "figures in a view that was corrected. Blank with no demand."
+        )
     )
     own_units: Units
     outside_units: Units

@@ -502,10 +502,14 @@ kept.worked_ahead("capacity", Balance, kept_balance)
 
 
 def _kept(found: View) -> dict[str, Any]:
-    """Return what a record keeps of one view: the figures, as text, with the parts of
-    the support weight and how many counted at a default and were raised (P-155)."""
+    """Return what a record keeps of one view: the figures, as text, with the balance and
+    the coverage, the parts of the support weight and how many counted at a default and
+    were raised (P-155)."""
+    coverage = found.coverage_pct
     return {
         **{name: capacity.figure_text(getattr(found, name)) for name in capacity.KEPT},
+        "balance": capacity.figure_text(found.balance),
+        "coverage_pct": None if coverage is None else capacity.figure_text(coverage),
         **{name: capacity.figure_text(getattr(found, name)) for name in capacity.WEIGHT_PARTS},
         **{
             name: {kind: getattr(getattr(found, name), kind) for kind in capacity.COUNTED_KINDS}
