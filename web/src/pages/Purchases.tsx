@@ -34,11 +34,13 @@ import {
   mismatchedPath,
   modelStays,
   NOT_TRACKED_NOTE,
+  nextLineName,
   notReceivable,
   ON_CORRECTION,
   ON_CORRECTION_NOTE,
   type PurchaseLine,
   type PurchaseRequest,
+  quantityHint,
   REQUEST_STATUSES,
   receiptOf,
   requestPath,
@@ -991,9 +993,7 @@ function lineSpecs(
       label: "Quantity",
       kind: "integer",
       required: true,
-      hint: line
-        ? `At least 1, and never below the ${line.received_quantity} that arrived. To take back a line no longer wanted, lower it to that.`
-        : "How many. At least 1.",
+      hint: line ? quantityHint(line.received_quantity) : "How many. At least 1.",
     },
     {
       name: "destination_site_hid",
@@ -1058,7 +1058,7 @@ function AddLine({ request, onCancel, onAdded, onAddedAnother }: AddLineProps) {
         <p className="hint">
           A model and how many, or the part number with no model for what this inventory does not
           follow. The line takes the next number of the request, and is named by the reference and
-          that number, as in {request.reference}/{request.lines.length + 1}.
+          that number, as in {nextLineName(request)}.
         </p>
       </CreateForm>
     </>
