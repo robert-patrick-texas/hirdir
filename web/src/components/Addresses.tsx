@@ -132,6 +132,12 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
     // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
     // it keeps it when refused; a press meanwhile is not sent, and says so (P-386 (5)).
     setDone("");
+    // 0.9.33: the server takes the mark from the primary before it, which is then newer than the
+    // page has it: a form open on that one is not sent until it is read again, and not refused
+    // as someone else's change (P-397).
+    const others = rows
+      .filter((one) => one.is_primary && one.family === address.family)
+      .map((one) => ({ version: one.row_version, hid: one.hid }));
     const result = await action.run(
       () =>
         api.request("patch", "/api/v1/addresses/{hid}", {
@@ -139,6 +145,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           body: { row_version: address.row_version, is_primary: true },
         }),
       { version: address.row_version, hid: address.hid },
+      others,
     );
     if (result.ok) {
       changed(
@@ -261,9 +268,9 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           key={open.hid}
           address={open}
           networks={networks.data ?? []}
-          onSaved={() => {
+          onSaved={(address) => {
             setEditing("");
-            changed(saved(`Address ${open.address}`));
+            changed(saved(`Address ${address.address}`));
           }}
           onReload={addresses.reload}
           onRemoved={removed.heard}
@@ -311,7 +318,7 @@ interface Named {
 interface EditAddressProps {
   address: Address;
   networks: readonly Named[];
-  onSaved: () => void;
+  onSaved: (address: Address) => void;
   onReload: () => void;
   onRemoved: Removed["heard"];
   onClose: () => void;

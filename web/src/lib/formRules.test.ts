@@ -28,6 +28,7 @@ import {
   staleAfterLost,
   useAction,
   useHeld,
+  useLoad,
   useRemoved,
 } from "./hooks";
 import { NOTICE } from "./notice";
@@ -1759,6 +1760,141 @@ describe("what a table says of a row removed meanwhile (useRemoved)", () => {
     expect(seen.removed.error).toBeNull();
     expect(reload).toHaveBeenCalledTimes(1);
     await act(async () => root.unmount());
+  });
+});
+
+// 0.9.33: a box of a registration says itself why a press of it is not sent (P-397).
+describe("a press that a part holds back itself (holdBack)", () => {
+  it("says that another change is under way until that is answered", async () => {
+    const part = await rowAction({ "ROW-000081": 1 }, undefined, true);
+    let end: (value: unknown) => void = () => {};
+    let answer: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      const change = () => new Promise<unknown>((done) => (end = done));
+      answer = part.now.run(change, { version: 1, hid: "ROW-000081" });
+    });
+    await act(async () => part.now.holdBack(false, "ROW-000081"));
+    expect(part.now.error?.title).toBe("Not sent: another change is under way");
+    expect(part.now.error && offersReload(part.now.error)).toBe(false);
+    await act(async () => {
+      end({ hid: "ROW-000081", row_version: 2 });
+      await answer;
+    });
+    expect(part.now.error).toBeNull();
+    await part.leave();
+  });
+
+  it("says that the record is still loading once the change before is taken, with Reload", async () => {
+    const part = await rowAction({}, undefined, true);
+    const heard: Heard[] = [];
+    const stop = hearChanges((one) => heard.push(one));
+    await act(async () => part.now.holdBack(true));
+    expect(part.now.error?.title).toBe("Not sent: record still loading");
+    expect(part.now.error && offersReload(part.now.error)).toBe(true);
+    // The page does not say done and not sent at once.
+    expect(heard).toEqual(["sent", "refused"]);
+    stop();
+    await part.leave();
+  });
+});
+
+// 0.9.33: Make primary of an address takes the mark from the one before it, which the server does
+// not name in its answer: a form of that one was refused as someone else's change (P-397).
+describe("a record that the server changes beside the one asked for", () => {
+  it("is not sent at the version the page holds, until the page has read it again", async () => {
+    const part = await rowAction({ "ROW-000091": 1, "ROW-000092": 4 });
+    await act(async () => {
+      await part.now.run(
+        () => Promise.resolve({ hid: "ROW-000091", row_version: 2 }),
+        { version: 1, hid: "ROW-000091" },
+        [{ version: 4, hid: "ROW-000092" }],
+      );
+    });
+    const send = vi.fn(() => Promise.resolve({ hid: "ROW-000092", row_version: 6 }));
+    const form = await action(4, "ROW-000092");
+    expect(await form.run(send)).toMatchObject({ ok: false });
+    expect(send).not.toHaveBeenCalled();
+    expect(form.now.error?.title).toBe("Not sent: record still loading");
+    await form.version(5);
+    expect(await form.run(send)).toMatchObject({ ok: true });
+    await form.leave();
+    await part.leave();
+  });
+
+  it("is sent as before where the change is refused", async () => {
+    const part = await rowAction({ "ROW-000093": 1 });
+    await act(async () => {
+      await part.now.run(
+        () => Promise.reject(refused(422, "Not valid", "taken")),
+        { version: 1, hid: "ROW-000093" },
+        [{ version: 4, hid: "ROW-000094" }],
+      );
+    });
+    const form = await action(4, "ROW-000094");
+    expect(await form.run(() => Promise.resolve({}))).toMatchObject({ ok: true });
+    await form.leave();
+    await part.leave();
+  });
+});
+
+interface Answer {
+  items: Array<{ hid: string; row_version: number }>;
+  total: number;
+}
+
+/** A part that draws nothing: a list that is read, and an action of a form of one of its rows. */
+function List(props: {
+  read: () => Answer;
+  whole: boolean;
+  seen: { list: Answer | undefined; reload: () => void; removed: Removed; action: Action };
+}) {
+  const list = useLoad("rows", async () => props.read(), props.whole);
+  const removed = useRemoved(list.reload);
+  const action = useAction(1, "ROW-000095", removed.heard);
+  useEffect(() => {
+    Object.assign(props.seen, { list: list.data, reload: list.reload, removed, action });
+  });
+  return null;
+}
+
+// 0.9.33: a record refused as changed, and then removed, went away on Reload without a word (P-397).
+describe("a row refused as changed that is gone once Reload has read its list again", () => {
+  const row = { hid: "ROW-000095", row_version: 1 };
+  const other = { hid: "ROW-000096", row_version: 1 };
+
+  /** Refuse the row as changed, press Reload, and answer what the table is told. */
+  async function reloaded(after: Answer, whole = true, pressed = true): Promise<ApiError | null> {
+    let now: Answer = { items: [row, other], total: 2 };
+    const seen = {} as Parameters<typeof List>[0]["seen"];
+    const root = createRoot(stage.container as unknown as Element);
+    await act(async () => root.render(createElement(List, { read: () => now, whole, seen })));
+    expect(seen.list?.items).toHaveLength(2);
+    const stale = refused(409, "Stale version", "changed since read");
+    await act(async () => {
+      await seen.action.run(() => Promise.reject(stale));
+    });
+    now = after;
+    await act(async () => (pressed ? noteReload(stale, seen.reload) : seen.reload()));
+    expect(seen.list).toBe(after);
+    const told = seen.removed.error;
+    await act(async () => root.unmount());
+    return told;
+  }
+
+  it("is said by its table to be removed by someone else", async () => {
+    const told = await reloaded({ items: [other], total: 1 });
+    expect(removedMeanwhile(told)).toBe(true);
+    expect(told && noticeClass(told)).toBe(NOTICE.warn);
+  });
+
+  it("is not where it is still there, or may be on another page or left out by a filter", async () => {
+    expect(await reloaded({ items: [{ ...row, row_version: 2 }, other], total: 2 })).toBeNull();
+    expect(await reloaded({ items: [other], total: 51 })).toBeNull();
+    expect(await reloaded({ items: [other], total: 1 }, false)).toBeNull();
+  });
+
+  it("is not where the list was read again for another reason", async () => {
+    expect(await reloaded({ items: [other], total: 1 }, true, false)).toBeNull();
   });
 });
 

@@ -42,6 +42,13 @@ interface LoadState<T> {
   loading: boolean;
 }
 
+/** What asks for something to be read again: how, and the refusal whose Reload asked for it. */
+interface Turn {
+  count: number;
+  quiet: boolean;
+  under: ApiError | null;
+}
+
 /** Whether two answers of the server hold the same values, whatever objects hold them. */
 export function sameAnswer(one: unknown, other: unknown): boolean {
   if (Object.is(one, other)) return true;
@@ -101,16 +108,23 @@ export function canAskAgain(error: ApiError | null | undefined): boolean {
 /**
  * Read something from the server, and again whenever `key` changes or `reload` is called.
  * What was read stays on show while the same key is being read again.
+ *
+ * 0.9.33: `whole` is false for a list that a filter narrows: a record that is no longer in it
+ * may still be there, and nothing says that someone else removed it (P-397).
  */
-export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T>): Loaded<T> {
+export function useLoad<T>(
+  key: string,
+  load: (signal: AbortSignal) => Promise<T>,
+  whole = true,
+): Loaded<T> {
   const [state, setState] = useState<LoadState<T>>({
     key,
     data: undefined,
     error: null,
     loading: true,
   });
-  const [turn, setTurn] = useState({ count: 0, quiet: false });
-  const wanted = useMemo(() => ({ key, turn }), [key, turn]);
+  const [turn, setTurn] = useState<Turn>({ count: 0, quiet: false, under: null });
+  const wanted = useMemo(() => ({ key, turn, whole }), [key, turn, whole]);
   const run = useEffectEvent(load);
   // What is on show, for a refresh to know whether there is anything to keep on show.
   const read = useRef<LoadState<T>>(state);
@@ -120,7 +134,7 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
 
   useEffect(() => {
     const controller = new AbortController();
-    const { key, turn } = wanted;
+    const { key, turn, whole } = wanted;
     const was = read.current;
     const quiet = turn.quiet && was.key === key && was.data !== undefined && !was.loading;
     if (!quiet) {
@@ -139,6 +153,7 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
         setState((was) =>
           quiet && keptAsIs(was, key, data) ? was : { key, data, error: null, loading: false },
         );
+        if (turn.under && was.key === key && whole) tellIfGone(turn.under, was.data, data);
       },
       (error: unknown) => {
         if (controller.signal.aborted || quiet) return;
@@ -150,10 +165,10 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
     return () => controller.abort();
   }, [wanted]);
 
-  const reload = useCallback(
-    () => setTurn(({ count }) => ({ count: count + 1, quiet: false })),
-    [],
-  );
+  const reload = useCallback(() => {
+    const under = pressedUnder;
+    setTurn(({ count }) => ({ count: count + 1, quiet: false, under }));
+  }, []);
   // 0.9.10: what a busy server did not answer is asked for again when the person says so,
   // with Try again under any such refusal on the page (P-265).
   useEffect(
@@ -164,7 +179,7 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
     [reload],
   );
   const refresh = useCallback(
-    () => setTurn(({ count }) => ({ count: count + 1, quiet: true })),
+    () => setTurn(({ count }) => ({ count: count + 1, quiet: true, under: null })),
     [],
   );
   const current = state.key === key;
@@ -348,13 +363,20 @@ export interface Action {
   /**
    * Run a change. Answers its value, or the refusal, which `error` holds too. `row` is the
    * record of a row of a table that the change is sent with, as the page had it at the press.
-   * `others` are the other records that the change sends, each with `sendFor`.
+   * `others` are the other records that the change sends, each with `sendFor`. 0.9.33: and those
+   * that the server changes with it and does not name in its answer, as the address that was
+   * the primary one before (P-397).
    */
   run: <T>(
     change: () => Promise<T>,
     row?: Row,
     others?: readonly Row[],
   ) => Promise<{ ok: true; value: T } | { ok: false; error: ApiError }>;
+  /**
+   * 0.9.33: answer a press that is not sent, by a part that knows it first, as of a box whose
+   * change before is out, or is `taken` and not read yet (P-397). `row` is its record, by its HID.
+   */
+  holdBack: (taken: boolean, row?: string) => void;
   clear: () => void;
 }
 
@@ -404,9 +426,47 @@ const underWay = new Set<string>();
 // 0.9.27: the stale refusals that Reload was pressed under (P-384).
 const reloads = new WeakSet<ApiError>();
 
-/** Note that Reload was pressed under a stale refusal: the page reads the record again. */
-export function noteReload(error: ApiError): void {
+// 0.9.33: of a stale refusal of a row, its record, and how its table is told that it is gone.
+const refusedRow = new WeakMap<ApiError, { hid: string; tell: (gone: ApiError) => void }>();
+
+// The refusal whose Reload is being pressed: what is read again meanwhile is read for it.
+let pressedUnder: ApiError | null = null;
+
+/** Reload was pressed under a stale refusal: `read` asks for the record again. */
+export function noteReload(error: ApiError, read: () => void = () => {}): void {
   reloads.add(error);
+  pressedUnder = error;
+  try {
+    read();
+  } finally {
+    pressedUnder = null;
+  }
+}
+
+/** Whether an answer of the server holds a record, itself or in a list within it. */
+function holdsRecord(answer: unknown, hid: string): boolean {
+  if (typeof answer !== "object" || answer === null) return false;
+  if ((answer as { hid?: unknown }).hid === hid) return true;
+  return Object.values(answer).some((part) => holdsRecord(part, hid));
+}
+
+/** Whether an answer is one page of a longer list. */
+function isPart(answer: unknown): boolean {
+  const { items, total } = (answer ?? {}) as { items?: unknown; total?: unknown };
+  return Array.isArray(items) && typeof total === "number" && items.length < total;
+}
+
+/**
+ * 0.9.33: a row that was refused as changed, and is gone once Reload has read its list again, was
+ * removed by someone else. Its table says so, as it does of a row that a change finds gone:
+ * the row went, and the form beneath it, without a word (P-397).
+ */
+function tellIfGone(error: ApiError, before: unknown, after: unknown): void {
+  const refused = refusedRow.get(error);
+  if (!refused || !holdsRecord(before, refused.hid)) return;
+  if (holdsRecord(after, refused.hid) || isPart(after)) return;
+  refusedRow.delete(error);
+  refused.tell(removedElsewhere());
 }
 
 // The answers of presses that were not sent, which offer Reload as a stale refusal does.
@@ -478,6 +538,13 @@ export async function sendFor<T>(record: Row, request: () => Promise<T>): Promis
 
 // 0.9.27: the refusals told to a table, of a row whose record someone else removed meanwhile.
 const removals = new WeakSet<ApiError>();
+
+/** 0.9.33: what a table is told of a row that is found gone when it is read again (P-397). */
+export function removedElsewhere(): ApiError {
+  const failure = new ApiError({ status: 404, title: "Not found" });
+  removals.add(failure);
+  return failure;
+}
 
 /**
  * 0.9.27: whether a refusal is of a row of a table whose record someone else removed
@@ -670,6 +737,10 @@ export function useAction(
     try {
       const value = await change();
       noteAnswer(value, whose);
+      // Each of the others is newer now too, by one version at the least.
+      for (const one of others) {
+        if (!changedSince(one)) answered.set(one.hid, one.version + 1);
+      }
       // After the sender has gone on from its answer, and set what the page says of it.
       window.setTimeout(() => tell("done"), 0);
       return { ok: true, value };
@@ -688,6 +759,9 @@ export function useAction(
       const stale = named ? { at: named.version, whose: named.hid } : { at, whose };
       if (failure.stale && stale.at !== undefined) {
         refused.current = { error: failure, at: stale.at, whose: stale.whose, pressed: whose };
+        if (gone.current && whose !== undefined && stale.whose === whose) {
+          refusedRow.set(failure, { hid: whose, tell: gone.current });
+        }
       }
       if (whose !== undefined && at !== undefined) {
         const was = lost.get(whose);
@@ -730,9 +804,15 @@ export function useAction(
     setError(null);
     setEarly(null);
   }, []);
+  const holdBack = useCallback((taken: boolean, row?: string) => {
+    setEarly({ of: row ?? null, error: taken ? notSent() : waitsForAnother() });
+    if (!taken) return;
+    tell("sent");
+    tell("refused");
+  }, []);
   const refusal = (hid: string | null) =>
     early?.of === hid ? early.error : row === hid ? error : null;
-  return { busy, error: early?.error ?? error, refusal, run, clear };
+  return { busy, error: early?.error ?? error, refusal, run, holdBack, clear };
 }
 
 /**

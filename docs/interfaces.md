@@ -4141,7 +4141,7 @@ Accounts and settings are not touched.
 | Vendors | The list of vendors. A vendor has a page of its own, the portfolio: the totals, the kinds, the models with their dates and their cover, its items as a grid that is exported like any other, with the filter box of the item list, and the agreements, the contracts and the capacity lines of the vendor (0.9.6, P-211). A carrier's page also lists its account team and its support desk, named and removed there, and its circuits |
 | Groups | Stacks, clusters and controller domains, with members and roles, and the circuits a group is connected to. A group's page shows, under Values in force, the walk of its location, planned location, operator and owner as a row of boxes (P-176). The rows selected are retired at once, and deleted by an Admin, and a group's page has Delete for an Admin, as the list and the page of an item have them (P-227, P-228). 0.9.8: A stack's or a cluster's page has What runs on it where something does, as an item's page has it (P-250). Retire on the page of a stack or a cluster that something runs on names what does, each as a link, from `GET /device-groups/{hid}/hosted`, says it is not retired until each is given another host or retired, and cannot be answered; where the server refuses it all the same, the refusal lists the items of its `depends_on` as links. The rows selected ask with the dry run, which names such a group among those refused with the same links (P-247). 0.9.27: beside what is seen of a group, its page shows the state that people set for it in each system that gives one, and State in the tool is in the column chooser of the list (P-389). |
 | Circuits | The grid of circuits, with Name, Enterprise ID, Type, Speed, Carrier, Carrier circuit ID, A side, Z side, Monthly cost, Annual cost, Owner and Tags shown at first and the rest in the column chooser, filtered, sorted and exported by the server. A circuit has a page of its own: its fields, each side with its location's path, or its note where it has none, and its site contacts with the level each came from; its primary carrier with the ID it gives it; the segments of its path, each with its carrier, role, side and ID (P-347); the carrier's account team and support desk with where they came from, and those it names of its own; the devices on each side, each with the interface the circuit lands on (P-330); its cost lines, with the monthly and annual totals, and, where it is not in service, why: a draft says `A draft is not yet in service. Its monthly and annual cost show what it will cost.`, and in the grid its cost says so on hover (P-362); its groups; Files and links, its own references; and the forms to change it, to switch the side it counts at, and to retire it. 0.9.26: Retire refused for a cost side disconnected on a day to come says why in the part Retire, whole and once, and the keyboard stays on its button (P-380). A retired circuit's disconnection, or its cost side, moved to a day to come is refused at the date's field, or in the part Where it counts; such a refusal comes only where somebody else retired the circuit after the page read it. Count it at the A side or at the Z side, pressed by the keyboard, leaves the keyboard at the foot of its part while the change is sent, as Save does; where it asks first, the keyboard comes back to the button once the change is answered. A speed is entered as the port, and the rates down and up left blank for the full rate, and shown short, `1G / 200M / 20M`. Circuit groups have a list, with how many circuits each has and what they cost, and a page each, with its circuits to add and take out |
-| Addresses | Every address, with the item or group that has it; the networks |
+| Addresses | Every address, with the item or group that has it; the networks, every one of them: past the first 1,000 the rest were left out without a word (0.9.33, P-397) |
 | Geography | The tree of regions, sites and locations with the items and components at or beneath each, and what is planned for each, for a filter of the item list; the inside of a site is fetched when it is opened. A place has a page of its own: its path, fields and tags, what it has in force with the level each thing came from, the contacts assigned to it, and the forms to change, move and retire it. A draft place lists what is planned for it, and making it active says first how many items that moves in. Where all of it is planned for a draft place within it, it says how much that is, and that it stays where it is. It says that nothing is planned only where nothing is planned for the place or within it (P-396). A region, a site and a location show their own links, each opening in a new tab, edited as a list; a place shows none of the places above it. Files and links lists a place's own references and then those of the places above it, each under the place it is on. A place shows its own support weight, a site the default where it has none and the minimum where it was raised, and a location's page lists the circuits that have a side there. The coordinates of a site and of a location, among its facts, are a link to `map_url` where the place's answer has one, opening in a new tab with `rel="noopener noreferrer"`, so that the map's site is sent the coordinates and nothing else; where `map_url` is null, as where the setting `map_link` is blank, they are plain numbers, and a place with none shows none (P-229) |
 | Contacts, Owners | Contacts: the list of people, each marked where it is a user by its username, which every role reads and which is a link to the user's page for an Admin alone (P-239), and a contact with the user it is and, under Where it is named, every record that names it, by kind under a heading of each, each record a link with the role the contact has there: the places, owners, operators it stands behind, agreements, contracts, vendors and circuits (P-205). Owners: the list, and an owner with its people, the primary first |
 | Operators | The labels, each with its colour, the person behind it, internal where that person is a user and external where not, the person's email and two numbers, and how much it is on. An operator's page draws what it is on as a tree of boxes: the operator, then its places, its groups and its own items, each box with its counts and the exceptions within it, joined by lines, every count a link (P-177). Hand a label over to another person, a contact that is a user, another contact or a new person, leave it open, release it and bring it back. The email and the numbers are changed there, on the person's contact. Wherever an operator is shown, in a grid, on a page or in a report, it is the label in its colour, as a link to this page, with the person's name beside it or on hover and a mark when it is open |
@@ -4216,12 +4216,17 @@ What 0.9.6 changes:
   after its Save, while the page reads the record again, stays; where the record read
   again has a new value in a field kept so, from someone else, the field says so beneath
   it, "Changed, now “…”. Save replaces it.", and a field not typed in takes the
-  new value without a word (P-202). A page that has
+  new value without a word (P-202). 0.9.33: a network or an address saved under a new name
+  is said to be saved by the new one (P-397). A page that has
   made a record says so, with a link to it (P-204).
 - **Every grid.** Coming back to a list from a record shows the page it was on, where
   it was scrolled to, with the row that was opened marked; a new filter or sort begins
   at the top (P-203). The preview of a bulk edit speaks of the bulk edit, and the export
-  of the item list as it first stands holds the host name (P-204).
+  of the item list as it first stands holds the host name (P-204). 0.9.33: that preview
+  counts and offers no rows to create, as a bulk edit creates none. A preview of a file or
+  a bulk edit with one row rejected says "Correct it". Where every row is rejected, it
+  offers no Apply. A row that the preview rejected and the apply went without has each of
+  its reasons once (P-397).
 - **Contacts.** A contact's page lists, under Where it is named, every record that names
   the contact, by kind under a heading of each, each a link, with the role the contact
   has there, from `GET /contacts/{hid}/uses`, in place of the sentence of P-197 (P-205).
@@ -5825,7 +5830,11 @@ and the first pressed could be stored last. The buttons of a coverage, a registr
 member to review change that record alone, and two rows may be changed at once. They follow
 the same rule within the row: pressed again while its change is under way, the row says so
 until the change is answered, and then says what became of it. The boxes of the external
-systems may be pressed several at once, as before.
+systems may be pressed several at once, as before. 0.9.33: a box pressed again before the page
+has read what the press before did is not sent, and says so above the boxes: that its change
+is under way, or that the record is still loading. So does Enter, or Set priority, in the box
+of a priority. So do Register with and Leave for several groups, pressed again while either is
+out. Before, none of them did anything, and none said so (P-397).
 
 0.9.27: a person's own second change is never called someone else's (P-386). A change taken
 answers the new version of its record, and a page reads the record again a moment later. A
@@ -5837,7 +5846,9 @@ stands, in orange, with Reload, until the next press. So Down pressed twice move
 list of choices once, until the list is read again. The same holds where another form of the
 page made the first change of the record, and where the record was changed as a part of
 another change: the item that Replace takes away, and the account that Bring back brings
-back. Pressed while the first change is still out, the change of another form or row is not
+back. 0.9.33: so are the address that was the primary one before Make primary, and the member
+that was the intended master before another is marked (P-397). A form open on either stays,
+with what was typed. Pressed while the first change is still out, the change of another form or row is not
 sent either, and says "Not sent: another change is under way. Try again.", with no Reload.
 Before, the second change was sent at the version before the first, and refused as "Record
 changed. Not saved: someone else changed it first."
@@ -5871,6 +5882,19 @@ refusal of any other kind, as a busy server's, stops the rest as before, and the
 many were done. The same button pressed again does not send those that were done. Remove from
 the group, on the page of a circuit group, goes on past a circuit that someone else took out
 already, and names it after its count: "Already removed: Ordered link."
+
+0.9.33: a row that was refused as changed, and that someone else then removed, goes on Reload
+with the same words above its table: "Not saved: someone else removed it." (P-397). It went
+without a word. Nothing is said where the list is one page of many, or where a filter
+narrows it, as the row may only be out of view. Up or Down of a value whose neighbour someone
+else removed moves the value, and says which one was removed: "poor_fit moved. Someone else
+removed too_small." It said that the value moved was removed.
+
+0.9.33: Replace this item stays on the item's page while the item is read again, with what was
+typed in it, as every form of a record's page does (P-397). It goes once the item is replaced.
+The save of another form, or Reload under it, took it away. Where the last row of a later page
+of a group's members, or of an item's minor items, has gone, the rows before it are still
+reached. They were out of reach until the page was opened again.
 
 0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
 heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put

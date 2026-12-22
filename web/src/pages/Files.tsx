@@ -72,19 +72,23 @@ export function Files() {
       if (offset > 0) show({ kind, form, title, offset: 0 });
     },
   });
+  const narrowed = kind !== "" || form !== "" || title !== "";
   const list = sort.held(
-    useLoad(`reference-files ${offset} ${kind} ${form} ${title} ${sort.param ?? ""}`, (signal) =>
-      api.request("get", "/api/v1/reference-files", {
-        query: {
-          kind: kind || null,
-          form: form || null,
-          title: title || null,
-          ...sort.query,
-          limit: PAGE,
-          offset,
-        },
-        signal,
-      }),
+    useLoad(
+      `reference-files ${offset} ${kind} ${form} ${title} ${sort.param ?? ""}`,
+      (signal) =>
+        api.request("get", "/api/v1/reference-files", {
+          query: {
+            kind: kind || null,
+            form: form || null,
+            title: title || null,
+            ...sort.query,
+            limit: PAGE,
+            offset,
+          },
+          signal,
+        }),
+      !narrowed,
     ),
   );
   const items = list.data?.items ?? [];
@@ -95,7 +99,6 @@ export function Files() {
   // 0.9.3: a reference is changed in a form beneath its row, and the focus goes back to
   // its Change button when the form closes (P-171).
   const openers = useOpeners(list);
-  const narrowed = kind !== "" || form !== "" || title !== "";
 
   function show(next: Narrowed) {
     const wanted = new URLSearchParams();

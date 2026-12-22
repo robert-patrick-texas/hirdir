@@ -274,7 +274,7 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
       <h2 id="minor-items">Minor items</h2>
       <Problem error={children.error} />
       {children.loading && !children.data && <UnderWay words={LOADING} />}
-      {children.data && rows.length === 0 && <p className="muted">No minor item in {name}.</p>}
+      {children.data?.total === 0 && <p className="muted">No minor item in {name}.</p>}
       {rows.length > 0 && (
         <>
           <div className="scroll">
@@ -353,20 +353,21 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
               </tbody>
             </table>
           </div>
-          {children.data && children.data.total > CHILDREN_PAGE && (
-            <Pager
-              total={children.data.total}
-              limit={CHILDREN_PAGE}
-              offset={offset}
-              noun="minor items"
-              onChange={setOffset}
-            />
-          )}
           <p>
             <Link to={inGrid}>{plural(children.data?.total ?? rows.length, "minor item")}</Link> in
             the grid of items
           </p>
         </>
+      )}
+      {/* 0.9.33: also past the end, where someone took the last of a later page out (P-397). */}
+      {children.data && (children.data.total > CHILDREN_PAGE || offset > 0) && (
+        <Pager
+          total={children.data.total}
+          limit={CHILDREN_PAGE}
+          offset={offset}
+          noun="minor items"
+          onChange={setOffset}
+        />
       )}
       {mayEdit && !adding && (
         <p className="actions">
@@ -653,7 +654,10 @@ export function Replacement(props: ReplacementProps) {
           <ReplaceItem
             item={item}
             onCancel={() => onOpen(false)}
-            onReplaced={(parts) => onChanged(saidWords(parts), parts)}
+            onReplaced={(parts) => {
+              onOpen(false);
+              onChanged(saidWords(parts), parts);
+            }}
             onReload={onReload}
           />
         </IntoView>

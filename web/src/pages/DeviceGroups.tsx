@@ -1463,6 +1463,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
     removed.heard,
   );
   const current = read.filter((member) => member.left_on === null);
+  const masters = current.filter((member) => member.role === MASTER);
   const rows = [
     ...read,
     ...endedHere.filter((ended) => !read.some((member) => member.hid === ended.hid)),
@@ -1477,6 +1478,12 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
     // 0.9.27: with the rows on show, so that whoever is on a button of one stays there (P-386).
     members.reload();
     onChanged(text, link, parts);
+  }
+
+  /** 0.9.33: a change made beside the forms leaves them open, with what was typed (P-397). */
+  function changedBeside(text: string) {
+    members.reload();
+    onChanged(text);
   }
 
   // 0.9.3: the form of a row opens under it, across the table (P-171).
@@ -1566,7 +1573,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
       <Problem error={members.error} />
       <Problem error={removed.error} />
       {members.loading && !members.data && <UnderWay words={LOADING} />}
-      {members.data && rows.length === 0 && (
+      {members.data?.total === 0 && rows.length === 0 && (
         <p className="muted">
           {group.name} has no {past ? "" : "current "}member.
         </p>
@@ -1654,7 +1661,8 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
                             member={member}
                             offered={!ended && group.type === "stack" && member.role !== MASTER}
                             action={marking}
-                            onChanged={changed}
+                            masters={masters}
+                            onChanged={changedBeside}
                             onReload={members.reload}
                           >
                             <button
@@ -1711,7 +1719,9 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           </table>
         </div>
       )}
-      {members.data && members.data.total > MEMBERS_PAGE && (
+      {/* 0.9.33: also past the end, as the last of a later page has ended: the members before
+          it could not be reached (P-397). */}
+      {members.data && (members.data.total > MEMBERS_PAGE || offset > 0) && (
         <Pager
           total={members.data.total}
           limit={MEMBERS_PAGE}
@@ -1742,7 +1752,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
             key={`seen ${group.hid}`}
             group={group}
             current={current}
-            onChanged={changed}
+            onChanged={changedBeside}
             onReload={onReload}
           />
         )}
@@ -1772,11 +1782,13 @@ function MarkMaster(props: {
   offered: boolean;
   /** The action of the table, which sends one change at a time. */
   action: Action;
+  /** 0.9.33: the member marked now, which the server changes with this one (P-397). */
+  masters: readonly Member[];
   onChanged: (text: string) => void;
   onReload: () => void;
   children: ReactNode;
 }) {
-  const { group, member, offered, action, onChanged, onReload, children } = props;
+  const { group, member, offered, action, masters, onChanged, onReload, children } = props;
   const name = itemName(member.item);
 
   async function mark() {
@@ -1787,6 +1799,7 @@ function MarkMaster(props: {
           body: { row_version: member.row_version, role: MASTER },
         }),
       { version: member.row_version, hid: member.hid },
+      masters.map((one) => ({ version: one.row_version, hid: one.hid })),
     );
     if (result.ok) onChanged(`${name} is now the intended master of ${group.name}.`);
   }

@@ -38,6 +38,8 @@ import {
   reasonText,
   recordPath,
   refusedAtApply,
+  rejectedNext,
+  rowReasons,
   rowsQuery,
   rowsShown,
   rowsToApply,
@@ -131,6 +133,33 @@ function rows(count: number): PreviewRow[] {
   return Array.from({ length: count }, (_, place) => row(place + 1));
 }
 
+describe("the rejected rows of a job (P-397)", () => {
+  it("have each reason once, where the apply went without them for the reason they had", () => {
+    const why = { field: "quantity", message: "1 or more" };
+    const one = row(1, { outcome: "rejected", reasons: [why], applied_reasons: [why] });
+    expect(rowReasons(one)).toEqual(["quantity: 1 or more"]);
+    const more = { field: "", message: "changed since the preview: preview it again" };
+    expect(rowReasons(row(1, { reasons: [why], applied_reasons: [more] }))).toEqual([
+      more.message,
+      "quantity: 1 or more",
+    ]);
+  });
+
+  it("are to be put right, or the rest applied, where there is a rest", () => {
+    const counts = { row_count: 5, unmatched: 0 };
+    expect(rejectedNext({ ...counts, rejected: 1 })).toBe(
+      "Correct it and preview again, or apply the rest without it.",
+    );
+    expect(rejectedNext({ ...counts, rejected: 2 })).toBe(
+      "Correct them and preview again, or apply the rest without them.",
+    );
+    expect(rejectedNext({ ...counts, rejected: 5 })).toBe("Correct them and preview again.");
+    expect(rejectedNext({ row_count: 3, unmatched: 2, rejected: 1 })).toBe(
+      "Correct it and preview again.",
+    );
+  });
+});
+
 describe("outcomes", () => {
   it("are counted from the job, and all rows with no outcome", () => {
     const counted = job();
@@ -150,6 +179,18 @@ describe("outcomes", () => {
       { value: "rejected", label: "Rejected (1)" },
       { value: "noted", label: "With a note" },
     ]);
+  });
+
+  it("of a bulk edit leave out what it would create, as it creates nothing (P-204, P-397)", () => {
+    const bulk = job({ source: "bulk", created: 0, updated: 5 });
+    expect(outcomeOptions(bulk).map((option) => option.label)).toEqual([
+      "All rows (9)",
+      "Update (5)",
+      "Unchanged (3)",
+      "Rejected (1)",
+      "With a note",
+    ]);
+    expect(countsText(bulk)).toBe("5 to update, 3 unchanged, 1 rejected");
   });
 
   it("are told from anything else", () => {

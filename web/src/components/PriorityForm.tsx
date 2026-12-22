@@ -27,9 +27,10 @@ interface Naming {
  * drops what was typed for what the naming now has, as every form does (P-386).
  *
  * 0.9.27: the box stays enabled while its change is out, so that a priority set by Enter
- * keeps the keyboard in it, and a press meanwhile does nothing. Set priority pressed by the
- * keyboard is disabled meanwhile: the box takes the keyboard back once the change is made
- * (review of round 3, pages-2, P-386 (5)).
+ * keeps the keyboard in it. Set priority is disabled once the change is made: the box takes the
+ * keyboard from it (review of round 3, pages-2, P-386 (5)). 0.9.33: Set priority stays enabled
+ * while the change is out too, as every button of a row, or Enter would do nothing: pressed
+ * again then, either is not sent, and says so (P-397).
  *
  * 0.9.27: a priority set at once after another, before the page has read the naming again, is
  * sent at the version the first was answered with, and what is typed while a change is out
@@ -62,7 +63,6 @@ export function PriorityForm(props: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (action.busy) return;
     const given = read(SPEC, typed);
     const wrong = "error" in given ? given.error : "";
     setFound(wrong);
@@ -72,8 +72,11 @@ export function PriorityForm(props: {
       return;
     }
     const at = document.activeElement;
+    const again = action.busy;
     const result = await action.run(() => save(Number(given.value), naming.row_version));
     if (!result.ok) {
+      // Pressed again while the change before is out: the box keeps the keyboard.
+      if (again) return;
       // The refusal takes the keyboard from the box, as from a button that was disabled: to
       // Reload, or back to the box where it refused the value.
       if (document.activeElement === at && at instanceof HTMLElement) at.blur();
@@ -115,7 +118,7 @@ export function PriorityForm(props: {
           error={found || refused.priority}
           hint={meanwhile}
         />
-        <button type="submit" disabled={action.busy || typed.trim() === stored}>
+        <button type="submit" disabled={typed.trim() === stored}>
           Set priority
         </button>
       </div>

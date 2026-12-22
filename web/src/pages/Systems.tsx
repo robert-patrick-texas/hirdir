@@ -12,7 +12,7 @@ import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
 import { formatTime, plural } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
-import { useLoad, useRemoved, useTitle } from "../lib/hooks";
+import { removedElsewhere, toApiError, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { useChoices, useVendorOptions, withCurrent } from "../lib/lists";
 import {
   choiceFilterOptions,
@@ -662,15 +662,16 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
   /**
    * 0.9.27: Reload reads the registration again, and the grid: the form stays, and takes
    * the registration as it is now (P-386). One that cannot be read is left as it was, and
-   * a change sent from it is refused again, with Reload.
+   * a change sent from it is refused again, with Reload. 0.9.33: one that someone else removed
+   * is said above the grid, and the form closes (P-397).
    */
   async function readAgain(hid: string) {
     setReloads((count) => count + 1);
     try {
       const now = await api.request("get", "/api/v1/registrations/{hid}", { path: { hid } });
       setEditing((was) => (was?.hid === now.hid ? now : was));
-    } catch {
-      // Left as it was.
+    } catch (thrown) {
+      if (toApiError(thrown).status === 404) removed.heard(removedElsewhere());
     }
   }
 
