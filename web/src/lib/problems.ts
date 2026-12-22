@@ -73,6 +73,19 @@ export function fieldErrors(error: ApiError | null, known: readonly string[]): F
 }
 
 /**
+ * What each box of a form says of a refusal, where its boxes say all of it: every field the
+ * refusal names has its box. Null where they do not, or where nothing was refused, so that
+ * the refusal is said above as any other (P-396).
+ */
+export function saidAtBoxes(
+  error: ApiError | null,
+  boxes: readonly string[],
+): Record<string, string> | null {
+  const { shown, rest } = fieldErrors(error, boxes);
+  return rest.length === 0 && Object.keys(shown).length > 0 ? shown : null;
+}
+
+/**
  * A sentence as it is shown: a capital first letter and a full stop. 0.9.17: a sentence
  * that begins with a username or a label begins as that is written (review 5): one of
  * `names`, the records the refusal names, or a first word written as only a name is,

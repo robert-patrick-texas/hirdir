@@ -22,8 +22,8 @@ import {
   isCircuitCostsBy,
 } from "../lib/circuitCosts";
 import { parseShort } from "../lib/filter";
-import { useLoad, useTitle } from "../lib/hooks";
-import { fieldErrors } from "../lib/problems";
+import { useLoad, useShown, useTitle } from "../lib/hooks";
+import { useRefusedBox } from "../lib/keyboard";
 import { decimalValue } from "../lib/sort";
 import { amountText, countText } from "../lib/summary";
 import { useSorting } from "../lib/useSorting";
@@ -41,6 +41,9 @@ const ROWS_SAY: Readonly<Partial<Record<CircuitCosts["by"], string>>> = {
   tag: "A circuit with several tags is in the row of each, and the totals count it once.",
 };
 
+/** The boxes of the report, by the names the server has for what they hold. */
+const BOXES = ["filter", "fiscal_year", "by"] as const;
+
 /**
  * Reports → Circuit costs: for one fiscal year, the present one unless another is chosen,
  * and by carrier unless another grouping is, each row with its circuits, what the year
@@ -55,8 +58,7 @@ export function CircuitCostsReport() {
   const report = useLoad(`circuit-costs ${JSON.stringify(query)}`, (signal) =>
     api.request("get", "/api/v1/reports/circuit-costs", { query, signal }),
   );
-  const data = report.data;
-  const refused = fieldErrors(report.error, ["filter", "fiscal_year", "by"]).shown;
+  const { data, atBox, error } = useShown(report, view, BOXES);
 
   return (
     <>
@@ -73,10 +75,10 @@ export function CircuitCostsReport() {
         key={`${view.filter} ${view.year}`}
         view={view}
         shown={data?.fiscal_year ?? null}
-        refused={refused}
+        refused={atBox}
         onShow={(next) => setParams(circuitCostsParams(next))}
       />
-      <Problem error={report.error} shown={["filter", "fiscal_year"]} />
+      <Problem error={error} shown={BOXES} />
       {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && <CostsTables report={data} />}
     </>
@@ -93,6 +95,7 @@ interface CostsFormProps {
 
 /** The year, the grouping, a filter of the circuit list and whether drafts count. */
 function CostsForm({ view, shown, refused, onShow }: CostsFormProps) {
+  const form = useRefusedBox(Object.keys(refused).length > 0);
   const [year, setYear] = useState(view.year);
   const [filter, setFilter] = useState(view.filter);
   const [found, setFound] = useState<{ year?: string; filter?: string }>({});
@@ -120,7 +123,13 @@ function CostsForm({ view, shown, refused, onShow }: CostsFormProps) {
   };
 
   return (
-    <form onSubmit={submit} className="stack" noValidate data-testid="circuit-costs-form">
+    <form
+      onSubmit={submit}
+      className="stack"
+      noValidate
+      data-testid="circuit-costs-form"
+      ref={form}
+    >
       <div className="fields">
         <TextField
           label="Fiscal year"

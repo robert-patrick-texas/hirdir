@@ -10,7 +10,7 @@ import { GeographyExport } from "../components/TableExports";
 import { UnderWay } from "../components/UnderWay";
 import { ItemViewForm, paramsOfView, viewOfParams } from "../components/ViewForm";
 import { itemsAndCondition } from "../lib/filter";
-import { useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { type Shown, useLoad, useReloadOn, useShown, useTitle } from "../lib/hooks";
 import { useChoices } from "../lib/lists";
 import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
 import {
@@ -31,6 +31,9 @@ import { countText } from "../lib/summary";
 import { COUNTING, LOADING } from "../lib/words";
 
 type Choice = Schemas["ChoiceOut"];
+
+/** The boxes of the page, by the names the server has for what they hold. */
+const BOXES = ["filter"] as const;
 
 /**
  * Geography: the regions, the sites in them and the locations within each site, as one
@@ -67,6 +70,13 @@ export function Geography() {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const chosen = isLevel(level) && hid !== "" ? { level, hid } : null;
   const created = useCreated();
+  const query = treeQuery(view, { locations: false });
+  const read = useLoad(`tree ${JSON.stringify(query)}`, (signal) =>
+    api.request("get", "/api/v1/geography/tree", { query, signal }),
+  );
+  // After a change the tree is counted again, and stays on show meanwhile.
+  useReloadOn(turn, read.reload);
+  const tree = useShown(read, { ...view, search }, BOXES);
 
   function openSite(site: string, open = true) {
     setOpened((was) => {
@@ -94,6 +104,7 @@ export function Geography() {
         key={view.filter}
         view={view}
         onShow={(next) => setParams(paramsOfView(next))}
+        refused={tree.atBox.filter}
         label="Count the items that match"
         hint="Words, as in a host name, or a filter of the item list: field:op:value, as in tags:has:refresh-2030. Blank counts every item."
         archivedHint="Retired places, and retired and archived items"
@@ -126,9 +137,8 @@ export function Geography() {
             </p>
           )}
           <PlaceTree
-            view={view}
+            tree={tree}
             turn={turn}
-            search={search}
             chosen={chosen?.hid ?? ""}
             opened={opened}
             onOpen={openSite}
@@ -163,9 +173,9 @@ export function Geography() {
 }
 
 interface PlaceTreeProps {
-  view: TreeView;
+  /** The regions and the sites, and the view they are of, with the address of it. */
+  tree: Shown<Schemas["GeographyTree"], TreeView & { search: string }>;
   turn: number;
-  search: string;
   /** The HID of the place that is chosen, or blank. */
   chosen: string;
   opened: ReadonlySet<string>;
@@ -173,17 +183,12 @@ interface PlaceTreeProps {
 }
 
 /** The tree: regions and sites at once, and the inside of each site that is opened. */
-function PlaceTree({ view, turn, search, chosen, opened, onOpen }: PlaceTreeProps) {
-  const query = treeQuery(view, { locations: false });
-  const tree = useLoad(`tree ${JSON.stringify(query)}`, (signal) =>
-    api.request("get", "/api/v1/geography/tree", { query, signal }),
-  );
-  // After a change the tree is counted again, and stays on show meanwhile.
-  useReloadOn(turn, tree.reload);
+function PlaceTree({ tree, turn, chosen, opened, onOpen }: PlaceTreeProps) {
+  const { data, view } = tree;
+  const { search } = view;
   const choices = useChoices();
   // The regions whose inside is not on show. Every region starts open.
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const data = tree.data;
   const rows = data ? treeRows(data.roots, closed) : [];
   // The items that are nowhere, in the grid: only a filter in the short form, or words,
   // can be added to.
@@ -199,7 +204,6 @@ function PlaceTree({ view, turn, search, chosen, opened, onOpen }: PlaceTreeProp
 
   return (
     <>
-      {/* A filter the server refused is named in the refusal, as its field. */}
       <Problem error={tree.error} />
       <Problem error={choices.error} />
       {tree.loading && !data && <UnderWay words={COUNTING} />}

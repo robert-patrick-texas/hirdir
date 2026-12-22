@@ -10,6 +10,7 @@ import {
 import { ApiError } from "../api/client";
 import { NOTICE } from "./notice";
 import { meanwhileSaid } from "./patch";
+import { fieldErrors, saidAtBoxes } from "./problems";
 import { titleOf, useSite } from "./product";
 
 /** Whatever was thrown, as an ApiError. */
@@ -173,6 +174,42 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
     loading: current ? state.loading : true,
     reload,
     refresh,
+  };
+}
+
+/** What a page shows of a view that a person asked for: its answer, and what was refused. */
+export interface Shown<T, V> {
+  data: T | undefined;
+  /** The view that the answer is of: where links under it lead by. */
+  view: V;
+  /** What the server said of each box, by its name. */
+  atBox: Readonly<Record<string, string>>;
+  /** What went wrong, where no box says it. */
+  error: ApiError | null;
+  loading: boolean;
+}
+
+/**
+ * What a page shows of the view it reads. Where the server refuses what one of `boxes`
+ * holds, as a filter, that box says so, and the answer before it stays on show, with the
+ * view it is of. It is not of the view that was refused, so nothing says that it is (P-396).
+ */
+export function useShown<T, V>(loaded: Loaded<T>, view: V, boxes: readonly string[]): Shown<T, V> {
+  const { data, error, loading } = loaded;
+  const [last, setLast] = useState<{ data: T; view: V } | null>(null);
+  // Remembered during the render that brought it, as a sorted table is (`useServerSort`).
+  if (data !== undefined && data !== last?.data) setLast({ data, view });
+  const said = saidAtBoxes(error, boxes);
+  if (said === null) {
+    return { data, view, atBox: fieldErrors(error, boxes).shown, error, loading };
+  }
+  const kept = data === undefined ? last : null;
+  return {
+    data: kept?.data ?? data,
+    view: kept?.view ?? view,
+    atBox: said,
+    error: null,
+    loading,
   };
 }
 

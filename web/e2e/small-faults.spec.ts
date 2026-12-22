@@ -248,3 +248,56 @@ test("a wrong number in Try is said at its box, with what the box takes, and the
   await expect(box).toBeFocused();
   await expectClean(page, seen, ["422 POST"]);
 });
+
+test("a filter that the server refuses says so once, at its box, and the lists stay", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(BUDGET);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  const wrong = "colour:eq:red";
+  for (const [path, list, label] of [
+    ["contracts/renewals", page.getByRole("heading", { name: "The lists" }), "Filter"],
+    ["reports/scoreboard", page.getByTestId("score-operators"), "Filter"],
+    ["reports?by=vendor", page.getByTestId("summary-rows"), "Filter"],
+    ["reports/management", page.getByTestId("management-rows"), "Filter"],
+    ["reports/coverage", page.getByTestId("coverage-totals"), "Filter"],
+    ["reports/end-of-life", page.getByTestId("eol-dates"), "Filter"],
+    ["reports/circuit-costs", page.getByTestId("circuit-costs-rows"), "Filter"],
+    ["geography", page.getByTestId("geography-tree"), "Count the items that match"],
+  ] as const) {
+    await page.goto(`./${path}`);
+    await expect(list, path).toBeVisible();
+    const box = page.getByLabel(label, { exact: true });
+    const refused = page.waitForResponse((one) => one.status() === 422);
+    await box.fill(wrong);
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await refused;
+    await expect.soft(box, path).toHaveAttribute("aria-invalid", "true");
+    await expect.soft(box, path).toHaveAccessibleDescription(/colour/);
+    await expect.soft(box, path).toBeFocused();
+    // Said once: at the box, and in no message of its own.
+    await expect.soft(page.getByRole("main").getByText(/colour/), path).toHaveCount(1);
+    await expect.soft(page.getByRole("main").locator(".alert-error"), path).toHaveCount(0);
+    await expect.soft(list, path).toBeVisible();
+  }
+  // What stays is of the view before, and so is where it leads.
+  await page.goto("./contracts/renewals?drafts=1");
+  const count = page.getByTestId("renewals-count-lapsed").getByRole("link");
+  await expect(count).toBeVisible();
+  const refused = page.waitForResponse((one) => one.status() === 422);
+  await page.getByLabel("Filter", { exact: true }).fill(wrong);
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await refused;
+  await expect(page).toHaveURL(/filter=colour/);
+  await expect(count).toHaveAttribute("href", /drafts=1/);
+  await expect(count).not.toHaveAttribute("href", /colour/);
+  await Promise.all(seen.pending);
+  const refusals = seen.failures.filter((one) => one.startsWith("422 GET"));
+  await expectClean(
+    page,
+    seen,
+    refusals.map(() => "422 GET"),
+  );
+});

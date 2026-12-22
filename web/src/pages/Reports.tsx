@@ -16,11 +16,11 @@ import { contractPath } from "../lib/contracts";
 import { ITEM_WORDS, parseFilter } from "../lib/filter";
 import { plural } from "../lib/format";
 import { HEALTHS } from "../lib/health";
-import { useLoad, useTitle } from "../lib/hooks";
+import { useLoad, useShown, useTitle } from "../lib/hooks";
+import { useRefusedBox } from "../lib/keyboard";
 import { useChoices, useOperatorMarks, useSettings } from "../lib/lists";
 import { type Mark, operatorPath } from "../lib/operators";
 import type { Option } from "../lib/patch";
-import { fieldErrors } from "../lib/problems";
 import { ranking } from "../lib/rank";
 import { settingText } from "../lib/settings";
 import { decimalValue, type SortColumns } from "../lib/sort";
@@ -170,6 +170,9 @@ function viewOf<B extends string>(
   };
 }
 
+/** The boxes of both reports, by the names the server has for what they hold. */
+const BOXES = ["filter"] as const;
+
 /**
  * Where each count of a report on show leads (P-206): by the conditions of its answer and
  * the switches of its view, and nowhere while the answer is being read, since the one on
@@ -214,6 +217,7 @@ interface ViewFormProps<B extends string> {
  */
 function ViewForm<B extends string>(props: ViewFormProps<B>) {
   const { view, by, unasked, known, filterRefused, onShow } = props;
+  const form = useRefusedBox(filterRefused !== undefined);
   const [draft, setDraft] = useState(view.filter);
   const [filterError, setFilterError] = useState("");
 
@@ -232,7 +236,7 @@ function ViewForm<B extends string>(props: ViewFormProps<B>) {
   }
 
   return (
-    <form onSubmit={submit} className="stack" noValidate>
+    <form onSubmit={submit} className="stack" noValidate ref={form}>
       <div className="fields">
         <TextField
           label="Filter"
@@ -310,13 +314,14 @@ export function Summary() {
   const summary = useLoad(`summary ${JSON.stringify(query)}`, (signal) =>
     api.request("get", "/api/v1/reports/summary", { query, signal }),
   );
-  const data = summary.data;
+  const shown = useShown(summary, view, BOXES);
+  const data = shown.data;
   const by = data?.by ?? "";
   const operators = useOperatorMarks(by === "operator");
   // 0.9.6: each count leads to the items it counts, by the filter the server gave with it
   // and the condition it gave for the count (P-206), once the answer on show is the one
   // of this view, whose switches the item list is sent with.
-  const hrefOf = viewHref(data?.conditions, view, summary.loading);
+  const hrefOf = viewHref(data?.conditions, shown.view, summary.loading);
   const sorting = useSorting(
     data?.rows,
     {
@@ -350,10 +355,10 @@ export function Summary() {
         view={view}
         by={SUMMARY_BY}
         known={isBy}
-        filterRefused={fieldErrors(summary.error, ["filter"]).shown.filter}
+        filterRefused={shown.atBox.filter}
         onShow={(next) => setParams(paramsOf(next))}
       />
-      <Problem error={summary.error} shown={["filter"]} />
+      <Problem error={shown.error} shown={BOXES} />
       <Problem error={choices.error} />
       {summary.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
@@ -512,11 +517,12 @@ export function ManagementReport() {
   );
   const currency = settingText(settings.data?.find((one) => one.key === "currency")?.value);
   const money = currency ? ` (${currency})` : "";
-  const data = report.data;
+  const shown = useShown(report, view, BOXES);
+  const data = shown.data;
   const by = data?.by ?? "";
   const operators = useOperatorMarks(by === "operator");
   // 0.9.6: the counts lead to what they count, the sums of money nowhere (P-206).
-  const hrefOf = viewHref(data?.conditions, view, report.loading);
+  const hrefOf = viewHref(data?.conditions, shown.view, report.loading);
   const sorting = useSorting(
     data?.rows,
     {
@@ -550,10 +556,10 @@ export function ManagementReport() {
         by={MANAGEMENT_BY}
         unasked="site"
         known={isManagementBy}
-        filterRefused={fieldErrors(report.error, ["filter"]).shown.filter}
+        filterRefused={shown.atBox.filter}
         onShow={(next) => setParams(paramsOf(next))}
       />
-      <Problem error={report.error} shown={["filter"]} />
+      <Problem error={shown.error} shown={BOXES} />
       <Problem error={choices.error} />
       {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && (

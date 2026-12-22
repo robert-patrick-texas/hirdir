@@ -5568,6 +5568,11 @@ the item list does: they stay as typed in the page's address and are sent as the
 and a link from such a view to the item list carries them. The filter boxes of the
 renewals report and of circuit costs take the short form only, as before.
 
+The server may refuse such a filter, as one that names a field that no item has. The filter
+box then says why, once, and the keyboard goes to it. The figures and the lists of the
+view before stay, and their links lead by that view. So it is with the days of a report and
+with the year of circuit costs (P-396).
+
 0.9.23: the keyboard's focus is not lost to the page where Save, Apply or Resume takes
 its own button away (P-360). After Save in the form of a record it stays in the field
 that Enter was pressed in, or at the foot of the form where Save is. What has it stays

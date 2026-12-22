@@ -1,6 +1,6 @@
 // 0.9.23: where the keyboard is after a change, and where that stands in the window (P-360).
 
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 
 /**
  * Whether nothing on the page has the keyboard, as where what had it was disabled or has
@@ -26,6 +26,20 @@ export function keepKeyboardAt(foot: HTMLElement | null | undefined): void {
 /** The ref of a button that comes in the place of what had the keyboard, and so takes it. */
 export function takeKeyboard(button: HTMLElement | null): void {
   if (button && keyboardLost()) button.focus({ preventScroll: true });
+}
+
+/**
+ * The ref of the form of a view, which is drawn anew as its view is asked for, so that the
+ * keyboard is lost with it. The box that the server refused takes the keyboard, and a screen
+ * reader then says what is wrong. Whoever has put the keyboard elsewhere keeps it (P-396).
+ */
+export function useRefusedBox(refused: boolean): RefObject<HTMLFormElement | null> {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!refused || !keyboardLost()) return;
+    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
+  return form;
 }
 
 /** The fields and buttons of a part that the keyboard goes to: on show, enabled, and no sort. */

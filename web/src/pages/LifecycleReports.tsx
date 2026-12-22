@@ -23,7 +23,8 @@ import {
   viewFilter,
 } from "../lib/filter";
 import { formatTime, itemName, plural } from "../lib/format";
-import { useLoad, useTitle } from "../lib/hooks";
+import { useLoad, useShown, useTitle } from "../lib/hooks";
+import { useRefusedBox } from "../lib/keyboard";
 import {
   COVERAGE_SECTIONS,
   type CoverageSection,
@@ -46,7 +47,6 @@ type CoverageReportSection = Schemas["CoverageReportSection"];
 import { ValueLink } from "../components/ValueLink";
 import { useChoices, useSettings } from "../lib/lists";
 import { choiceFilterOptions } from "../lib/options";
-import { fieldErrors } from "../lib/problems";
 import { dateValue } from "../lib/sort";
 import { countText } from "../lib/summary";
 import { useSorting } from "../lib/useSorting";
@@ -92,6 +92,9 @@ function paramsOf(view: View, more: Record<string, string> = {}): Record<string,
   };
 }
 
+/** The boxes of a report, by the names the server has for what they hold. */
+const BOXES = ["filter", "within_days"] as const;
+
 interface ViewFormProps {
   view: View;
   /** The days the report has when none are asked for. */
@@ -108,6 +111,7 @@ interface ViewFormProps {
 /** The view a report is of: a filter of the item list, how far ahead it looks, the switches. */
 function ViewForm(props: ViewFormProps) {
   const { view, defaultDays, daysLabel, archived, filterRefused, daysRefused, onShow } = props;
+  const form = useRefusedBox(filterRefused !== undefined || daysRefused !== undefined);
   const [draft, setDraft] = useState(view.filter);
   const [days, setDays] = useState(view.days);
   const [filterError, setFilterError] = useState("");
@@ -126,7 +130,7 @@ function ViewForm(props: ViewFormProps) {
   }
 
   return (
-    <form onSubmit={submit} className="stack" noValidate>
+    <form onSubmit={submit} className="stack" noValidate ref={form}>
       <div className="fields">
         <TextField
           label="Filter"
@@ -263,9 +267,8 @@ export function CoverageReport() {
     api.request("get", "/api/v1/reports/coverage", { query, signal }),
   );
   const settings = useSettings();
-  const data = report.data;
+  const { data, view: shownView, atBox, error } = useShown(report, view, BOXES);
   const section = shown === null ? undefined : data?.sections[shown];
-  const refused = fieldErrors(report.error, ["filter", "within_days"]).shown;
   const within = useMemo(
     () => ({
       filter: viewFilter(section?.filter),
@@ -298,11 +301,11 @@ export function CoverageReport() {
         defaultDays={settingDays(settings.data, "renewal_warning_days", 90)}
         daysLabel="Cover that runs out within"
         archived={false}
-        filterRefused={refused.filter}
-        daysRefused={refused.within_days}
+        filterRefused={atBox.filter}
+        daysRefused={atBox.within_days}
         onShow={(next) => show(next)}
       />
-      <Problem error={report.error} shown={["filter", "within_days"]} />
+      <Problem error={error} shown={BOXES} />
       {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
@@ -385,7 +388,7 @@ export function CoverageReport() {
                   about={one.about}
                   section={data.sections[one.value]}
                   shown={one.value === shown}
-                  onShow={() => show(view, one.value)}
+                  onShow={() => show(shownView, one.value)}
                 />
               ))}
             </div>
@@ -564,18 +567,19 @@ export function EndOfLifeReport() {
     api.request("get", "/api/v1/reports/end-of-life", { query, signal }),
   );
   const settings = useSettings();
-  const data = report.data;
+  const { data, view: shownView, atBox, error } = useShown(report, view, BOXES);
   const section = shown === null ? undefined : data?.sections[shown];
-  const refused = fieldErrors(report.error, ["filter", "within_days"]).shown;
+  // The date that the answer on show is of.
+  const listed = data?.date ?? date;
   const within = useMemo(
     () => ({
       filter: viewFilter(section?.filter),
       // The soonest date first, until a header is pressed.
-      sort: [`effective.${date}`],
+      sort: [`effective.${listed}`],
       includeArchived: section?.include_archived === true,
       includeDrafts: section?.include_drafts === true,
     }),
-    [section, date],
+    [section, listed],
   );
   const dates = useMemo(
     () =>
@@ -645,11 +649,11 @@ export function EndOfLifeReport() {
         defaultDays={settingDays(settings.data, "end_of_life_within_days", 730)}
         daysLabel="Approaching: within"
         archived
-        filterRefused={refused.filter}
-        daysRefused={refused.within_days}
+        filterRefused={atBox.filter}
+        daysRefused={atBox.within_days}
         onShow={(next) => show(next)}
       />
-      <Problem error={report.error} shown={["filter", "within_days"]} />
+      <Problem error={error} shown={BOXES} />
       {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
@@ -696,7 +700,7 @@ export function EndOfLifeReport() {
                         ) : (
                           <Link
                             to={`/reports/end-of-life?${new URLSearchParams(
-                              paramsOf(view, {
+                              paramsOf(shownView, {
                                 ...(row.value === "ldos" ? {} : { date: row.value }),
                                 ...(shown === "approaching" ? {} : { section: shown }),
                               }),
@@ -795,7 +799,7 @@ export function EndOfLifeReport() {
                   }
                   section={data.sections[one.value]}
                   shown={one.value === shown}
-                  onShow={() => show(view, { section: one.value })}
+                  onShow={() => show(shownView, { section: one.value })}
                 />
               ))}
             </div>
@@ -806,10 +810,10 @@ export function EndOfLifeReport() {
             </h2>
             {section && (
               <ItemsGrid
-                key={`${date} ${shown}`}
+                key={`${listed} ${shown}`}
                 id={`end-of-life-${shown}`}
                 within={within}
-                shown={[`effective.${date}`]}
+                shown={[`effective.${listed}`]}
               />
             )}
           </section>

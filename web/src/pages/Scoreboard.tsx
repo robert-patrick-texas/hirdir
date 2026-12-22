@@ -14,7 +14,7 @@ import { type ItemView, ItemViewForm, paramsOfView, viewOfParams } from "../comp
 import { itemsPath, sentFilter } from "../lib/filter";
 import { plural } from "../lib/format";
 import { groupTypeLabel } from "../lib/groups";
-import { type Loaded, useLoad, useTitle } from "../lib/hooks";
+import { type Shown, useLoad, useShown, useTitle } from "../lib/hooks";
 import { markOf } from "../lib/operators";
 import { placePath } from "../lib/places";
 import { namedFile, useSite } from "../lib/product";
@@ -175,6 +175,9 @@ function ItemsLink({ view, condition }: { view: ItemView; condition: string }) {
   return path ? <Link to={path}>items</Link> : null;
 }
 
+/** The boxes of the page, by the names the server has for what they hold. */
+const BOXES = ["filter"] as const;
+
 /**
  * Reports → Scoreboard: who looks after how much, and where. The operators, each with
  * what it is in force for, the most support weight first, with what nobody is assigned
@@ -200,6 +203,11 @@ export function Scoreboard() {
     api.request("get", "/api/v1/reports/summary", { query: groupsQuery, signal }),
   );
   useToTable([operators, sites, groups].every((one) => !one.loading));
+  // The three are of one filter: where it is refused, its box says so once (P-396).
+  const byOperator = useShown(operators, view, BOXES);
+  const byGroup = useShown(groups, view, BOXES);
+  const bySite = useShown(sites, view, BOXES);
+  const atBox = { ...bySite.atBox, ...byGroup.atBox, ...byOperator.atBox };
 
   return (
     <>
@@ -219,21 +227,22 @@ export function Scoreboard() {
         key={view.filter}
         view={view}
         onShow={(next) => setParams(paramsOfView(next))}
+        refused={atBox.filter}
         label="Filter"
         hint="Words, as in a host name, or the filter of the item list: field:op:value, as in tags:has:refresh-2030. Blank is every item."
       />
-      <OperatorsBoard view={view} summary={operators} />
-      <GroupsBoard view={view} summary={groups} />
-      <SitesBoard view={view} summary={sites} />
+      <OperatorsBoard summary={byOperator} />
+      <GroupsBoard summary={byGroup} />
+      <SitesBoard summary={bySite} />
     </>
   );
 }
 
-type Summary = Loaded<Schemas["SummaryOut"]>;
+type Summary = Shown<Schemas["SummaryOut"], ItemView>;
 
 /** The operators, the one with the most support weight first, and what nobody is assigned to. */
-function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary }) {
-  const data = summary.data;
+function OperatorsBoard({ summary }: { summary: Summary }) {
+  const { data, view } = summary;
   const { productName } = useSite();
   // Every row, what nobody is assigned to among them, by support weight at first: the
   // headers sort them by any column, and the file that is saved follows the order on show.
@@ -512,8 +521,8 @@ function ShareCell({ part, whole, figure }: { part: string; whole: string; figur
  * every group nested in it at any depth and the minor items of all of them; each count of
  * its items leads to exactly those items, and its members to its own members.
  */
-function GroupsBoard({ view, summary }: { view: ItemView; summary: Summary }) {
-  const data = summary.data;
+function GroupsBoard({ summary }: { summary: Summary }) {
+  const { data, view } = summary;
   const { productName } = useSite();
   const sorting = useSorting(board(data?.rows), scoreColumns(NO_GROUP), {
     initial: BY_WEIGHT,
@@ -699,8 +708,8 @@ function InvolvedList({ row }: { row: ScoreRow }) {
 }
 
 /** The sites, the one with the most support weight first, each with the operators involved. */
-function SitesBoard({ view, summary }: { view: ItemView; summary: Summary }) {
-  const data = summary.data;
+function SitesBoard({ summary }: { summary: Summary }) {
+  const { data, view } = summary;
   const { productName } = useSite();
   // Every row, the items that are nowhere among them, by support weight at first.
   const sorting = useSorting(board(data?.rows), scoreColumns(NOWHERE), { initial: BY_WEIGHT });

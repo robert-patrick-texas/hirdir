@@ -6,6 +6,7 @@ import {
   fieldErrors,
   fieldLine,
   refusalOf,
+  saidAtBoxes,
   sentence,
 } from "./problems";
 
@@ -135,6 +136,33 @@ describe("fieldErrors", () => {
     expect(fieldErrors(stale, known)).toEqual({ shown: {}, rest: [] });
     expect(fieldErrors(conflict, known)).toEqual({ shown: {}, rest: [] });
     expect(fieldErrors(null, known)).toEqual({ shown: {}, rest: [] });
+  });
+});
+
+describe("a refusal that the boxes of a form say (P-396)", () => {
+  const refusal = (fields: Record<string, string>) =>
+    new ApiError({
+      status: 422,
+      title: "Invalid input",
+      detail: "the filter is not valid",
+      fields,
+    });
+  const boxes = ["filter", "within_days"];
+
+  it("is said at its box, where every field it names has one", () => {
+    expect(saidAtBoxes(refusal({ filter: "colour is not a field" }), boxes)).toEqual({
+      filter: "colour is not a field",
+    });
+    expect(saidAtBoxes(refusal({ filter: "one", "query.within_days": "two" }), boxes)).toEqual({
+      filter: "one",
+      within_days: "two",
+    });
+  });
+
+  it("is said above, where a field it names has no box, or it names none", () => {
+    expect(saidAtBoxes(refusal({ filter: "one", by: "two" }), boxes)).toBeNull();
+    expect(saidAtBoxes(refusal({}), boxes)).toBeNull();
+    expect(saidAtBoxes(null, boxes)).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { ITEM_WORDS, parseFilter } from "../lib/filter";
+import { useRefusedBox } from "../lib/keyboard";
 import { SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 import { CheckField, TextField } from "./Field";
 
@@ -35,6 +36,8 @@ export function paramsOfView(view: ItemView): Record<string, string> {
 interface ItemViewFormProps {
   view: ItemView;
   onShow: (view: ItemView) => void;
+  /** What the server said of the filter, if it refused it. */
+  refused: string | undefined;
   /** What the filter box is called on this page. */
   label: string;
   hint: string;
@@ -49,7 +52,8 @@ interface ItemViewFormProps {
  * server's to judge.
  */
 export function ItemViewForm(props: ItemViewFormProps) {
-  const { view, onShow, label, hint, archivedHint, draftsHint } = props;
+  const { view, onShow, refused, label, hint, archivedHint, draftsHint } = props;
+  const form = useRefusedBox(refused !== undefined);
   const [draft, setDraft] = useState(view.filter);
   const [filterError, setFilterError] = useState("");
 
@@ -67,7 +71,7 @@ export function ItemViewForm(props: ItemViewFormProps) {
   }
 
   return (
-    <form onSubmit={submit} className="stack" noValidate>
+    <form onSubmit={submit} className="stack" noValidate ref={form}>
       <div className="inline">
         <TextField
           label={label}
@@ -77,7 +81,7 @@ export function ItemViewForm(props: ItemViewFormProps) {
           onChange={setDraft}
           autoComplete="off"
           hint={hint}
-          error={filterError || undefined}
+          error={filterError || refused}
         />
         <button type="submit">Apply</button>
         <button

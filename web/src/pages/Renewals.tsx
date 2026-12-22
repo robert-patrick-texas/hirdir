@@ -30,9 +30,9 @@ import { effectiveText } from "../lib/effective";
 import { filterText, parseFilter, viewFilter } from "../lib/filter";
 import { plural } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
-import { useLoad, useTitle } from "../lib/hooks";
+import { useLoad, useShown, useTitle } from "../lib/hooks";
+import { useRefusedBox } from "../lib/keyboard";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
-import { fieldErrors } from "../lib/problems";
 import {
   AGREEMENT_SECTIONS,
   findGroup,
@@ -243,6 +243,20 @@ function viewParams(view: View): Record<string, string> {
   };
 }
 
+/** What the server is asked for a view. */
+function queryOf(view: View): ReportQuery {
+  const days = daysOf(view.days);
+  return {
+    ...(view.filter.trim() ? { filter: view.filter.trim() } : {}),
+    ...(days === null ? {} : { within_days: days }),
+    ...(view.includeDrafts ? { include_drafts: true } : {}),
+    ...(view.includeArchived ? { include_archived: true } : {}),
+  };
+}
+
+/** The boxes of the page, by the names the server has for what they hold. */
+const BOXES = ["filter", "within_days"] as const;
+
 /** A number of days as typed, or null for none or one that is not a whole number above 0. */
 function daysOf(typed: string): number | null {
   const text = typed.trim();
@@ -264,20 +278,13 @@ export function Renewals() {
   const [params, setParams] = useSearchParams();
   const view = viewOf(params);
   const opened = openedOf(params);
-  const days = daysOf(view.days);
-  const query: ReportQuery = {
-    ...(view.filter.trim() ? { filter: view.filter.trim() } : {}),
-    ...(days === null ? {} : { within_days: days }),
-    ...(view.includeDrafts ? { include_drafts: true } : {}),
-    ...(view.includeArchived ? { include_archived: true } : {}),
-  };
+  const query = queryOf(view);
   // The counts alone: no list is asked for until one is opened.
   const report = useLoad(`renewals ${JSON.stringify(query)}`, (signal) =>
     api.request("get", "/api/v1/reports/renewals", { query, signal }),
   );
-  const data = report.data;
-  const refused = fieldErrors(report.error, ["filter", "within_days"]).shown;
-  const kept = viewParams(view);
+  const { data, view: shownView, atBox, error } = useShown(report, view, BOXES);
+  const kept = viewParams(shownView);
 
   function show(next: View) {
     const keep = viewParams(next);
@@ -302,11 +309,11 @@ export function Renewals() {
         key={`${view.filter} ${view.days}`}
         view={view}
         defaultDays={data?.within_days ?? 90}
-        filterRefused={refused.filter}
-        daysRefused={refused.within_days}
+        filterRefused={atBox.filter}
+        daysRefused={atBox.within_days}
         onShow={show}
       />
-      <Problem error={report.error} shown={["filter", "within_days"]} />
+      <Problem error={error} shown={BOXES} />
       {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
@@ -323,7 +330,7 @@ export function Renewals() {
               key={`${opened.section} ${opened.vendor ?? ""} ${opened.agreement ?? ""}`}
               report={data}
               opened={opened}
-              query={query}
+              query={queryOf(shownView)}
               keep={kept}
             />
           )}
@@ -343,6 +350,7 @@ interface ViewFormProps {
 
 /** The view the worklist is of: a filter of the list of contracts, the days, the drafts. */
 function ViewForm({ view, defaultDays, filterRefused, daysRefused, onShow }: ViewFormProps) {
+  const form = useRefusedBox(filterRefused !== undefined || daysRefused !== undefined);
   const [draft, setDraft] = useState(view.filter);
   const [days, setDays] = useState(view.days);
   const [filterError, setFilterError] = useState("");
@@ -360,7 +368,7 @@ function ViewForm({ view, defaultDays, filterRefused, daysRefused, onShow }: Vie
   }
 
   return (
-    <form onSubmit={submit} className="stack" noValidate>
+    <form onSubmit={submit} className="stack" noValidate ref={form}>
       <div className="fields">
         <TextField
           label="Filter"
