@@ -4212,7 +4212,7 @@ What 0.9.6 changes:
   catalog entry of New item and of an item's details, and the successor of a catalog
   entry, among them: each word typed is looked for in the PID, the model name and the
   vendor's name, those with the most items first, each offered with its vendor beside its
-  PID. Beneath the box, what the field holds and how to search are two sentences (P-396). A list that stays a list is read to its end, past the first 1,000 (P-200). New item offers to add a model that the search does not
+  PID. Beneath the box, what the field holds and how to search are two sentences (P-396). A list that stays a list is read to its end, past the first 1,000 (P-200). Where someone makes or removes a record while it is read, it is read again, three times at the most: a record was in it twice, or left out (0.9.33, P-397). New item offers to add a model that the search does not
   find, within the page, and keeps what was typed (P-201). What is typed into a form
   after its Save, while the page reads the record again, stays; where the record read
   again has a new value in a field kept so, from someone else, the field says so beneath
@@ -5898,13 +5898,17 @@ someone else changed sw2 first." Remove coverage says "Already removed: sw1.", i
 refusal of any other kind, as a busy server's, stops the rest as before, and the page says how
 many were done. The same button pressed again does not send those that were done. Remove from
 the group, on the page of a circuit group, goes on past a circuit that someone else took out
-already, and names it after its count: "Already removed: Ordered link."
+already, and names it after its count: "Already removed: Ordered link." Where a refusal stops it,
+the page says how many it took out before: "2 circuits were removed before this one was
+refused." It reads the circuits again, and keeps the rest selected for the next press.
 
 0.9.33: a row that was refused as changed, and that someone else then removed, goes on Reload
 with the same words above its table: "Not saved: someone else removed it." (P-397). It went
 without a word. Nothing is said where the list is one page of many, or where a filter
-narrows it, as the row may only be out of view. One coverage of a contract is asked for by
-itself, and so its table says it always. Up or Down of a value whose neighbour someone
+narrows it, as the row may only be out of view. Nor is it said of a member of a group whose
+membership someone else ended, while past memberships are not shown, or of a member to review
+that someone else made active: each is still on record. One coverage of a contract is asked for
+by itself, and so its table says it always. Up or Down of a value whose neighbour someone
 else removed moves the value, and says which one was removed: "poor_fit moved. Someone else
 removed too_small." It said that the value moved was removed.
 

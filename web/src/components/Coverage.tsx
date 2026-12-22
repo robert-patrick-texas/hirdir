@@ -47,6 +47,7 @@ import { type Chosen, chosenCount, type GridView } from "../lib/transfer";
 import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
 import { LOADING } from "../lib/words";
+import { BeforeRefusal } from "./BeforeRefusal";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContractField } from "./ContractField";
 import { TextField } from "./Field";
@@ -116,16 +117,6 @@ function namedBy(coverages: readonly Coverage[]): (hid: string) => string {
     const found = coverages.find((one) => one.hid === hid || one.item_hid === hid);
     return found ? itemName(found.item) : hid;
   };
-}
-
-/** What a change of several had done, and had missed, before the refusal that stopped it. */
-function BeforeRefusal({ done, missed }: { done: string; missed: string }) {
-  if (!done && !missed) return null;
-  return (
-    <p className="warning t-message t-warning">
-      {done && `${done} before this one was refused.`} {missed}
-    </p>
-  );
 }
 
 interface EndCoverageProps {

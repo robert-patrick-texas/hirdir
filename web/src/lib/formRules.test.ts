@@ -22,6 +22,7 @@ import {
   noteReload,
   noticeClass,
   offersReload,
+  outOfView,
   type Removed,
   removedMeanwhile,
   sendFor,
@@ -1850,8 +1851,8 @@ function List(props: {
   whole: boolean;
   seen: { list: Answer | undefined; reload: () => void; removed: Removed; action: Action };
 }) {
-  const list = useLoad("rows", async () => props.read(), props.whole);
-  const removed = useRemoved(list.reload);
+  const list = useLoad("rows", async () => props.read());
+  const removed = useRemoved(list.reload, props.whole);
   const action = useAction(1, "ROW-000095", removed.heard);
   useEffect(() => {
     Object.assign(props.seen, { list: list.data, reload: list.reload, removed, action });
@@ -1886,13 +1887,28 @@ describe("a row refused as changed that is gone once Reload has read its list ag
   it("is said by its table to be removed by someone else", async () => {
     const told = await reloaded({ items: [other], total: 1 });
     expect(removedMeanwhile(told)).toBe(true);
+    expect(outOfView(told)).toBe(false);
     expect(told && noticeClass(told)).toBe(NOTICE.warn);
   });
 
   it("is not where it is still there, or may be on another page or left out by a filter", async () => {
     expect(await reloaded({ items: [{ ...row, row_version: 2 }, other], total: 2 })).toBeNull();
-    expect(await reloaded({ items: [other], total: 51 })).toBeNull();
-    expect(await reloaded({ items: [other], total: 1 }, false)).toBeNull();
+    // The table is told that it went, for the keyboard, and says nothing.
+    expect(outOfView(await reloaded({ items: [other], total: 51 }))).toBe(true);
+    expect(outOfView(await reloaded({ items: [other], total: 1 }, false))).toBe(true);
+  });
+
+  it("is said of a table of a part of the records where a change of the row finds it gone", async () => {
+    const seen = {} as Parameters<typeof List>[0]["seen"];
+    const root = createRoot(stage.container as unknown as Element);
+    const read = () => ({ items: [row], total: 1 });
+    await act(async () => root.render(createElement(List, { read, whole: false, seen })));
+    await act(async () => {
+      await seen.action.run(() => Promise.reject(refused(404, "Not found")));
+    });
+    expect(removedMeanwhile(seen.removed.error)).toBe(true);
+    expect(outOfView(seen.removed.error)).toBe(false);
+    await act(async () => root.unmount());
   });
 
   it("is not where the list was read again for another reason", async () => {

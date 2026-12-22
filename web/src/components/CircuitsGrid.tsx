@@ -45,6 +45,8 @@ interface CircuitsGridProps {
   /** Offer the switches for the circuits a list leaves out. */
   switches?: boolean;
   reloadKey?: number;
+  /** Rows to select again once the list is read again for a `reloadKey`, by their HIDs. */
+  tickAfter?: { reload: number; ids: readonly string[] };
   actions?: ReadonlyArray<GridAction<Circuit>>;
   children?: ReactNode;
 }
@@ -52,7 +54,7 @@ interface CircuitsGridProps {
 /** The circuit grid, of the circuits a page names. */
 export function CircuitsGrid(props: CircuitsGridProps) {
   const { id, within, shown = [], shortFilter, startFilter, startSwitches, switches } = props;
-  const { reloadKey, actions, children, quickFields, more } = props;
+  const { reloadKey, tickAfter, actions, children, quickFields, more } = props;
   const choices = useChoices();
   const wanted = shown.join(" ");
   const columns = useMemo(
@@ -72,6 +74,7 @@ export function CircuitsGrid(props: CircuitsGridProps) {
           columns={columns}
           {...(within ? { within } : {})}
           {...(reloadKey === undefined ? {} : { reloadKey })}
+          {...(tickAfter ? { tickAfter } : {})}
           {...(actions ? { actions } : {})}
           {...(shortFilter === undefined ? {} : { shortFilter })}
           {...(quickFields === undefined ? {} : { quickFields })}

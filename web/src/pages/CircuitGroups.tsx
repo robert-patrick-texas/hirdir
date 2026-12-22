@@ -3,10 +3,11 @@
 // any number of groups. A group has a list, with how many circuits each has and what
 // they cost, and a page each, with its circuits to add, several at once, and to take out.
 
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
+import { BeforeRefusal, type Stopped } from "../components/BeforeRefusal";
 import { CircuitsGrid } from "../components/CircuitsGrid";
 import { CIRCUIT_GROUP_COLUMNS, howInColumn } from "../components/grid/circuitColumns";
 import { DataGrid, type GridAction } from "../components/grid/DataGrid";
@@ -35,7 +36,15 @@ import {
 import { plural } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
-import { EVERY, useOwnerOptions, useTags, useVendorOptions, withCurrent } from "../lib/lists";
+import { keepKeyboardAt } from "../lib/keyboard";
+import {
+  EVERY,
+  useOwnerOptions,
+  useTags,
+  useVendorOptions,
+  whole,
+  withCurrent,
+} from "../lib/lists";
 import { optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "../lib/options";
 import { ownerOption } from "../lib/owners";
 import type { FieldSpec, Option } from "../lib/patch";
@@ -363,17 +372,14 @@ export function CircuitGroupDetail() {
  * there (P-320 (7)).
  */
 async function membershipsOf(groupHid: string): Promise<Map<string, string>> {
-  const found = new Map<string, string>();
-  for (let offset = 0; ; offset += EVERY) {
-    const page = await api.request("get", "/api/v1/circuit-groups/{hid}/members", {
+  const circuits = await whole(async (offset) => {
+    const { items, total } = await api.request("get", "/api/v1/circuit-groups/{hid}/members", {
       path: { hid: groupHid },
       query: { limit: EVERY, offset },
     });
-    for (const member of page.items) {
-      if (member.hid) found.set(member.circuit_hid, member.hid);
-    }
-    if (offset + page.items.length >= page.total || page.items.length === 0) return found;
-  }
+    return { items: items.map((one) => ({ hid: one.circuit_hid, member: one.hid })), total };
+  });
+  return new Map(circuits.flatMap(({ hid, member }) => (member ? [[hid, member]] : [])));
 }
 
 interface GroupCircuitsProps {
@@ -388,9 +394,16 @@ interface GroupCircuitsProps {
  * The circuits of a group, as the grid of circuits has them: sorted, filtered and
  * exported by the server, drafts and retired ones among them, greyed. Those chosen are
  * taken out of the group together; circuits are added several at a time.
+ *
+ * 0.9.33: where a refusal stops that half way, the page says how many were taken out before
+ * it, and reads the circuits again with the rest selected, for the next press (P-397).
  */
 function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) {
   const taking = useAction();
+  const [stopped, setStopped] = useState<Stopped>({ done: "", missed: "" });
+  const [rest, setRest] = useState<{ reload: number; ids: readonly string[] }>();
+  const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const network = group.kind === "network";
   const actions: GridAction<Circuit>[] = mayEdit
     ? [
@@ -408,12 +421,12 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
               }
             : {}),
           run: async (_chosen, _view, rows) => {
+            // 0.9.33: one that someone else took out meanwhile is named, and does not stop
+            // the rest (P-386, P-397).
+            const each = nothingYet<true>();
             const result = await taking.run(async () => {
               const members = await membershipsOf(group.hid);
               const leaving = rows.filter((circuit) => !byZSide(circuit, group.hid));
-              // 0.9.33: one that someone else took out meanwhile is named, and does not stop
-              // the rest (P-386, P-397).
-              const each = nothingYet<true>();
               for (const { hid } of leaving) if (!members.has(hid)) each.missed.set(hid, "removed");
               await sendEach(leaving, each, async (circuit) => {
                 await api.request("delete", "/api/v1/circuit-groups/{hid}/members/{member_hid}", {
@@ -421,16 +434,28 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
                 });
                 return true;
               });
-              const nameOf = (hid: string) => rows.find((one) => one.hid === hid)?.name ?? hid;
-              const stay = rows.filter((circuit) => byZSide(circuit, group.hid));
-              return takenOutText(
-                group.name,
-                each.answers.size,
-                stay.map((circuit) => circuit.name),
-                missedText(each, nameOf, true),
-              );
             });
-            if (result.ok) onChanged(result.value);
+            const taken = each.answers.size;
+            const nameOf = (hid: string) => rows.find((one) => one.hid === hid)?.name ?? hid;
+            const missed = missedText(each, nameOf, true);
+            if (result.ok) {
+              const stay = rows.filter((circuit) => byZSide(circuit, group.hid));
+              const names = stay.map((circuit) => circuit.name);
+              onChanged(takenOutText(group.name, taken, names, missed));
+              return;
+            }
+            const done =
+              taken > 0 ? `${plural(taken, "circuit was", "circuits were")} removed` : "";
+            setStopped({ done, missed });
+            if (!done && !missed) return;
+            const left = rows.filter(({ hid }) => !each.answers.has(hid) && !each.missed.has(hid));
+            setRest({ reload: turn + 1, ids: left.map(({ hid }) => hid) });
+            // The button is not to be pressed until the rest are read, and loses the keyboard.
+            keepKeyboardAt(
+              section.current?.querySelector(".grid-selected-actions"),
+              heading.current,
+            );
+            onChanged("");
           },
         },
       ]
@@ -438,8 +463,10 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
   // 0.9.18: how each circuit is in a network, put into it or by its Z side (P-320 (7)).
   const more = useMemo(() => (network ? [howInColumn(group.hid)] : []), [network, group.hid]);
   return (
-    <section aria-labelledby="group-circuits" data-testid="group-circuits-section">
-      <h2 id="group-circuits">Its circuits</h2>
+    <section aria-labelledby="group-circuits" data-testid="group-circuits-section" ref={section}>
+      <h2 id="group-circuits" ref={heading} tabIndex={-1}>
+        Its circuits
+      </h2>
       {network && (
         <p className="hint" data-testid="network-circuits-hint">
           Those put into it here, and those whose Z side names it, each once. Those its Z side
@@ -448,6 +475,7 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
         </p>
       )}
       <Problem error={taking.error} />
+      {taking.error && <BeforeRefusal {...stopped} />}
       <CircuitsGrid
         id="circuit-group-circuits"
         within={{
@@ -460,6 +488,7 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
         }
         more={more}
         reloadKey={turn}
+        {...(rest ? { tickAfter: rest } : {})}
         actions={actions}
       />
       {mayEdit && <AddCircuits group={group} onChanged={onChanged} />}
