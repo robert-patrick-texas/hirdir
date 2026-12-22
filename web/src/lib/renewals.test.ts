@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  agreementsViewPath,
   alertLines,
   alertShown,
   applyToSelected,
@@ -29,6 +30,24 @@ import {
   toReviewText,
   updatedText,
 } from "./renewals";
+
+describe("a count of the agreements on the worklist", () => {
+  it("leads to the drafts and the retired ones it counted (P-397)", () => {
+    const counted = { count: 1, filter: { field: "lapsed", op: "eq", value: true } };
+    const leads = (archived: boolean, drafts: boolean) =>
+      Object.fromEntries(
+        new URLSearchParams(
+          agreementsViewPath({
+            ...counted,
+            include_archived: archived,
+            include_drafts: drafts,
+          }).split("?")[1],
+        ),
+      );
+    expect(leads(false, false)).toEqual({ filter: "lapsed:eq:true" });
+    expect(leads(true, true)).toEqual({ filter: "lapsed:eq:true", archived: "1", drafts: "1" });
+  });
+});
 
 describe("the days the worklist goes by", () => {
   const report = { as_of: "2026-11-15", within_days: 30, overdue_after: 60 };

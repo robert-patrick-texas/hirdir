@@ -422,3 +422,35 @@ test("a circuit that someone else took out of a group is named, and the others a
     "No circuit in view was in service in the year.",
   );
 });
+
+test("a count of the agreements on the worklist leads to the drafts it counted", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: name("Example Drafts") });
+  const agreement = await make(request, headers, "/agreements", {
+    name: name("Example draft agreement"),
+    vendor_hid: vendor.hid,
+    status: "active",
+    record_status: "draft",
+    starts_on: "2025-01-01",
+    ends_on: "2025-12-31",
+  });
+  await make(request, headers, "/contracts", {
+    number: name("EX-DRAFT"),
+    vendor_hid: vendor.hid,
+    agreement_hid: agreement.hid,
+    record_status: "draft",
+  });
+  await signIn(page, account);
+  const filter = encodeURIComponent(`number:contains:${suffix} number:prefix:EX-DRAFT`);
+  await page.goto(`./contracts/renewals?drafts=1&filter=${filter}`);
+  const lapsed = page.getByTestId("renewal-agreements").locator('tr[data-section="lapsed"]');
+  await expect(lapsed).toHaveAttribute("data-count", "1");
+  await lapsed.getByRole("link").click();
+  await expect(page.getByTestId("grid-total")).toHaveText("1 agreement");
+  await expect(gridRow(page, "grid-agreements", name("Example draft agreement"))).toBeVisible();
+});

@@ -5,7 +5,7 @@
 
 import type { Schemas } from "../api/client";
 import type { FilterNode } from "./filter";
-import { viewFilter } from "./filter";
+import { filterText, viewFilter } from "./filter";
 import { plural } from "./format";
 import { allows } from "./roles";
 
@@ -138,6 +138,18 @@ export function renewalsPath(opened: Opened, keep: Record<string, string> = {}):
     query.delete("agreement");
   }
   return `${RENEWALS_PATH}?${query.toString()}`;
+}
+
+/**
+ * The grid of agreements on those a list counts, as a path of the app: the filter the server
+ * gives for them, with the switches as it says they must be sent, as a draft is counted only
+ * where drafts are asked for (P-397).
+ */
+export function agreementsViewPath(section: RenewalsReport["agreements"][string]): string {
+  const query = new URLSearchParams({ filter: filterText(viewFilter(section.filter)) });
+  if (section.include_archived) query.set("archived", "1");
+  if (section.include_drafts) query.set("drafts", "1");
+  return `/agreements?${query.toString()}`;
 }
 
 /** The filter that lists the rows of a list, of the whole worklist or of one group of it. */

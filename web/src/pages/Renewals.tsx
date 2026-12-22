@@ -27,7 +27,7 @@ import {
   RENEWAL_PENDING_NOTE,
 } from "../lib/contracts";
 import { effectiveText } from "../lib/effective";
-import { filterText, parseFilter, parseShort, viewFilter } from "../lib/filter";
+import { parseFilter, parseShort, viewFilter } from "../lib/filter";
 import { plural } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
 import { useLoad, useShown, useTitle } from "../lib/hooks";
@@ -37,6 +37,7 @@ import { useSettings } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import {
   AGREEMENT_SECTIONS,
+  agreementsViewPath,
   asOfText,
   findGroup,
   groupKey,
@@ -612,15 +613,12 @@ function Agreements({ report }: { report: RenewalsReport }) {
           <tbody>
             {sorting.rows.map((row) => {
               const count = row.section?.count ?? 0;
-              const filter = viewFilter(row.section?.filter);
               return (
                 <tr key={row.value} data-section={row.value} data-count={count}>
                   <th scope="row">{row.label}</th>
                   <td className="number">
-                    {count > 0 && filter ? (
-                      <Link to={`/agreements?filter=${encodeURIComponent(filterText(filter))}`}>
-                        {plural(count, "agreement")}
-                      </Link>
+                    {count > 0 && row.section && viewFilter(row.section.filter) ? (
+                      <Link to={agreementsViewPath(row.section)}>{plural(count, "agreement")}</Link>
                     ) : (
                       plural(count, "agreement")
                     )}

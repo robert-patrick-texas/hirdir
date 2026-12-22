@@ -267,6 +267,9 @@ export function Agreements() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
+  // A count of the worklist asks for the drafts and the retired ones it counted (P-397).
+  const withArchived = params.get("archived") === "1";
+  const withDrafts = params.get("drafts") === "1";
   const [adding, setAdding] = useState(false);
   const { lists, error } = useLists();
   const specs = useMemo(() => agreementSpecs(lists), [lists]);
@@ -293,7 +296,7 @@ export function Agreements() {
         />
       )}
       <DataGrid<Agreement>
-        key={startFilter ?? ""}
+        key={`${startFilter ?? ""} ${withArchived} ${withDrafts}`}
         id="agreements"
         noun={["agreement", "agreements"]}
         entity="agreements"
@@ -307,6 +310,10 @@ export function Agreements() {
         shortFilter="vendor:eq:Cisco status:eq:active"
         quickFields={["name", "number"]}
         startFilter={startFilter}
+        startSwitches={{
+          ...(withArchived ? { archived: true } : {}),
+          ...(withDrafts ? { drafts: true } : {}),
+        }}
         switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
