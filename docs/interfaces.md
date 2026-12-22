@@ -4657,8 +4657,7 @@ P-292, P-296 to P-298):
   marked at its name. 0.9.33: an Admin who resets their own access code keeps the page
   until Done is pressed, though their session has ended: whatever the page asks meanwhile,
   as on coming back to its tab, does not take the code away. Disabled, as it is ticked for
-  one's own account, says what Retire says of it (P-397).
-  Retire, at the foot of the page of an account that is not
+  one's own account, says what Retire says of it (P-397). Retire, at the foot of the page of an account that is not
   retired, opens the confirmation below; an Admin who retires their own account, here
   or as the account of a contact or of a label, is told so there, and is signed out
   by it. The page of a retired account says that it
@@ -4987,8 +4986,9 @@ What 0.9.18 adds of what is typed or pasted, the input formats (P-293, P-322 (7)
 - **When.** A box is tidied when the person leaves it having typed in it, or presses
   Enter in it, which sends the form without leaving the box, and as something is pasted
   into it; never at each key. Once a format has changed what was typed, it leaves the
-  box alone while the form is open, so that a person's own correction stands, unless
-  something is pasted into it again, or it is emptied. A value of a record that the person does not type in is left as it is held:
+  box alone, so that a person's own correction stands, until something is pasted into it
+  again, it is emptied, or the form has saved: 0.9.33: what is typed after a save is
+  tidied as the first was (P-397). A value of a record that the person does not type in is left as it is held:
   only an export loaded back tidies what is held (P-322 (6)).
 - **A paste is taken whole.** What is pasted into a line of text is taken as it is,
   its line breaks within it as spaces, even past the most the field takes: the box then

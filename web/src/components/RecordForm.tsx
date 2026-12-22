@@ -156,6 +156,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   // 0.9.23: while a save is under way, the record as it will be: Save and Undo changes are
   // for what is typed since (P-360).
   const [saving, setSaving] = useState<R | null>(null);
+  // 0.9.33: what it held when it last saved: a format begins again from there (P-397).
+  const [saved, setSaved] = useState<FormValues>();
   const against = saving ?? base.record;
   const built = buildPatch<B>(specs, against as R & Readonly<Record<string, unknown>>, values);
   // 0.9.8: a field sent as other fields of the request shows their refusals (P-250).
@@ -244,6 +246,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       if (result.ok) {
         after = savedRecord(after, body, result.value);
         setBase({ record: after, taken: sent });
+        setSaved(sent);
         setMeanwhile([]);
         // As the server answered it: an address, for one, is written its own way there.
         onSaved({ ...after, ...(typeof result.value === "object" ? result.value : null) });
@@ -283,6 +286,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         hints={said}
         {...(notes ? { notes } : {})}
         disabled={closes && saving !== null}
+        saved={saved}
       />
       {/* 0.9.5: at the foot of the window while the form runs on below it (P-190). */}
       <p className="actions form-foot" tabIndex={-1}>
