@@ -66,9 +66,7 @@ export function CircuitsNav() {
     <nav className="sub" aria-label="Circuits">
       <ul>
         <li>
-          <NavLink to="/circuits" end>
-            Circuits
-          </NavLink>
+          <NavLink to="/circuits">Circuits</NavLink>
         </li>
         <li>
           <NavLink to="/circuit-groups">Circuit groups</NavLink>

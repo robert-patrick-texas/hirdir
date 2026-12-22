@@ -5419,6 +5419,10 @@ the same button beside Sign in. By the keyboard, an arrow opens the menu on what
 the arrows, Home and End move in it, Enter chooses, and Escape closes it; the keyboard then
 goes back to the button. A page prints in the Light theme, whatever is chosen.
 
+Under the menu bar, the pages of contracts, purchases, circuits, addresses, reports and Admin
+have a second row of links. The link of the open page is marked there, on the page of one
+contract, one purchase request or one circuit too (P-396).
+
 A page opened from the menu bar, or from a link on another page, begins at its top with
 the menu bar in view, and focus moves to its content without scrolling it, so that a
 keyboard or a screen reader starts there (P-167). Whatever the page holds, a list

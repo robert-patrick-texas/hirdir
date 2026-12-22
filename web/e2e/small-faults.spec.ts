@@ -2,7 +2,7 @@
 // made through the API, under this file's mark, and nothing here writes a setting, a choice
 // or a capacity line: a Try saves nothing, so the file runs beside the others.
 
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { dayAfter, openAgreement } from "./contractSteps";
 import { make, session } from "./referenceSteps";
 import { region, whenApplied } from "./structure";
@@ -21,6 +21,11 @@ async function inView(text: Locator) {
   const box = await text.boundingBox();
   expect(box?.width ?? 0, "the width of the text").toBeGreaterThan(20);
   expect(box?.height ?? 0, "the height of the text").toBeGreaterThan(8);
+}
+
+/** The link marked as the open page in a second row of links. */
+function marked(page: Page, row: string): Locator {
+  return page.getByRole("navigation", { name: row, exact: true }).locator('[aria-current="page"]');
 }
 
 test("a contract that takes a new number in a renewal has a label in view over each of its boxes", async ({
@@ -178,5 +183,50 @@ test("a filter that is not complete says so at its box, and nothing is counted f
   await grid.fill("site:like");
   await grid.press("Enter");
   await expect(grid).toHaveAccessibleDescription(/not complete/);
+  await expectClean(page, seen);
+});
+
+test("the page of a contract, a purchase or a circuit has its link marked in the second row", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: name("Example Leasing") });
+  const contract = await make(request, headers, "/contracts", {
+    number: `CON-M-${suffix}`,
+    vendor_hid: vendor.hid,
+  });
+  const purchase = await make(request, headers, "/purchase-requests", {
+    reference: `PR-M-${suffix}`,
+  });
+  const area = await make(request, headers, "/regions", { name: name("East") });
+  const site = await make(request, headers, "/sites", {
+    name: name("Site-1"),
+    region_hid: area.hid,
+  });
+  const room = await make(request, headers, "/locations", { name: "Room 1", site_hid: site.hid });
+  const circuit = await make(request, headers, "/circuits", {
+    name: `CKT-M-${suffix}`,
+    a_location_hid: room.hid,
+    z_note: "The far side of the bridge",
+  });
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  for (const [path, row, link] of [
+    [`contracts/${contract.hid}`, "Contracts", "Contracts"],
+    ["contracts", "Contracts", "Contracts"],
+    ["contracts/renewals", "Contracts", "Renewals"],
+    [`purchases/${purchase.hid}`, "Purchases", "Requests"],
+    ["purchases", "Purchases", "Requests"],
+    ["purchases/lines", "Purchases", "Lines, and what is still to come"],
+    [`circuits/${circuit.hid}`, "Circuits", "Circuits"],
+    ["circuits", "Circuits", "Circuits"],
+  ] as const) {
+    await page.goto(`./${path}`);
+    // The one link of the open page, and no other beside it.
+    await expect.soft(marked(page, row), path).toHaveText([link]);
+  }
   await expectClean(page, seen);
 });

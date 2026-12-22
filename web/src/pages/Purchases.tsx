@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, NavLink, useMatch, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { CheckField, SelectField, TextAreaField, TextField } from "../components/Field";
@@ -75,11 +75,13 @@ function useLineSites() {
 
 /** The second row of navigation on the pages of purchases. */
 function PurchasesNav() {
+  // The page of one request is a page of Requests; the lines have a link of their own.
+  const lines = useMatch("/purchases/lines") !== null;
   return (
     <nav className="sub" aria-label="Purchases">
       <ul>
         <li>
-          <NavLink to="/purchases" end>
+          <NavLink to="/purchases" end={lines}>
             Requests
           </NavLink>
         </li>

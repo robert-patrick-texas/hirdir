@@ -5,7 +5,7 @@
 // with what it overrides.
 
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useMatch } from "react-router";
 import {
   type Agreement,
   agreementHint,
@@ -23,11 +23,13 @@ import type { FieldSpec, Option } from "../lib/patch";
 
 /** The second row of navigation on the pages of contracts and of agreements. */
 export function ContractsNav() {
+  // The page of one contract is a page of Contracts; the renewals have a link of their own.
+  const renewals = useMatch("/contracts/renewals") !== null;
   return (
     <nav className="sub" aria-label="Contracts">
       <ul>
         <li>
-          <NavLink to="/contracts" end>
+          <NavLink to="/contracts" end={renewals}>
             Contracts
           </NavLink>
         </li>
