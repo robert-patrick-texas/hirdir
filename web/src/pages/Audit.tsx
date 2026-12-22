@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
@@ -9,7 +9,16 @@ import { Problem } from "../components/Problem";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
-import { ACTOR_KINDS, actorKindOf, actorLabel, deletedRecords, isDeleted } from "../lib/audit";
+import { useAddressBox } from "../lib/addressBox";
+import {
+  ACTIONS,
+  ACTOR_KINDS,
+  actorKindOf,
+  actorLabel,
+  deletedRecords,
+  isDeleted,
+  RECORD_TYPES,
+} from "../lib/audit";
 import { formatChanges } from "../lib/format";
 import { useLoad, useTitle } from "../lib/hooks";
 import { kindPath } from "../lib/preview";
@@ -23,60 +32,6 @@ const PAGE = 50;
 const EVERY_USER = 1000;
 
 type AuditEvent = Schemas["AuditEventOut"];
-
-// Suggestions for the filters: what this release writes to the trail. The server matches
-// whatever is typed, so a value not listed here can still be asked for.
-const ACTIONS = [
-  // 0.9.14: a code refused or delayed (P-295), and an account brought back (P-296).
-  "access_code_delayed",
-  "access_code_refused",
-  "add_member",
-  "bring_back",
-  "create",
-  "delete",
-  "export",
-  "grant_role",
-  "remove_member",
-  "retire",
-  "revoke",
-  "revoke_role",
-  "set_access_code",
-  "sign_in",
-  "sign_in_delayed",
-  "sign_in_failed",
-  "sign_out_everywhere",
-  "transition",
-  "update",
-];
-const RECORD_TYPES = [
-  "address",
-  "catalog_entry",
-  "choice",
-  "contact",
-  "contact_assignment",
-  "device_group",
-  "device_group_member",
-  "external_id",
-  "external_system",
-  "inventory",
-  "item",
-  "item_replacement",
-  "lifecycle_rule",
-  "location",
-  "network",
-  "operator",
-  "owner",
-  "owner_member",
-  "region",
-  "registration",
-  "service_token",
-  "setting",
-  "site",
-  "tag",
-  "user",
-  "user_group",
-  "vendor",
-];
 
 function suggestions(known: readonly string[], seen: ReadonlyArray<string>): string[] {
   return [...new Set([...known, ...seen.filter(Boolean)])].sort();
@@ -105,10 +60,10 @@ export function Audit() {
   // 0.9.17: the kind of account that acted, the changes of agents together (P-316).
   const actorKind = actorKindOf(params.get("actor_kind"));
   const offset = toOffset(params.get("offset"));
-  const [wantedAction, setWantedAction] = useState(action);
-  const [wantedType, setWantedType] = useState(recordType);
-  const [wantedActor, setWantedActor] = useState(actor);
-  const [wantedKind, setWantedKind] = useState<string>(actorKind);
+  const [wantedAction, setWantedAction] = useAddressBox(action);
+  const [wantedType, setWantedType] = useAddressBox(recordType);
+  const [wantedActor, setWantedActor] = useAddressBox(actor);
+  const [wantedKind, setWantedKind] = useAddressBox(actorKind);
   // The accounts an Admin chooses from, the retired among them, marked: what an account
   // did is still in the trail after it has left. The list of users is an Admin's.
   const actors = useLoad(`audit actors ${admin}`, async (signal) =>

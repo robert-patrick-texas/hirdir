@@ -234,3 +234,41 @@ test("an Admin who resets their own code keeps it in view until Done, and Disabl
   await expect(page.getByRole("heading", { level: 1, name: own.username })).toBeVisible();
   await expectClean(page, seen, ["401 GET", "401 GET"]);
 });
+
+test("Audit and Users: the boxes say what the list shows after Back, and from the menu", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(90_000);
+  const { seen, settled } = await open(page, account);
+  await page.goto("./audit");
+  const action = page.getByLabel("Action", { exact: true });
+  const kind = page.getByLabel("Kind", { exact: true });
+  await action.fill("sign_in");
+  await kind.selectOption({ label: "People" });
+  const filter = page.getByRole("button", { name: "Filter", exact: true });
+  await filter.click();
+  await expect(page).toHaveURL(/action=sign_in&actor_kind=person/);
+  await expect(filter).toBeFocused();
+  await settled();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/action=/);
+  await expect(action).toHaveValue("");
+  await expect(kind).toHaveValue("");
+  await page.goForward();
+  await expect(action).toHaveValue("sign_in");
+  await expect(kind).toHaveValue("person");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Audit" }).click();
+  await expect(action).toHaveValue("");
+
+  await page.goto("./admin/users");
+  const search = page.getByLabel("Search users");
+  await search.fill(suffix);
+  await search.press("Enter");
+  await expect(page).toHaveURL(/q=/);
+  await settled();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/q=/);
+  await expect(search).toHaveValue("");
+  await expectClean(page, seen);
+});

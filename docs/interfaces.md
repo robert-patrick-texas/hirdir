@@ -4740,7 +4740,10 @@ P-292, P-296 to P-298):
   retired account has it and is renamed or brought back to free it, with a link to
   that account, as a form links to any record that has a value already (P-207); the
   field is marked.
-- **Audit.** For an Admin, the filters have Who beside Action and Record type: every
+- **Audit.** 0.9.33: Action and Record type suggest every action and every kind of record
+  that the trail is given, and the boxes follow the address of the page, on Back too, as
+  the search of Admin → Users does (P-397). For an Admin, the filters have Who beside
+  Action and Record type: every
   account of `GET /users?retired=yes`, by username, a retired one written
   `klee (retired)`, since what it did is still in the trail; the choice is sent as
   `actor_hid` and kept in the address. The other roles, who do not read the list of
