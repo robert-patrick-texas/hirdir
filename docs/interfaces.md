@@ -5897,7 +5897,9 @@ someone else changed sw2 first." Remove coverage says "Already removed: sw1.", i
 refusal of any other kind, as a busy server's, stops the rest as before, and the page says how
 many were done. The same button pressed again does not send those that were done. Remove from
 the group, on the page of a circuit group, goes on past a circuit that someone else took out
-already, and names it after its count: "Already removed: Ordered link."
+already, and names it after its count: "Already removed: Ordered link." Where a refusal stops it,
+the page says how many it took out before: "2 circuits were removed before this one was
+refused." It reads the circuits again, and keeps the rest selected for the next press.
 
 0.9.33: a row that was refused as changed, and that someone else then removed, goes on Reload
 with the same words above its table: "Not saved: someone else removed it." (P-397). It went

@@ -588,6 +588,73 @@ test("a member to review that somebody else made active goes on Reload, and is n
   await expectClean(page, seen, ["409 PATCH"]);
 });
 
+test("Remove from the group, refused half way, says how many it removed, keeps the rest selected, and goes on with them", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const region = await make(request, headers, "/regions", { name: name("Region of lines") });
+  const site = await make(request, headers, "/sites", {
+    name: name("Site of lines"),
+    region_hid: region.hid,
+  });
+  const room = await make(request, headers, "/locations", { name: "Room 1", site_hid: site.hid });
+  const circuit_hids: string[] = [];
+  for (const one of ["Line 1", "Line 2", "Line 3", "Line 4"]) {
+    const circuit = await make(request, headers, "/circuits", {
+      name: name(one),
+      a_location_hid: room.hid,
+      z_note: "The internet",
+    });
+    circuit_hids.push(circuit.hid);
+  }
+  const group = await make(request, headers, "/circuit-groups", { name: name("Example half") });
+  const members = `/api/v1/circuit-groups/${group.hid}/members`;
+  const put = await request.post(`.${members}`, { headers, data: { circuit_hids } });
+  expect(put.status(), await put.text()).toBe(201);
+  const { seen, settled } = await open(page, account);
+  // The third of them is refused, as by a busy server.
+  let sent = 0;
+  await page.route(`**${members}/*`, async (route) => {
+    sent += 1;
+    if (sent !== 3) return route.fallback();
+    await route.fulfill({
+      status: 503,
+      contentType: "application/problem+json",
+      json: { type: "about:blank", title: "Busy", status: 503, detail: "Try again in a moment." },
+    });
+  });
+  await page.goto(`./circuit-groups/${group.hid}`);
+  const part = page.getByTestId("group-circuits-section");
+  const rows = part.getByTestId("grid-circuit-group-circuits").locator("[row-id]");
+  await expect(rows).toHaveCount(4);
+  await part.getByTestId("grid-tick-all").click();
+  const takeOut = part.getByRole("button", { name: /^Remove from the group/ });
+  await expect(takeOut).toHaveText("Remove from the group (4)");
+  await settled();
+  await takeOut.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    part.getByText("2 circuits were removed before this one was refused."),
+  ).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("group-circuits")).toHaveText("2");
+  await expect(takeOut).toHaveText("Remove from the group (2)");
+  await expectKeyboardOn(page, settled, part.getByRole("heading", { name: "Its circuits" }));
+  await expect(part.locator(".alert-error, .alert-warn").first()).toContainText("Busy");
+
+  // Pressed again, it says what this press did, and calls none of its own removed already.
+  await takeOut.click();
+  await expect(page.getByRole("status").filter({ hasText: "removed from" })).toHaveText(
+    `2 circuits removed from ${name("Example half")}.`,
+  );
+  await expect(rows).toHaveCount(0);
+  await expect(part.locator(".alert, .warning")).toHaveCount(0);
+  await expectClean(page, seen, ["503 DELETE"]);
+});
+
 test("the form of a purchase line offers every site, past the first 1,000", async ({
   page,
   account,
