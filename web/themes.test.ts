@@ -141,7 +141,7 @@ function contrast(one: Colour, ground: Colour): number {
 const PAPERS = ["var(--page)", "var(--surface)", "var(--surface-alt)"];
 
 /** The rules of the parts of the header. */
-const IN_HEADER = /^\.(top|brand|who|t-tab|find-item)\b/;
+const IN_HEADER = /^\.(t-header|top|brand|who|t-tab|find-item)\b/;
 
 /**
  * The lines between rows and parts, of a chart's grid, and from box to box of a tree. They
