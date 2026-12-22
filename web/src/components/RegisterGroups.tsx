@@ -91,7 +91,7 @@ function Panel({ rows, onDone, systems }: PanelProps) {
 
   async function send(what: ForMany) {
     const asked = what === "register" ? takes : chosen;
-    if (action.busy || asked.length === 0) return;
+    if (asked.length === 0) return;
     setOutcome(null);
     const hids = asked.map((option) => option.value);
     const result = await action.run(() =>

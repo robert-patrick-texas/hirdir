@@ -12,6 +12,7 @@ import { read } from "./retiredSteps";
 import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
+import { retireSystems } from "./systemSteps";
 import { NOT_SENT, ofPath, refusal } from "./tableActionSteps";
 
 const UNDER_WAY = "Not sent: another change is under way. Try again.";
@@ -59,7 +60,7 @@ test("a box of the external systems pressed again while its change is out, or be
 }) => {
   const headers = await session(request, account);
   const poller = `Poller ${id}`;
-  await make(request, headers, "/external-systems", {
+  const system = await make(request, headers, "/external-systems", {
     name: poller,
     integration: "registered",
     shows_on: ["items"],
@@ -100,6 +101,7 @@ test("a box of the external systems pressed again while its change is out, or be
   await expect(box).not.toBeChecked();
   await expect(boxes.locator(".alert")).toHaveCount(0);
   await expectClean(page, seen);
+  await retireSystems(request, account, [system.hid]);
 });
 
 test("Enter pressed again in the box of a priority while its change is out is not sent, and says so", async ({
@@ -367,6 +369,7 @@ test("a row refused as changed and then removed by somebody else goes on Reload 
   await expect(page.locator(".alert-warn")).toHaveText(REMOVED);
   await expect(row).toHaveCount(0);
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "404 GET", "409 PATCH"]);
+  await retireSystems(request, account, [system.hid]);
 });
 
 test("the link to the addresses of a network finds them, whatever its label holds", async ({
@@ -466,4 +469,40 @@ test("a preview with one rejected row says what to do about that one, and each r
   const rejected = page.getByTestId("preview-rows").locator('tr[data-outcome="rejected"]');
   await expect(rejected.locator("li.reason")).toHaveCount(1);
   await expectClean(page, seen);
+});
+
+test("Register with, pressed again for many groups while it is out, is not sent, and says so", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const poller = `Poller ${id}`;
+  const system = await make(request, headers, "/external-systems", {
+    name: poller,
+    integration: "registered",
+  });
+  await make(request, headers, "/device-groups", { type: "stack", name: `${id}-stack` });
+  const { seen } = await open(page, account);
+  await page.goto(`./groups?filter=${encodeURIComponent(`name:prefix:${id}`)}`);
+  await expect(page.getByTestId("grid-total")).toHaveText("1 group");
+  await page.getByRole("checkbox", { name: /^Select the / }).check();
+  await page.getByRole("button", { name: /^External systems/ }).click();
+  const panel = page.getByTestId("register-groups");
+  await panel.getByRole("checkbox", { name: poller, exact: true }).check();
+  const sent = counted(page, "POST", "/device-groups/registrations");
+  const going = await hold(page, "POST", ofPath("/device-groups/registrations"));
+  const press = panel.getByRole("button", { name: "Register with" });
+  await press.click();
+  await expect.poll(going.asked).toBe(1);
+  await press.click();
+  await expect(refusal(panel)).toHaveText(UNDER_WAY);
+  going();
+  await expect(panel.getByTestId("register-groups-outcome")).toContainText(
+    `${poller} is asked to take ${id}-stack.`,
+  );
+  await expect(panel.locator(".alert:not(.alert-ok)")).toHaveCount(0);
+  expect(sent()).toBe(1);
+  await expectClean(page, seen);
+  await retireSystems(request, account, [system.hid]);
 });

@@ -5817,7 +5817,8 @@ until the change is answered, and then says what became of it. The boxes of the 
 systems may be pressed several at once, as before. 0.9.33: a box pressed again before the page
 has read what the press before did is not sent, and says so above the boxes: that its change
 is under way, or that the record is still loading. So does Enter, or Set priority, in the box
-of a priority. Before, neither did anything, and neither said so (P-397).
+of a priority. So do Register with and Leave for several groups, pressed again while either is
+out. Before, none of them did anything, and none said so (P-397).
 
 0.9.27: a person's own second change is never called someone else's (P-386). A change taken
 answers the new version of its record, and a page reads the record again a moment later. A
