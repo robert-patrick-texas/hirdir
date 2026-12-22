@@ -139,7 +139,9 @@ export function Shell() {
                   <NavLink
                     to="/circuits"
                     className={({ isActive }) =>
-                      isActive || pathname.startsWith("/circuit-groups") ? "t-tab active" : "t-tab"
+                      isActive || pathname.startsWith("/circuit-groups")
+                        ? "t-tab t-current"
+                        : "t-tab"
                     }
                   >
                     Circuits
@@ -184,7 +186,7 @@ export function Shell() {
                   <NavLink
                     to="/contracts"
                     className={({ isActive }) =>
-                      isActive || pathname.startsWith("/agreements") ? "t-tab active" : "t-tab"
+                      isActive || pathname.startsWith("/agreements") ? "t-tab t-current" : "t-tab"
                     }
                   >
                     Contracts

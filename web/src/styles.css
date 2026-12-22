@@ -120,15 +120,6 @@ nav a {
   text-decoration: none;
 }
 
-/* An entry of the menu bar that is on show for a page outside its own address, such as
-   Circuits for a circuit group, looks as the current tab does in theme-controls.css. */
-.t-tab.active:not([aria-current]) {
-  color: var(--ink);
-  background: linear-gradient(var(--page-action), var(--page-action)) bottom / 100% 2px no-repeat;
-  background-color: var(--tab-current-background);
-  box-shadow: var(--tab-current-shadow);
-}
-
 /* The rows of links within a page: the one on show is filled, as a chosen tab is. */
 main nav a {
   border-radius: var(--radius-small);
@@ -208,16 +199,12 @@ textarea {
 }
 
 button {
-  padding: 0.3rem 0.8rem;
+  padding: 0.3rem 0.7rem;
 }
 
 /* A form opened beneath a row, across the table, is a form as any other: see .row-form. */
 td:where(:not(.row-form > td)) button {
   padding: 0.1rem 0.6rem;
-}
-
-.t-primary {
-  font-weight: 600;
 }
 
 input[type="text"],
