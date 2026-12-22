@@ -471,6 +471,49 @@ test("a preview with one rejected row says what to do about that one, and each r
   await expectClean(page, seen);
 });
 
+test("Replace this item stays through Reload and through a save beside it, with what was typed, and goes once the item is replaced", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", { hostname: `${id}-leaves` });
+  const path = `/items/${item.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`.${path}`);
+  await page.getByRole("button", { name: "Replace this item" }).click();
+  const form = page.getByRole("region", { name: `Replace ${id}-leaves` });
+  await form.getByLabel("What takes its place").selectOption({ label: "A new item, created now" });
+  const hostname = form.getByLabel("Hostname", { exact: true });
+  await hostname.fill(`${id}-comes`);
+  await form.getByLabel("Reason").selectOption({ label: "RMA" });
+  await form.getByLabel("Reference").fill(`RMA-${id}`);
+
+  // Another form of the page is saved: the item is read again, and this form stays.
+  const details = region(page, "Details");
+  await details.getByLabel("Comments").fill("Saved beside it");
+  await details.getByRole("button", { name: "Save", exact: false }).first().click();
+  await expect(page.getByText("Item saved.")).toBeVisible();
+  await settled();
+  await expect(hostname).toHaveValue(`${id}-comes`);
+
+  // Somebody else changes the item: Reload reads it again, and keeps what was typed.
+  await changeIt(request, headers, path, { comments: "Changed meanwhile" });
+  await form.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(refusal(form)).toContainText("Record changed.");
+  await form.getByRole("button", { name: "Reload" }).press("Enter");
+  await expect(form.locator(".alert")).toHaveCount(0);
+  await settled();
+  await expect(hostname).toHaveValue(`${id}-comes`);
+  await expect(form.getByLabel("Reference")).toHaveValue(`RMA-${id}`);
+  await expect(form.locator(":focus")).toHaveCount(1);
+  await form.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(page.getByTestId("replaced-by")).toContainText(`${id}-comes`);
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Replace this item" })).toBeVisible();
+  await expectClean(page, seen, ["409 POST"]);
+});
+
 test("Register with, pressed again for many groups while it is out, is not sent, and says so", async ({
   page,
   account,

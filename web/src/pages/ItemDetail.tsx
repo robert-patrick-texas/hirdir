@@ -187,9 +187,10 @@ export function ItemDetail() {
 
   const record = item.data;
   // 0.9.20: the form that replaces the item is opened from its own section, and from what
-  // was seen of its hardware (P-336); it is closed once the item has changed.
+  // was seen of its hardware (P-336). 0.9.33: it stays while the item is read again, as every
+  // form of the page does, and goes once the item is replaced: Reload took it away, with all
+  // that was typed in it (P-397). It holds the item it is open for.
   const [replacing, setReplacing] = useState("");
-  const version = record ? `${record.hid} ${record.row_version}` : "";
   return (
     <>
       <p className="crumbs">
@@ -235,7 +236,7 @@ export function ItemDetail() {
             read={item}
             mayEdit={mayEdit && record.record_status !== "retired"}
             onReplace={() => {
-              setReplacing(version);
+              setReplacing(record.hid);
               document.getElementById("replacement")?.scrollIntoView({ block: "start" });
             }}
             onChanged={changed}
@@ -324,10 +325,10 @@ export function ItemDetail() {
             />
           )}
           <Replacement
-            key={`replacement ${version}`}
+            key={`replacement ${record.hid}`}
             item={record}
-            open={replacing === version}
-            onOpen={(open) => setReplacing(open ? version : "")}
+            open={replacing === record.hid}
+            onOpen={(open) => setReplacing(open ? record.hid : "")}
             choices={choices.data}
             mayEdit={mayEdit && record.record_status !== "retired"}
             // 0.9.8: an Admin removes a replacement that was a mistake (P-238).

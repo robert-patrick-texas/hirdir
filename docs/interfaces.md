@@ -5864,6 +5864,10 @@ narrows it, as the row may only be out of view. Up or Down of a value whose neig
 else removed moves the value, and says which one was removed: "poor_fit moved. Someone else
 removed too_small." It said that the value moved was removed.
 
+0.9.33: Replace this item stays on the item's page while the item is read again, with what was
+typed in it, as every form of a record's page does (P-397). It goes once the item is replaced.
+The save of another form, or Reload under it, took it away.
+
 0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
 heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put
 the keyboard elsewhere meanwhile keeps it there, and a pointer gets no ring. An ID in another

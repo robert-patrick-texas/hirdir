@@ -653,7 +653,10 @@ export function Replacement(props: ReplacementProps) {
           <ReplaceItem
             item={item}
             onCancel={() => onOpen(false)}
-            onReplaced={(parts) => onChanged(saidWords(parts), parts)}
+            onReplaced={(parts) => {
+              onOpen(false);
+              onChanged(saidWords(parts), parts);
+            }}
             onReload={onReload}
           />
         </IntoView>
