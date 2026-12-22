@@ -370,3 +370,38 @@ test("Settings: the address of a map is set to blank, as its form says it may be
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
 });
+
+test("a new name saved on the page of one's own contact shows in the header and on Home at once", async ({
+  page,
+  account,
+  request,
+}) => {
+  const own = await createAccount(request, `e2e-${suffix}-ada`, "inventory");
+  madeAccounts.push(own.hid);
+  const headers = await session(request, account);
+  const contact = await make(request, headers, "/contacts", { name: `Ada ${suffix}` });
+  const user = `./api/v1/users/${own.hid}`;
+  const { row_version } = (await (await request.get(user, { headers })).json()) as {
+    row_version: number;
+  };
+  const given = await request.patch(user, {
+    headers,
+    data: { row_version, contact_hid: contact.hid },
+  });
+  expect(given.status(), await given.text()).toBe(200);
+
+  const { seen } = await open(page, own);
+  const who = page.getByRole("banner").getByRole("link", { name: own.username });
+  await expect(who).toHaveAttribute("title", `Ada ${suffix}: your profile`);
+  await page.goto(`./contacts/${contact.hid}`);
+  const name = page.getByLabel("Name (required)");
+  await name.fill(`Kim ${suffix}`);
+  // As the box writes a person's name once it is left (P-322).
+  await name.blur();
+  const renamed = await name.inputValue();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(who).toHaveAttribute("title", `${renamed}: your profile`);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Welcome, ${renamed}` })).toBeVisible();
+  await expectClean(page, seen);
+});

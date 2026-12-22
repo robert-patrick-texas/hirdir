@@ -306,7 +306,8 @@ function Dash() {
 /** Contacts → one contact: who it is, where it is assigned, and the ways to change it. */
 export function ContactDetail() {
   const { hid = "" } = useParams();
-  const { user } = useAuth();
+  const auth = useAuth();
+  const { user } = auth;
   const mayEdit = allows(user.role, "inventory");
   const contact = useLoad(`contact ${hid}`, (signal) =>
     api.request("get", "/api/v1/contacts/{hid}", { path: { hid }, signal }),
@@ -328,6 +329,8 @@ export function ContactDetail() {
   function changed(text: string) {
     setDone(text);
     contact.reload();
+    // 0.9.33: the reader's own name stands in the header and on Home (P-397).
+    if (user.contact?.hid === hid) auth.refresh();
   }
 
   return (
