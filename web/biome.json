@@ -1,7 +1,14 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!src/api/schema.d.ts", "!**/*.html", "!test-results", "!playwright-report"]
+    "includes": [
+      "**",
+      "!src/api/schema.d.ts",
+      "!**/*.html",
+      "!test-results",
+      "!playwright-report",
+      "!public/themes"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
