@@ -1480,6 +1480,12 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
     onChanged(text, link, parts);
   }
 
+  /** 0.9.33: Reload under a form reads the group too: how many members it has is above (P-397). */
+  function readAgain() {
+    members.reload();
+    onReload();
+  }
+
   /** 0.9.33: a change made beside the forms leaves them open, with what was typed (P-397). */
   function changedBeside(text: string) {
     members.reload();
@@ -1499,7 +1505,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           member={member}
           onSaved={() => changed(saved(`Membership of ${itemName(member.item)}`))}
           // 0.9.27: with the rows on show, so that the form stays through Reload (P-386 (4)).
-          onReload={members.reload}
+          onReload={readAgain}
           onRemoved={removed.heard}
           onClose={() => setEditing(null)}
         />
@@ -1537,7 +1543,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
             { to: itemPath(ended.item_hid), text: name },
           );
         }}
-        onReload={members.reload}
+        onReload={readAgain}
         onRemoved={removed.heard}
         onClose={() => setEditing(null)}
       />
@@ -1663,7 +1669,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
                             action={marking}
                             masters={masters}
                             onChanged={changedBeside}
-                            onReload={members.reload}
+                            onReload={readAgain}
                           >
                             <button
                               type="button"

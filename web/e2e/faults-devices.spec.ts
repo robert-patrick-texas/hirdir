@@ -607,3 +607,50 @@ test("the last membership of a later page ended leaves a way to the members befo
   }).toPass({ timeout: 10_000 });
   await expectClean(page, seen);
 });
+
+test("Reload under the form of a member reads how many members the group has too", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const members: { item_hid: string }[] = [];
+  for (const name of ["one", "two"]) {
+    const item = await make(request, headers, "/items", { hostname: `${id}-${name}` });
+    members.push({ item_hid: item.hid });
+  }
+  const group = await make(request, headers, "/device-groups", {
+    type: "custom",
+    name: `${id}-counted`,
+    members,
+  });
+  const list = `/device-groups/${group.hid}/members`;
+  const { items } = await read<{
+    items: Array<{ hid: string; item_hid: string; joined_on: string; row_version: number }>;
+  }>(request, headers, list);
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./groups/${group.hid}`);
+  const count = page.getByTestId("member-count");
+  await expect(count).toHaveText("2 current members");
+  await page
+    .getByTestId("members")
+    .locator(`tr[data-item="${members[0]?.item_hid}"]`)
+    .getByRole("button", { name: /^Change the membership/ })
+    .click();
+  const form = page.locator("form", { has: page.getByRole("button", { name: "Save membership" }) });
+  await form.getByLabel("Position").fill("7");
+  await settled();
+  // Somebody else changes this member, and ends the other.
+  for (const { hid, item_hid, joined_on, row_version } of items) {
+    const change = item_hid === members[0]?.item_hid ? { position: 3 } : { left_on: joined_on };
+    const data = { row_version, ...change };
+    const changed = await request.patch(`./api/v1${list}/${hid}`, { headers, data });
+    expect(changed.status(), await changed.text()).toBe(200);
+  }
+  await form.getByRole("button", { name: "Save membership" }).click();
+  await expect(refusal(form)).toContainText("Record changed.");
+  await form.getByRole("button", { name: "Reload", exact: true }).click();
+  await expect(page.getByTestId("members").locator("tbody tr[data-item]")).toHaveCount(1);
+  await expect(count).toHaveText("1 current member");
+  await expectClean(page, seen, ["409 PATCH"]);
+});
