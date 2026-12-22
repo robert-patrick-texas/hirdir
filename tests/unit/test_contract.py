@@ -9,8 +9,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from fastapi import FastAPI
 from sqlalchemy import select
 
+from hirdir.app import create_app
+from hirdir.config import Config
 from hirdir.db.models import ExternalSystem
 from hirdir.domain import nodes
 from hirdir.io import bundle, reports
@@ -49,6 +52,18 @@ def test_the_contract_says_a_refusal_as_it_is_sent() -> None:
     assert len(refusals) > 200
     assert all(content == problem for content in refusals)
     assert "HTTPValidationError" not in contract["components"]["schemas"]
+
+
+def test_the_document_is_never_given_before_it_is_finished(tmp_path: Path) -> None:
+    """The framework keeps its own document as soon as it has made it. A request that came
+    then, while the first one was still finishing it, was given that one (P-397)."""
+    app = create_app(Config(state_dir=tmp_path))
+    raw = FastAPI.openapi(app)
+    assert "HTTPValidationError" in raw["components"]["schemas"]
+    finished = app.openapi()
+    assert "HTTPValidationError" not in finished["components"]["schemas"]
+    assert re.findall(r"\b[PDO]-\d+\b", json.dumps(finished)) == []
+    assert app.openapi() is finished
 
 
 def test_examples_are_current() -> None:

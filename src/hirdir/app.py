@@ -684,11 +684,15 @@ class Application(FastAPI):
     """FastAPI, whose OpenAPI document says a refusal as it is sent, and leaves the numbers
     of the decisions out."""
 
+    # Kept apart from the `openapi_schema` of FastAPI, which holds FastAPI's own document
+    # while a first request still works this one out, and another asks for it (P-397).
+    _as_sent: dict[str, Any] | None = None
+
     def openapi(self) -> dict[str, Any]:
         """Return the OpenAPI document of the API, worked out once."""
-        if self.openapi_schema is None:
-            self.openapi_schema = _with_problems(_without_decisions(super().openapi()))
-        return self.openapi_schema
+        if self._as_sent is None:
+            self._as_sent = _with_problems(_without_decisions(super().openapi()))
+        return self._as_sent
 
 
 def create_app(config: Config, scheduled: bool = False, work: bool = True) -> FastAPI:
