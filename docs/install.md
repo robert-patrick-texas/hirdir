@@ -3282,19 +3282,31 @@ scripts that read this:
 - **A count of one is said as one** (P-397), in what the command line prints and in the
   refusals of the API: "1 item is covered by CON-1", "1 address is under Crimson". Both
   said "1 items are" and "1 addresses are". `hirdir admin` too: "the content of 1 file was
-  deleted". A script that matches such a text must change.
+  deleted". So is one of several: `hirdir purchases receive` says "1 of 3 is still to come".
+  A script that matches such a text must change.
 - **`hirdir items show`** prints `do_not_renew` as `true` or `false`, as every other yes
   or no, where it printed `True` or `False`. It no longer prints `planned_location_hid`:
   the place is in `planned_location`, by its path. `--format json` is as it was (P-397).
 - **`hirdir report coverage`** prints `not_renewed` too, the items in service that nobody is
   to renew, and **`hirdir renewals`** prints `to_review` too, the members of an agreement to
-  look at. Each is the last line or column, also as CSV. The API gave both, and the command
-  line left them out (P-397).
+  look at. As CSV, and in the table of `hirdir renewals`, each is the last column. In the
+  table of `hirdir report coverage` it is the line before `lapsed contracts`. The API gave
+  both, and the command line left them out (P-397).
 - **A refused row of a file** names the columns of the file (P-397). A file of circuits
   said "needs carrier_hid", and says "needs carrier". A file of capacity lines said "at
   most one of region_hid and site_hid", and says "at most one of region and site".
 - **A place that is not there** is refused on the command line as `place: no region, site or
   location Nowhere`. The line said `root:`, which nobody typed (P-397).
+- **An item put on a purchase line that is full** is refused with "2 of 2 arrived on this
+  line; raise its quantity first". The refusal said "all 2 of this line have arrived" (P-397).
+- **An item with nothing to know it by** is refused with "a serial number with a catalog
+  entry, an asset tag, a name or a hostname". The refusal began "or a catalog entry with it"
+  (P-397).
+- **Try**, `POST /reports/capacity/try`, refuses text that is no number with what the setting
+  takes, as "a number above 0, with at most two decimal places". It said "a number", and its
+  detail was "the request has the wrong shape" (P-396).
+- **`hirdir circuits show`** prints a space after `enterprise_circuit_id:`, as after every
+  other name. There was none (P-397).
 - **A filter that is not complete is refused** (P-397): one with half a condition after its
   first word, as `site:eq:Dallas model:like`, and one with no value, as `site:eq:`. Both are
   the `422` of any filter that cannot be read. The half was taken as a part of the value, so

@@ -970,7 +970,7 @@ def test_purchases_are_shown_and_received_from_the_command_line(
         "purchases", "receive", "RITM0012345/1", "--serial", "FCW-101", "--serial", "FCW-102",
         "--location", room["path"], "--on", "2026-11-02",
     )  # fmt: skip
-    assert "2 items received on RITM0012345/1; 1 of 3 are still to come" in received.stdout
+    assert "2 items received on RITM0012345/1; 1 of 3 is still to come" in received.stdout
     arrived = make.get("/items", filter="serial_number:prefix:FCW-10", sort="serial_number")
     assert [(item["lifecycle_state"], item["delivered_on"]) for item in arrived["items"]] == [
         ("Delivered", "2026-11-02")

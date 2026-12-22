@@ -258,6 +258,7 @@ def test_a_file_erased_while_the_copy_is_taken_is_named_and_the_backup_made(
     monkeypatch.setattr(admin, "_copy_database", erased_meanwhile)
     result = _run("backup")
     assert Path(result.stdout.strip()).is_file()
+    assert " names 1 reference file whose content is not in " in result.stderr
     assert gone[0] in result.stderr
     assert "--allow-missing-files" in result.stderr
 
@@ -400,6 +401,7 @@ def test_a_restore_refuses_when_a_file_is_missing_and_changes_nothing(
 
     # With --allow-missing-files it restores all the same, and lists what is missing.
     restored = _run("restore", str(backup), "--allow-missing-files")
+    assert "the content of this reference file is missing, and a download of it" in restored.stdout
     assert f"  {lost}  lost  (lost.pdf)" in restored.stdout
     assert sha_lost in _named(installed)
     checked = _run("check", code=1)

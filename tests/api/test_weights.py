@@ -603,11 +603,52 @@ def test_try_says_which_number_is_wrong_and_what_is_allowed(
     change = {"change": [{"hid": hid, "quantity": "two"}]}
     problem = tried(client, make.headers, {"staff": change}, 422)
     assert problem["detail"] == f"the quantity of {staff['junior']['name']} is not valid"
+    problem = tried(
+        client, make.headers, {"staff": {"add": [{"name": "Kim", "units_each": "x"}]}}, 422
+    )
+    assert problem["detail"] == "the number of units of one of Kim is not valid"
     # What is no number and no text is refused by its shape, as before.
     problem = tried(client, make.headers, {"default_item_weight": [1]}, 422)
     assert errors(problem) == {"default_item_weight": "a number"}
     answer = tried(client, make.headers, {"default_item_weight": 1.5})
     assert answer["parameters"]["default_item_weight"] == "1.5"
+
+
+def test_try_names_every_wrong_value_at_its_own_field(
+    make: Maker, client: TestClient, staff: dict
+) -> None:
+    """A person with three wrong boxes saw one, mended it, and then saw the next (P-397)."""
+    body = {
+        "default_item_weight": "abc",
+        "stack_discount_pct": "101",
+        "default_site_weight": "1",
+        "staff": {
+            "change": [
+                {"hid": staff["junior"]["hid"], "quantity": "two", "units_each": "sNaN"},
+                {"hid": staff["ai"]["hid"], "quantity": "1"},
+            ],
+            "leave_out": [staff["junior"]["hid"]],
+            "add": [
+                {"name": "", "quantity": "x", "units_each": "y"},
+                {"name": "Kim", "units_each": "1"},
+            ],
+        },
+    }
+    problem = tried(client, make.headers, body, 422)
+    assert problem["detail"] == "the values to try are not valid"
+    allowed = "a number that is not negative, with at most two decimal places"
+    junior = staff["junior"]["name"]
+    assert errors(problem) == {
+        "default_item_weight": "a number from 0 to 1000000, with at most two decimal places",
+        "stack_discount_pct": "a number from 0 to 100, with at most two decimal places",
+        "staff.change.0.quantity": allowed,
+        "staff.change.0.units_each": allowed,
+        "staff.change.1": "AI assistant is not a supply line of the category staff that adds",
+        "staff.leave_out.0": f"{junior} is changed or left out once",
+        "staff.add.0.name": "required",
+        "staff.add.0.quantity": allowed,
+        "staff.add.0.units_each": allowed,
+    }
 
 
 def test_null_tries_a_weight_blank_and_a_model_keeps_its_own_discount(

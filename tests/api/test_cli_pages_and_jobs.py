@@ -65,6 +65,7 @@ HOW_FAR = (
     (_job("queued", 3), "queued: waiting to be applied, 3 jobs ahead"),
     (_job("queued", 0), "queued: waiting to be applied"),
     (_job("applying", 0, 50), "applying: 50 of 120 rows"),
+    ({**_job("applying", 0), "row_count": 1}, "applying: 0 of 1 row"),
 )
 
 

@@ -1210,9 +1210,13 @@ def begin_apply(
         )
     resuming = job.status == "stopped"
     if not resuming and job.rejected and not skip_rejected:
+        are, them = ("is", "it") if job.rejected == 1 else ("are", "them")
         raise Invalid(
-            f"{job.rejected} of the rows are rejected",
-            {"skip_rejected": "correct them and preview again, or apply the rest without them"},
+            f"{job.rejected} of the rows {are} rejected",
+            {
+                "skip_rejected": f"correct {them} and preview again, "
+                f"or apply the rest without {them}"
+            },
         )
     before = job.status
     job.status = "queued"
