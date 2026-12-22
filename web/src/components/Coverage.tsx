@@ -29,7 +29,14 @@ import {
 } from "../lib/contracts";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
-import { hearChanges, useAction, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
+import {
+  hearChanges,
+  removedElsewhere,
+  useAction,
+  useLoad,
+  useReloadOn,
+  useRemoved,
+} from "../lib/hooks";
 import { EVERY, useSettings } from "../lib/lists";
 import { NOTICE } from "../lib/notice";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
@@ -974,6 +981,27 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
     setReloads((count) => count + 1);
   });
 
+  /**
+   * Reload under a refusal reads the grid again. The form holds copies of its rows, and closes.
+   * 0.9.33: where the one coverage chosen is gone since, the section says so, as it goes (P-397).
+   */
+  async function readAgain(chosen: readonly Coverage[]) {
+    setEnding(null);
+    setSettling(null);
+    setReloads((count) => count + 1);
+    const [only] = chosen.length === 1 ? chosen : [];
+    if (!only) return;
+    try {
+      const found = await api.request("get", "/api/v1/contracts/{hid}/coverage", {
+        path: { hid: contract.hid },
+        query: { filter: `hid:eq:${only.hid}`, limit: 1 },
+      });
+      if (found.total === 0) removed.heard(removedElsewhere());
+    } catch {
+      // Not read: the grid says what went wrong with its own reading.
+    }
+  }
+
   function changed(text: string, missedToo = "") {
     setAdding(false);
     setEnding(null);
@@ -1011,7 +1039,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
           coverages={settling.rows}
           onDone={changed}
           onClose={() => setSettling(null)}
-          onReload={() => setReloads((count) => count + 1)}
+          onReload={() => void readAgain(settling.rows)}
           onRemoved={removed.heard}
         />
       )}
@@ -1046,11 +1074,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
           }
           onEnded={changed}
           onClose={() => setEnding(null)}
-          // The coverages chosen are copies of the grid's read: the form goes with them.
-          onReload={() => {
-            setReloads((count) => count + 1);
-            setEnding(null);
-          }}
+          onReload={() => void readAgain(ending)}
           onRemoved={removed.heard}
         />
       )}

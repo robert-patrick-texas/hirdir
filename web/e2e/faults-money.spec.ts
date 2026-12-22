@@ -38,7 +38,8 @@ test("a list says a filter that the server refuses at its box, and goes back to 
 }) => {
   test.setTimeout(BUDGET);
   const headers = await session(request, account);
-  for (const one of ["Example Cables", "Example Racks"]) {
+  // The third is outside the filter, so that the count says when the filter has been answered.
+  for (const one of ["Example Cables", "Example Racks", "Other"]) {
     await make(request, headers, "/vendors", { name: name(one) });
   }
   const seen = await watch(page.context());
@@ -46,7 +47,7 @@ test("a list says a filter that the server refuses at its box, and goes back to 
   await page.goto("./vendors");
   const box = page.getByLabel("Filter", { exact: true });
   const total = page.getByTestId("grid-total");
-  const good = `name:contains:${suffix}`;
+  const good = `name:prefix:Example name:contains:${suffix}`;
   await box.fill(good);
   await box.press("Enter");
   await expect(total).toHaveText("2 vendors");
@@ -118,7 +119,8 @@ async function covering(
 
 /** Select every row of the coverage of the contract on show. */
 async function selectAll(page: Page, count: number) {
-  await expect(page.getByTestId("grid-total")).toHaveText(`${count} coverages`);
+  const noun = count === 1 ? "coverage" : "coverages";
+  await expect(page.getByTestId("grid-total")).toHaveText(`${count} ${noun}`);
   await page.getByTestId("grid-tick-all").click();
   await expect(page.getByTestId("grid-selected")).toContainText(`${count} selected`);
 }
@@ -453,4 +455,34 @@ test("a count of the agreements on the worklist leads to the drafts it counted",
   await lapsed.getByRole("link").click();
   await expect(page.getByTestId("grid-total")).toHaveText("1 agreement");
   await expect(gridRow(page, "grid-agreements", name("Example draft agreement"))).toBeVisible();
+});
+
+test("a coverage refused as changed and then removed by somebody else is said on Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const { number, path } = await covering(request, headers, "G", ["gone"]);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await openContract(page, number);
+  await selectAll(page, 1);
+  await page.getByRole("button", { name: "End coverage" }).click();
+  const changed = await request.patch(path("gone"), {
+    headers,
+    data: { row_version: 1, ends_on: "2030-06-30" },
+  });
+  expect(changed.status()).toBe(200);
+  const form = page.getByTestId("end-coverage");
+  await form.getByRole("button", { name: "End coverage" }).click();
+  await expect(form.locator(".alert-warn")).toContainText("Record changed.");
+  expect((await request.delete(path("gone"), { headers })).status()).toBe(204);
+  await form.getByRole("button", { name: "Reload", exact: true }).click();
+  const section = page.locator('section[aria-labelledby="contract-coverage"]');
+  await expect(section.locator(".alert-warn")).toHaveText("Not saved: someone else removed it.");
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId("grid-total")).toHaveText("No coverages");
+  await expectClean(page, seen, ["409 PATCH"]);
 });
