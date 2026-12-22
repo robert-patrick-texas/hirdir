@@ -162,8 +162,12 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
   await page.getByRole("button", { name: "New operator" }).click();
   const form = region(page, "New operator");
   await form.getByLabel("Label (required)").fill(core);
-  // 0.9.13: the colour is typed in the picker's box, which takes any #rrggbb (P-285).
-  await form.getByLabel("Colour", { exact: true }).fill("#1f6feb");
+  // 0.9.13: the colour is typed in the picker's box, which takes any #rrggbb (P-285). The
+  // box offers the next free colour once the server has named it: typed at that moment,
+  // the two would stand in the box together.
+  const colour = form.getByLabel("Colour", { exact: true });
+  await expect(colour).toHaveValue(/^#[0-9a-f]{6}$/i);
+  await colour.fill("#1f6feb");
   await form.getByRole("radio", { name: "Another contact", exact: true }).check();
   await form.getByLabel("Contact", { exact: true }).fill(leeMail.split("@")[0] ?? "");
   await form
