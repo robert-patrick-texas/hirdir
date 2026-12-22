@@ -334,7 +334,8 @@ const LINE_COLUMNS: GridColumn<PurchaseLine>[] = [
     id: "received_quantity",
     header: "Received",
     kind: "integer",
-    value: (line) => String(line.received_quantity),
+    // Nothing is waited for on a line that is not tracked: a dash, as on its request (P-396).
+    value: (line) => (line.tracked ? String(line.received_quantity) : "—"),
     numeric: true,
     width: 125,
   },
@@ -342,7 +343,7 @@ const LINE_COLUMNS: GridColumn<PurchaseLine>[] = [
     id: "pending_quantity",
     header: "Still to come",
     kind: "integer",
-    value: (line) => String(line.pending_quantity),
+    value: (line) => (line.tracked ? String(line.pending_quantity) : "—"),
     numeric: true,
     width: 172,
   },

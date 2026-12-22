@@ -55,3 +55,44 @@ test("a contract that takes a new number in a renewal has a label in view over e
   expect((await choice.boundingBox())?.width ?? 0).toBeLessThan(5);
   await expectClean(page, seen);
 });
+
+test("a purchase line that is not tracked shows a dash for received and still to come", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: name("Example Optics") });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: vendor.hid,
+    pid: name("OPT"),
+  });
+  const reference = `PR-${suffix}`;
+  await make(request, headers, "/purchase-requests", {
+    reference,
+    status: "ordered",
+    lines: [
+      { quantity: 5, part_number: "TIE-100", description: "Cable ties" },
+      { quantity: 3, catalog_entry_hid: model.hid },
+    ],
+  });
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(
+    `./purchases/lines?filter=${encodeURIComponent(`request.reference:eq:${reference}`)}`,
+  );
+  await expect(page.getByTestId("grid-total")).toHaveText("2 lines");
+  const line = (at: number) =>
+    page
+      .getByTestId("grid-purchase-lines")
+      .locator("[row-id]")
+      .filter({ has: page.locator('[col-id="line"]', { hasText: String(at) }) });
+  await expect(line(1).locator('[col-id="quantity"]')).toHaveText("5");
+  await expect(line(1).locator('[col-id="received_quantity"]')).toHaveText("—");
+  await expect(line(1).locator('[col-id="pending_quantity"]')).toHaveText("—");
+  // A line that is tracked still says its numbers, 0 among them.
+  await expect(line(2).locator('[col-id="received_quantity"]')).toHaveText("0");
+  await expect(line(2).locator('[col-id="pending_quantity"]')).toHaveText("3");
+  await expectClean(page, seen);
+});
