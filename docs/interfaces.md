@@ -5867,7 +5867,9 @@ Remove coverage, Leave out of the renewal and Renew after all. The rest are chan
 then names those it missed, in orange: "Not saved: someone else removed sw1." and "Not saved:
 someone else changed sw2 first." Remove coverage says "Already removed: sw1.", in green. A
 refusal of any other kind, as a busy server's, stops the rest as before, and the page says how
-many were done. The same button pressed again does not send those that were done.
+many were done. The same button pressed again does not send those that were done. Remove from
+the group, on the page of a circuit group, goes on past a circuit that someone else took out
+already, and names it after its count: "Already removed: Ordered link."
 
 0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
 heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put

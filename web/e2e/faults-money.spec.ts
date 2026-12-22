@@ -364,3 +364,54 @@ test("the contracts of the worklist are exported with how long each is pending o
   await chooseColumns(page, ["Pending for", "Overdue"]);
   await exported();
 });
+
+test("a circuit that someone else took out of a group is named, and the others are taken out", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const region = await make(request, headers, "/regions", { name: name("Region") });
+  const site = await make(request, headers, "/sites", {
+    name: name("Site"),
+    region_hid: region.hid,
+  });
+  const room = await make(request, headers, "/locations", {
+    name: name("Room"),
+    site_hid: site.hid,
+  });
+  const hids: string[] = [];
+  for (const one of ["Line A", "Line B"]) {
+    const circuit = await make(request, headers, "/circuits", {
+      name: name(one),
+      circuit_type: "internet",
+      a_location_hid: room.hid,
+      z_note: "The internet",
+    });
+    hids.push(circuit.hid);
+  }
+  const group = await make(request, headers, "/circuit-groups", {
+    name: name("Example lines"),
+    kind: "collection",
+  });
+  const members = `./api/v1/circuit-groups/${group.hid}/members`;
+  await request.post(members, { headers, data: { circuit_hids: hids } });
+  await signIn(page, account);
+  await page.goto(`./circuit-groups/${group.hid}`);
+  const grid = page.getByTestId("grid-circuit-group-circuits");
+  for (const one of ["Line A", "Line B"]) {
+    const row = grid.locator("[row-id]", { hasText: name(one) });
+    await row.locator('[col-id="enterprise_circuit_id"]').click();
+  }
+  const listed: { items: { hid: string; circuit_hid: string }[] } = await (
+    await request.get(members, { headers })
+  ).json();
+  const first = listed.items.find((one) => one.circuit_hid === hids[0]);
+  await request.delete(`${members}/${first?.hid}`, { headers });
+  await page.getByRole("button", { name: /^Remove from the group/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "removed from" })).toHaveText(
+    `1 circuit removed from ${name("Example lines")}. Already removed: ${name("Line A")}.`,
+  );
+  await expect(page.getByTestId("group-circuits")).toHaveText("0");
+});
