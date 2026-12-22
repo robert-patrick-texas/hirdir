@@ -97,6 +97,20 @@ def test_a_name_longer_than_its_column_does_not_run_into_the_next(
     assert "\nada.example.of.the.night.shift viewer " in listed
 
 
+def test_a_place_that_is_not_there_is_refused_as_a_place(run: Run) -> None:
+    """The refusal said "root: no region, site or location Nowhere", and nobody typed a
+    root (P-397)."""
+    refused = run("sites", "show", "Nowhere", expect=4).stderr
+    assert refused == "hirdir: no such place\n  place: no region, site or location Nowhere\n"
+
+
+def test_a_window_of_one_day_is_said_as_one(run: Run) -> None:
+    """`report coverage` and `renewals` said "within 1 days" (P-397)."""
+    assert "(within 1 day)\n" in run("report", "coverage", "--within-days", "1").stdout
+    said = run("renewals", "--within-days", "1").stdout
+    assert "ending within 1 day, overdue after " in said
+
+
 def _held(text: str) -> set[str]:
     """The control characters of what was printed, but for the end of each line."""
     return {one for one in text if one != "\n" and (ord(one) < 0x20 or 0x7F <= ord(one) < 0xA0)}

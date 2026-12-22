@@ -324,7 +324,7 @@ def test_a_restore_on_the_same_host_puts_back_the_files_and_sets_aside_the_other
     assert set(aside.contents()) == {sha_after}
     assert aside.path_of(sha_after).read_bytes() == _pdf("uploaded after")
     assert (installed.state_dir / "hirdir.db.before-restore").is_file()
-    assert f"the content of 1 files was taken from {_held(installed).root}" in result.stdout
+    assert f"the content of 1 file was taken from {_held(installed).root}" in result.stdout
     assert f"is kept at {aside.root}" in result.stdout
     assert kept not in result.stdout
 
@@ -382,6 +382,7 @@ def test_a_restore_refuses_when_a_file_is_missing_and_changes_nothing(
 
     refused = _run("restore", str(backup), code=1)
     assert "1 of the 2 reference files" in refused.output
+    assert "names has its content neither in" in refused.output
     assert f"{lost} (lost.pdf)" in refused.output
     assert "--allow-missing-files" in refused.output
     assert "Nothing was changed" in refused.output
@@ -439,7 +440,7 @@ def test_what_is_set_aside_is_what_undoing_the_last_restore_needs(installed: Con
     said = _run("restore", str(backup)).stdout
     # The first was named by a copy of the database that is gone since: it is let go.
     assert set(aside.contents()) == {second}
-    assert "the content of 1 files that an earlier restore set aside" in said
+    assert "the content of 1 file that an earlier restore set aside" in said
     assert set(Store(installed.files_dir).contents()) == set()
     # And the last restore is undone from what is kept.
     kept = installed.backup_dir / "before-restore.db"

@@ -1381,9 +1381,11 @@ def _ended(
         _show_applied(sorted(rows, key=lambda row: row["row"]))
     said = [f"applied: {job['applied']} of {job['row_count']} rows"]
     if job["stale"]:
-        said.append(f"{job['stale']} changed since the preview and were left out")
+        were = "was" if job["stale"] == 1 else "were"
+        said.append(f"{job['stale']} changed since the preview and {were} left out")
     if refused:
-        said.append(f"{refused} were refused when they were applied")
+        were = "was refused when it was" if refused == 1 else "were refused when they were"
+        said.append(f"{refused} {were} applied")
     if job.get("complete"):
         said.append(_marked(job).removeprefix(", "))
     raise client.fail(
@@ -2035,6 +2037,7 @@ def find_place(target: Target, text: str, level: str | None = None) -> dict[str,
         # A place that is asked for by name is shown whatever the view leaves out,
         # and its counts are those of the view a list shows.
         params={"root": text, "locations": False},
+        called={"root": "place"},
     )["roots"][0]
     if level is not None and found["level"] != level:
         raise client.fail(
@@ -3142,8 +3145,9 @@ def cover(
             )
         except typer.Exit:
             if covered:
+                are = "is" if covered == 1 else "are"
                 client.say(
-                    f"{covered} of {len(hids)} items are covered by {found['number']}. Fix "
+                    f"{covered} of {len(hids)} items {are} covered by {found['number']}. Fix "
                     "what was refused, then cover the other "
                     f"{len(hids) - covered} with --filter 'contract.hid:ne:{found['hid']}' added",
                     err=True,
@@ -3451,7 +3455,8 @@ def coverage_report(
         return
     client.say(f"{'as of:':<21}{found['as_of']}")
     for name in names:
-        note = f" (within {found['within_days']} days)" if name == "expiring" else ""
+        within = counted(found["within_days"], "day")
+        note = f" (within {within})" if name == "expiring" else ""
         client.say(f"{name + ':':<20} {found['totals'][name]}{note}")
     client.say(f"{'lapsed contracts:':<21}{found['lapsed_contracts']['count']}")
 
@@ -3543,8 +3548,8 @@ def renewals_worklist(
     rows.append(["all", "", *(str(found["totals"][name]) for name in RENEWAL_LISTS)])
     if format_ == "table":
         client.say(
-            f"as of {found['as_of']}: ending within {found['within_days']} days, "
-            f"overdue after {found['overdue_after']} days pending"
+            f"as of {found['as_of']}: ending within {counted(found['within_days'], 'day')}, "
+            f"overdue after {counted(found['overdue_after'], 'day')} pending"
         )
     _rows(format_, output, rows)
 

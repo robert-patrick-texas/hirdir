@@ -168,7 +168,8 @@ def load(
         db.commit()
         if job.rejected:
             raise Invalid(
-                f"{job.rejected} of the {job.row_count} rows of {file} are rejected, "
+                f"{job.rejected} of the {job.row_count} rows of {file} "
+                f"{'is' if job.rejected == 1 else 'are'} rejected, "
                 "so the load stopped there",
                 _rejected(db, job.hid),
             )

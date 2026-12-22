@@ -10,7 +10,7 @@ import shutil
 import signal
 import sys
 import tomllib
-from collections.abc import Generator, Iterable
+from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -244,8 +244,10 @@ def _headers(target: Target, more: dict[str, str] | None = None) -> dict[str, st
     return headers
 
 
-def _refusal(response: httpx2.Response) -> typer.Exit:
-    """Print the problem a refused request was answered with, and return the exit for it."""
+def _refusal(response: httpx2.Response, called: Mapping[str, str] | None = None) -> typer.Exit:
+    """Print the problem a refused request was answered with, and return the exit for it.
+    `called` is what the person knows a field of the request by."""
+    words = called or {}
     more: list[str] = []
     try:
         problem = response.json()
@@ -254,7 +256,10 @@ def _refusal(response: httpx2.Response) -> typer.Exit:
         reason = (problem.get("deleted") or {}).get("reason")
         if reason:
             detail += f": {reason}"
-        more += field_lines(detail, ((e["field"], e["message"]) for e in problem.get("errors", [])))
+        faults = problem.get("errors", [])
+        more += field_lines(
+            detail, ((words.get(e["field"], e["field"]), e["message"]) for e in faults)
+        )
         # Whom to ask, as the server gives it to an account that holds no role (P-299).
         named = [value for value in (problem.get("help") or {}).values() if value]
         if named:
@@ -279,6 +284,7 @@ def call(
     length: int | None = None,
     timeout: float = 30,
     done_before: str | None = None,
+    called: Mapping[str, str] | None = None,
 ) -> Any:
     """Call the API and return the decoded answer, or exit with the code for the error.
 
@@ -286,7 +292,8 @@ def call(
     file read in pieces says its `length`, so that it is not sent in chunks.
     `done_before` is what a command of several changes has done already: where this
     call fails it is said first, on stderr, so that the error is not read as nothing
-    having been changed.
+    having been changed. `called` names a field of the request, in a refusal, as the
+    person knows it: they typed a place, and not the `root` of a tree.
     """
     more = {"Content-Type": content_type} if content_type else {}
     if length is not None:
@@ -311,7 +318,7 @@ def call(
         return response.json() if response.content else None
     if done_before:
         say(done_before, err=True)
-    raise _refusal(response)
+    raise _refusal(response, called)
 
 
 # The rows a command asks for at a time where it reads every page of a route.

@@ -427,7 +427,7 @@ def test_exit_codes_tell_access_from_a_conflict_from_no_server(
     stale = run("import", str(file), "--entity", "items", "--apply", expect=5)
     assert "row 1  stale" in stale.stdout
     assert "changed since the preview" in stale.stdout
-    assert "1 changed since the preview and were left out" in stale.stderr
+    assert "1 changed since the preview and was left out" in stale.stderr
     monkeypatch.setattr(cli_client.httpx2, "request", request)
 
     monkeypatch.setenv("HIRDIR_TOKEN", "not-a-token")
