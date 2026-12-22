@@ -3295,6 +3295,15 @@ scripts that read this:
   most one of region_hid and site_hid", and says "at most one of region and site".
 - **A place that is not there** is refused on the command line as `place: no region, site or
   location Nowhere`. The line said `root:`, which nobody typed (P-397).
+- **A filter that is not complete is refused** (P-397): one with half a condition after its
+  first word, as `site:eq:Dallas model:like`, and one with no value, as `site:eq:`. Both are
+  the `422` of any filter that cannot be read. The half was taken as a part of the value, so
+  the records found were not those meant. A MAC or an IPv6 address stays a value.
+- **The filter that a report gives with an empty list** is one that the list takes. The
+  renewals and the coverage reports gave `in` with no HID, which the API refused with `422`.
+  They give `hid:empty:true`, which finds no record (P-397).
+- **A purchase request that nothing arrived on** stays `pending` or `ordered` when its last
+  line is lowered to 0. It became `received` (P-397).
 - **`contract/openapi.json`** says of each refusal what the API sends:
   the problem document `Problem`, as `application/problem+json`. It said that a `422` was
   `HTTPValidationError`, which is gone from it (P-397). The API answers as it did. Make a

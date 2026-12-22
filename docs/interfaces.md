@@ -4217,7 +4217,8 @@ What 0.9.6 changes:
   again has a new value in a field kept so, from someone else, the field says so beneath
   it, "Changed, now “…”. Save replaces it.", and a field not typed in takes the
   new value without a word (P-202). 0.9.33: a network or an address saved under a new name
-  is said to be saved by the new one (P-397). A page that has
+  is said to be saved by the new one, and so are a tag, a country, a state and the contact
+  of an account (P-397). A page that has
   made a record says so, with a link to it (P-204).
 - **Every grid.** Coming back to a list from a record shows the page it was on, where
   it was scrolled to, with the row that was opened marked; a new filter or sort begins
@@ -4750,7 +4751,7 @@ P-292, P-296 to P-298):
   field is marked.
 - **Audit.** 0.9.33: Action and Record type suggest every action and every kind of record
   that the trail is given, and the boxes follow the address of the page, on Back too, as
-  the search of Admin → Users does (P-397). For an Admin, the filters have Who beside
+  the search of Admin → Users and the boxes of Admin → Files do (P-397). For an Admin, the filters have Who beside
   Action and Record type: every
   account of `GET /users?retired=yes`, by username, a retired one written
   `klee (retired)`, since what it did is still in the trail; the choice is sent as
@@ -5841,7 +5842,8 @@ systems may be pressed several at once, as before. 0.9.33: a box pressed again b
 has read what the press before did is not sent, and says so above the boxes: that its change
 is under way, or that the record is still loading. So does Enter, or Set priority, in the box
 of a priority. So do Register with and Leave for several groups, pressed again while either is
-out. Before, none of them did anything, and none said so (P-397).
+out, and the box of a group on a user's page. Before, none of them did anything, and none said
+so (P-397).
 
 0.9.27: a person's own second change is never called someone else's (P-386). A change taken
 answers the new version of its record, and a page reads the record again a moment later. A
@@ -5898,7 +5900,8 @@ already, and names it after its count: "Already removed: Ordered link."
 0.9.33: a row that was refused as changed, and that someone else then removed, goes on Reload
 with the same words above its table: "Not saved: someone else removed it." (P-397). It went
 without a word. Nothing is said where the list is one page of many, or where a filter
-narrows it, as the row may only be out of view. Up or Down of a value whose neighbour someone
+narrows it, as the row may only be out of view. One coverage of a contract is asked for by
+itself, and so its table says it always. Up or Down of a value whose neighbour someone
 else removed moves the value, and says which one was removed: "poor_fit moved. Someone else
 removed too_small." It said that the value moved was removed.
 
