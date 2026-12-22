@@ -363,7 +363,8 @@ export function CoverageReport() {
                   expired or that its renewal is pending.
                 </>
               ) : (
-                "No contract has lapsed: none has ended while its status still says Active."
+                // With a filter it is of the items in view alone: another may have lapsed.
+                `${shownView.filter.trim() ? "No contract of the items in view" : "No contract"} has lapsed: none has ended while its status still says Active.`
               )}
             </p>
           </section>
