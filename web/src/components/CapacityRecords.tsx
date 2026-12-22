@@ -15,7 +15,7 @@ import { fieldErrors } from "../lib/problems";
 import { CAPACITY_RECORDS_SORT } from "../lib/tableSorts";
 import type { CapacityRecord } from "../lib/trend";
 import { useServerSort } from "../lib/useServerSort";
-import { LOADING } from "../lib/words";
+import { LOADING, saved } from "../lib/words";
 import { NO_WEEK, TrendGraph } from "./CapacityTrend";
 import { ConfirmButton } from "./ConfirmButton";
 import { TextAreaField, TextField } from "./Field";
@@ -296,9 +296,12 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
           onCancel={() => setCorrecting(null)}
           onReload={records.reload}
           onRemoved={removed.heard}
-          onCorrected={(record) => {
+          onCorrected={(record, figures) => {
             setCorrecting(null);
-            onChanged(`Figures of the week of ${record.week_of} corrected.`);
+            // Sent with its note alone, no figure was corrected (P-397).
+            onChanged(
+              figures ? `Figures of the week of ${record.week_of} corrected.` : saved("Note"),
+            );
           }}
         />
       )}
@@ -353,7 +356,8 @@ function units(figure: string): string {
 function Correct(props: {
   record: CapacityRecord;
   onCancel: () => void;
-  onCorrected: (record: CapacityRecord) => void;
+  /** Told the record as it is now, and whether a figure of it was changed or its note alone. */
+  onCorrected: (record: CapacityRecord, figures: boolean) => void;
   /** Read the records again, as when somebody else changed this one. */
   onReload: () => void;
   /** Somebody else removed this one: its table says so. */
@@ -401,7 +405,7 @@ function Correct(props: {
         body,
       }),
     );
-    if (result.ok) onCorrected(result.value);
+    if (result.ok) onCorrected(result.value, "active" in body || "with_drafts" in body);
   }
 
   const id = `correct-${record.hid}`;

@@ -533,6 +533,16 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
     `A contractor left on Friday ${suffix}`,
   );
+  // A note put right by itself corrects no figure, and the page does not say so (P-397).
+  await recordRow(page, week).getByRole("button", { name: "Correct" }).click();
+  await correction
+    .getByLabel("Why the figures are corrected (required)")
+    .fill(`A contractor left on Monday ${suffix}`);
+  await correction.getByRole("button", { name: "Correct the figures" }).click();
+  await expect(page.getByText("Note saved.", { exact: true })).toBeVisible();
+  await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
+    `A contractor left on Monday ${suffix}`,
+  );
   // The trend marks the week, and its lines go through the corrected total.
   await expect(point(page, week)).toHaveAttribute("data-adjusted", "true");
   expect(hundredths(await point(page, week).getAttribute("data-supply"))).toBe(
