@@ -3251,6 +3251,27 @@ Going back to 0.9.30 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.30_amd64.deb
 ```
 
+### From 0.9.31 to 0.9.32
+
+The schema stays at revision `0024`: 0.9.32 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Two things
+look or read differently:
+
+- **Every page has a new look** (P-395), with a menu of themes beside Sign out. Each
+  person's browser keeps the theme they choose, in its local storage under `hirdir.theme`.
+  There is nothing to set on the server.
+- **The coverage and the balance of a recorded week** are now those that the report
+  answered (D-147). They were worked out again from rounded figures, so a week could read
+  426.54% beside the report's 425.87%. A week recorded before the upgrade keeps its old
+  figure, as its exact numbers were not kept.
+
+Going back to 0.9.31 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.31_amd64.deb
+```
+
 ## Remove
 
 ```bash
