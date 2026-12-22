@@ -212,6 +212,8 @@ export function Shell() {
         <button type="button" onClick={signOut}>
           Sign out
         </button>
+        {/* The theme of the pages, which this browser keeps (P-395). */}
+        <theme-menu />
         {allows(user.role, "viewer") && <FindItem />}
       </header>
       {/* 0.9.7: a new version installed since the page was loaded (P-231). */}
