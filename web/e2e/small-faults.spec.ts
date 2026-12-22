@@ -153,3 +153,30 @@ test("a draft site with an item planned for a room in it says so before it is ma
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expectClean(page, seen);
 });
+
+test("a filter that is not complete says so at its box, and nothing is counted for it", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(BUDGET);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./reports");
+  await expect(page.getByRole("heading", { name: "Totals", exact: true })).toBeVisible();
+  const box = page.getByLabel("Filter", { exact: true });
+  for (const half of ["site:like", "site:"]) {
+    await box.fill(half);
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(box).toHaveAttribute("aria-invalid", "true");
+    await expect(box).toHaveAccessibleDescription(/not complete/);
+    // The figures on the page are still those of the view before it.
+    expect(new URL(page.url()).searchParams.get("filter")).toBeNull();
+  }
+  // The filter of a list says it in the same way.
+  await page.goto("./items");
+  const grid = page.getByLabel("Filter", { exact: true });
+  await grid.fill("site:like");
+  await grid.press("Enter");
+  await expect(grid).toHaveAccessibleDescription(/not complete/);
+  await expectClean(page, seen);
+});

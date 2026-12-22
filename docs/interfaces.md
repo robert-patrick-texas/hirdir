@@ -5532,7 +5532,9 @@ when each word is held by one of the fields its list is known by, as an item's n
 host name, serial number, asset tag and address. The words are sent as a tree of the
 filter grammar; a condition of the short form is sent as it always was. Text that is
 neither, as words with a condition after them, is answered with how that list's own short
-form reads. A word of hex digits and the colons, dots or hyphens that part them, as a MAC
+form reads. A condition that is not complete, as `site:like` or `site:`, is no word: the
+box says that it is not complete, and nothing is counted for it. A word with a colon is
+looked for in double quotes, as `"rack:b"` (P-396). A word of hex digits and the colons, dots or hyphens that part them, as a MAC
 address or an IPv6 address, is a word whatever its first group is, and the double quotes
 round a word are dropped. An item is found by its MAC address too, `mac_address`, for a
 word that can be one or a part of one: pairs of hex digits parted by colons or hyphens,

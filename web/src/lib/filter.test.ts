@@ -422,6 +422,33 @@ describe("plain words in a filter box (P-187)", () => {
     expect(parseFilter("core:sw:01", ITEM_WORDS).ok).toBe(false);
   });
 
+  it("are not taken from a condition that is not complete, which says so", () => {
+    for (const text of ["site:like", "site:", "site:contains", "sw-01274 owner.label:eq"]) {
+      expect(isWords(text), text).toBe(false);
+      const result = parseFilter(text, CONTACTS);
+      expect(result.ok, text).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toContain("is not complete");
+        expect(result.error).toContain("as in tags:has:on-call");
+      }
+      // Sent as it was typed, so that the server refuses it, and counts nothing for it.
+      expect(sentFilter(text), text).toBe(text);
+    }
+    const half = parseFilter("rack site:like", ITEM_WORDS);
+    expect(half.ok ? "" : half.error).toMatch(/^'site:like' is not complete\. .*double quotes\./);
+    // Where a list takes no words, it is said in the same way.
+    const short = parseFilter("vendor:eq");
+    expect(short.ok ? "" : short.error).toMatch(/^'vendor:eq' is not complete\. The short form/);
+  });
+
+  it("may hold a colon: an address, an interface, or a word in double quotes", () => {
+    for (const text of ["fe80::", "aa:bb", "Te1:0", "10:30", '"rack:b"', "-:up", "https://a"]) {
+      expect(isWords(text), text).toBe(true);
+      expect(parseFilter(text, ITEM_WORDS).ok, text).toBe(true);
+    }
+    expect(wordsOf('"rack:b"')).toEqual(["rack:b"]);
+  });
+
   it("find an item by a MAC address, and only by a word that can be one", () => {
     expect(wordsFilter("00:00:5e:00:53:02", ITEM_WORDS.fields, ITEM_WORDS.mac)).toEqual({
       or: [

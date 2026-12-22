@@ -155,8 +155,20 @@ export const MOST_WORDS = 8;
 // is written: never a condition, whatever its first group is (aa:bb:cc:dd:ee:ff, fd00::5).
 const HEX_WORD = /^[0-9a-f]*(?:[:.-][0-9a-f]*)+$/i;
 
+// The start of a condition, with no value yet: `site:`, `site:like`, `site:contains`.
+const HALF_CONDITION = /^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_]*$/;
+
+/** The first word of a text that is a condition begun and not complete, or null (P-396). */
+function halfCondition(text: string): string | null {
+  const halves = text
+    .split(/\s+/)
+    .filter((word) => HALF_CONDITION.test(word) && !HEX_WORD.test(word));
+  return halves[0] ?? null;
+}
+
 /** Whether text holds anything shaped like a condition of the short form: then it is no words. */
 function hasCondition(text: string): boolean {
+  if (halfCondition(text) !== null) return true;
   const rest = text
     .split(/\s+/)
     .filter((word) => !HEX_WORD.test(word))
@@ -216,14 +228,19 @@ export function wordsFilter(
  * A value runs to the start of the next condition, so it may hold spaces. The values of
  * `in` and `between` are separated by commas. A value that itself holds something shaped
  * like a condition is refused, as the server refuses it: it is far more likely a
- * mistyped operator than a value. Blank text is no filter.
+ * mistyped operator than a value. A condition that is not complete is named (P-396).
+ * Blank text is no filter.
  */
 export function parseShort(text: string, example?: string): ShortResult {
   const trimmed = text.trim();
   if (trimmed === "") return { ok: true, filter: null };
   const starts = [...trimmed.matchAll(SHORT)];
   const [first] = starts;
-  if (first?.index !== 0) return { ok: false, error: shortFormHelp(example) };
+  if (first?.index !== 0) {
+    const half = halfCondition(trimmed);
+    const said = half === null ? "" : `'${half}' is not complete. `;
+    return { ok: false, error: `${said}${shortFormHelp(example)}` };
+  }
   const conditions: Condition[] = [];
   for (const [place, match] of starts.entries()) {
     const next = starts[place + 1];
@@ -334,6 +351,13 @@ export function parseFilter(text: string, quick?: QuickFields): ShortResult {
   }
   if (!trimmed.startsWith("{")) {
     const short = parseShort(trimmed, quick?.example);
+    const half = halfCondition(trimmed);
+    if (quick && !short.ok && half !== null) {
+      return {
+        ok: false,
+        error: `'${half}' is not complete. For a word with a colon, use double quotes. ${shortFormHelp(quick.example)}`,
+      };
+    }
     if (short.ok || !quick || short.error !== shortFormHelp(quick.example)) return short;
     // Words before a condition are neither: say how each reads.
     return {
