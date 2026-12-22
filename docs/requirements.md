@@ -298,9 +298,11 @@ cloud services, with their carriers, their monthly cost and the devices at each 
   and returned to it by one change. A limit that protects the service MAY stay fixed,
   and is then listed as fixed. The application MUST be able to write a complete
   configuration file, every key with its default and description.
-- **R10.7** LATER: a person MAY choose the colour theme of the web page. One who has
-  chosen none sees the default. The choice is kept in the browser's local storage and
-  never in a cookie (P-144).
+- **R10.7** A person MAY choose the theme of the web page from a menu on every page and
+  on the sign-in page. One who has chosen none sees Light or Dark, as the device is set.
+  The choice MUST be kept in the browser's local storage alone: never in a cookie, and
+  never on the server. In every theme, words MUST have a contrast of at least 4.5 to 1
+  and edges at least 3 to 1 (P-144, P-395).
 - **R10.8** A value of a list that names another record MUST open that record: the
   group, the place, the owner, the operator, the vendor and the model of an item, and
   likewise in every other list. It looks like the text around it and is underlined

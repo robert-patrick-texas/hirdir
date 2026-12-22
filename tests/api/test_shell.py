@@ -100,6 +100,38 @@ def test_built_files_are_kept_by_the_browser_and_pages_are_not(
         assert "immutable" not in missing.headers.get("cache-control", "")
 
 
+def test_a_browser_asks_again_for_the_files_of_the_themes(
+    config: Config, tmp_path, monkeypatch
+) -> None:
+    """Their names stay when their content changes, so a browser that kept one asks each
+    time whether it is still the one here: an upgrade never mixes old files and new (P-395)."""
+    static = tmp_path / "static"
+    (static / "themes").mkdir(parents=True)
+    (static / "index.html").write_text('<html><head><base href="/" /></head></html>')
+    sheet = static / "themes" / "themes.css"
+    sheet.write_text(":root { --ink: #0b0b0b; }\n" * 100)
+    monkeypatch.setattr(app_module, "STATIC", static)
+    with TestClient(create_app(config)) as ui:
+        for headers in ({}, {"X-Forwarded-Prefix": "/hirdir"}):
+            first = ui.get("/themes/themes.css", headers=headers)
+            assert first.status_code == 200
+            assert first.headers["content-type"].startswith("text/css")
+            assert first.headers["cache-control"] == "no-cache"
+            assert "default-src 'self'" in first.headers["content-security-policy"]
+            # The same file: the browser uses the one it has.
+            kept = {**headers, "If-None-Match": first.headers["etag"]}
+            same = ui.get("/themes/themes.css", headers=kept)
+            assert same.status_code == 304
+            assert same.headers["cache-control"] == "no-cache"
+        # Another file by the same name, as after an upgrade.
+        sheet.write_text(":root { --ink: #ffffff; }\n" * 101)
+        newer = ui.get("/themes/themes.css", headers=kept)
+        assert newer.status_code == 200
+        assert "#ffffff" in newer.text
+        # A name that is not there is no page.
+        assert ui.get("/themes/no-such-file.css").status_code == 404
+
+
 def test_a_compressed_file_offers_no_range_and_its_tag_is_weak(
     config: Config, tmp_path, monkeypatch
 ) -> None:

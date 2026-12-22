@@ -30,6 +30,23 @@ describe("index.html", () => {
     expect(html).not.toContain('<div id="root"></div>');
   });
 
+  // The shared themes (P-395): their order, and the script that puts the saved theme on the
+  // page. A script that waits, or that is a module, would run after the first paint.
+  it("loads the themes in the head, by addresses that follow the prefix, before it is drawn", () => {
+    const head = html.slice(html.indexOf("<base "), html.indexOf("</head>"));
+    const sheets = [...head.matchAll(/<link rel="stylesheet" href="([^"]+)" \/>/g)];
+    expect(sheets.map(([, address]) => address)).toEqual([
+      "./themes/themes.css",
+      "./themes/theme-parts.css",
+      "./themes/theme-controls.css",
+    ]);
+    expect(head).toContain('<script src="./themes/theme.js" data-key="hirdir.theme"></script>');
+  });
+
+  it("holds the backdrop of the theme first in the body, with nothing in it", () => {
+    expect(html).toMatch(/<body class="t-page t-frame">\s*<div class="t-backdrop"><\/div>/);
+  });
+
   it("has nothing inline that the content security policy would block", () => {
     expect(html).not.toMatch(/<style/i);
     expect(html).not.toMatch(/\sstyle=/i);

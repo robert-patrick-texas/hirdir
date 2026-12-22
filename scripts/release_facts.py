@@ -71,8 +71,9 @@ def run(*cmd: str, cwd: Path | None = None) -> str:
 
 # --- Lines of code ------------------------------------------------------------------
 
-# Generated output and lock files, which nobody wrote by hand.
-LEFT_OUT_DIRS = ("src/hirdir/static/", "html/", "dist/", "contract/")
+# Generated output and lock files, which nobody wrote by hand, and the copy of the shared
+# themes, which another project counts (P-395).
+LEFT_OUT_DIRS = ("src/hirdir/static/", "html/", "dist/", "contract/", "web/public/themes/")
 # A directory of generated data that also holds a page written by hand.
 GENERATED_DATA = ("examples/",)
 # The licence is Markdown, and is not documentation.

@@ -370,7 +370,8 @@ language's code lines into three columns by path: Product (`src/`, `web/`,
 `packaging/` files that are installed), Tests (`tests/`, `web/**/*.test.*`) and Tooling
 (`scripts/`, the Makefile, build and CI files). Generated files and lock files are left
 out: the built web UI, the OpenAPI document in `contract/`, and the CSV and JSON files
-of `examples/`, which `make examples` writes.
+of `examples/`, which `make examples` writes. So is `web/public/themes/`, the copy of the
+shared themes, which another project counts (P-395).
 
 **Versions** is read from what was built, not from what was asked for: the interpreter
 and the installed packages inside the `.deb`, `sqlite3.sqlite_version` from that
