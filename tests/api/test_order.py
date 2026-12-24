@@ -1,5 +1,6 @@
 """The order of a list that people arrange, saved whole by one rule (P-400)."""
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from tests.api.inventory import API, Maker, errors
 from tests.api.test_contracts import Desk
+from tests.api.test_hardening import _together
 
 NOBODY = "0193a1f4-6c2e-7b41-9d0a-5e3f8c1a7b22"
 
@@ -376,6 +378,66 @@ def test_an_order_of_choices_is_refused_where_the_list_has_changed(desk: Desk) -
     assert "list" in errors(desk.post("/choices/order", _order(stood, "colours"), 422))
     # The values of one list are no others' rows.
     desk.post("/choices/order", _order(stood, "catalog_type"), 409)
+
+
+def test_an_order_of_choices_is_the_inventory_roles(desk: Desk, viewer: dict[str, str]) -> None:
+    stood = _values(desk, "item_condition")
+    path, body = f"{API}/choices/order", _order(stood[::-1])
+    assert desk.client.post(path, json=body, headers=viewer).status_code == 403
+    assert desk.client.post(path, json=body).status_code == 401
+    assert _values(desk, "item_condition") == stood
+
+
+# --- two people at one moment ------------------------------------------------------------
+
+
+def test_of_two_orders_sent_at_one_moment_one_is_stored_whole(desk: Desk) -> None:
+    ordered = _place(desk, "site")
+    for number, name in enumerate(("Ada Example", "Bo Example", "Cy Example", "Di Example"), 1):
+        ordered.add(name, number)
+    for _ in range(5):
+        ada, bo, cy, di = ordered.rows()
+        orders = [[di, cy, bo, ada], [bo, ada, di, cy]]
+        gate = threading.Barrier(2, timeout=5)
+
+        def send(order: list[dict[str, Any]], gate: threading.Barrier = gate) -> Any:
+            def call(caller: TestClient) -> Any:
+                gate.wait()
+                return caller.post(
+                    API + ordered.path, json=ordered.body(order), headers=desk.headers
+                )
+
+            return call
+
+        assert _together(desk.client, [send(order) for order in orders]) == [200, 409]
+        after = ordered.rows()
+        # One of the two, whole, and never a part of each.
+        assert [one["hid"] for one in after] in [[one["hid"] for one in order] for order in orders]
+        assert [one["priority"] for one in after] == [1, 2, 3, 4]
+
+
+def test_an_order_and_a_removal_at_one_moment_leave_a_whole_list(desk: Desk) -> None:
+    ordered = _place(desk, "site")
+    for number, name in enumerate(("Ada Example", "Bo Example", "Cy Example"), 1):
+        ordered.add(name, number)
+    ada, bo, cy = ordered.rows()
+    gate = threading.Barrier(2, timeout=5)
+
+    def order(caller: TestClient) -> Any:
+        gate.wait()
+        body = ordered.body([cy, bo, ada])
+        return caller.post(API + ordered.path, json=body, headers=desk.headers)
+
+    def remove(caller: TestClient) -> Any:
+        gate.wait()
+        return caller.delete(API + ordered.change(bo), headers=desk.headers)
+
+    # Whichever is first: the order is stored before the removal, or is refused after it.
+    answers = _together(desk.client, [order, remove])
+    assert answers in ([200, 204], [204, 409])
+    left = [one["contact"]["name"] for one in ordered.rows()]
+    first, last = ("Cy Example", "Ada Example") if 200 in answers else ("Ada Example", "Cy Example")
+    assert left == [first, last]
 
 
 def test_an_order_sent_again_with_its_key_is_answered_as_the_first_was(desk: Desk) -> None:

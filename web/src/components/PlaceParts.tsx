@@ -755,6 +755,7 @@ function AssignedHere(props: AssignedHereProps) {
     name: (assignment) =>
       `${assignment.contact?.name ?? "The contact"} as ${roleName(roles, assignment.role)}`,
     number: (assignment) => assignment.priority,
+    shares: true,
     send: (role, rows) =>
       api.request("post", "/api/v1/contact-assignments/order", {
         body: { [field]: place.hid, role, rows: rows.map(byPriority) },

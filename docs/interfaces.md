@@ -115,8 +115,9 @@ The answer is the list in its new order, each row as its `GET` answers it.
   was removed or was given another role. Nothing is written.
 - **The numbers.** A list of choices is numbered 10, 20, 30. Contacts are numbered 1, 2, 3.
   Two contacts next to each other that shared a number, and that stand as they stood, go
-  on sharing one. So a tie made on purpose stays until a person moves one of the two, or
-  puts another between them. The order as it stands changes nothing, whatever its numbers.
+  on sharing one. So a tie made on purpose stays until one of the two is moved. A request
+  that puts another row between them ends it; the pages never do. The order as it stands
+  changes nothing, whatever its numbers.
 - **Numbers given.** Each row may give its number itself, `sort` or `priority`, as the page
   does to undo a move. Then every row gives one, and none is lower than the one before it:
   anything else is a `422` at `rows`. Rows of one number are listed by name, as always.
@@ -5860,33 +5861,52 @@ again with nothing chosen for the members (P-397).
 number box and Set priority of a contact, and of Up and Down on Choices. It stands in the
 first column, Order, for a person who may change the list. Each row has a handle, Up, Down
 and Move to place. The handle is dragged by a pointer or a finger, and a line shows where the
-row goes. By the keyboard, Space on the handle lifts the row and the arrows move it. Space or
+row goes. The row lands where it is let go. Held near an edge of the window, the drag scrolls
+the page, and a drop past either end of the list is that end. Escape stops it. By the
+keyboard, Space on the handle lifts the row and the arrows move it. Space or
 Enter puts it down, and Escape puts it back. Leaving the handle puts it down too. Move to
 place opens a box for the number of the place, which Enter sends. A row moves inside its role
-and side alone, and a row that is alone there has no control. A screen reader hears the place
+and side alone, and a row that is alone there has no control. Contacts that share a number are
+passed in one step, however the row is moved: it never stands between them, so they go on
+sharing it. A screen reader hears the place
 of the row, as "Ada Example, place 2 of 4.", at each step.
 
 A move is saved at once, in one request. The page says "Ada Example, place 2 of 4. Saved." with
 Undo, which puts back the order and the numbers that were there. Undo stays until the next
-change on the page. Refused, the rows stand as they stood, and the refusal is said above the
+change on the page. It is refused where someone else changed the list after the move, also
+where the page shows their change already. A move made while another is out shows at once and
+goes after it: several of one list go as one order, and Undo puts back what stood before them
+all. Refused, the rows stand as they stood, and the refusal is said above the
 table: "Record changed.", with Reload, where someone else changed the list, added to it or
-removed a row of it. While a header
-sorts the table the control is off, and Back to its own order turns it on again. A contact's
-number stays on show in Priority, and is typed only where a contact is named. A second move made before the page has read the first is
-sent with the versions that the first was answered with. On Choices, a value's label and Offered
+removed a row of it. While a header sorts the table the control is off, and Back to its own
+order turns it on again. A contact's number stays on show in Priority, and is typed only
+where a contact is named. On Choices, a value's label and Offered
 read as text until Edit is pressed on the row. Save or Cancel closes it.
 
 0.9.34: a short list of plain facts is changed where it stands (P-401): the notes of a place
-and the kind of a location. The value is a button that reads as its text. Pressed, it opens
-a box with what is there. Enter saves, and so does leaving the box; in notes, Shift and Enter
-begin a line. The page then says "Saved." beside the value, with Undo, until the next change
-on the page. Escape puts back what was there, and a box left as it was closes. A value from
-a list has a box that shows the values that match what is typed. The arrows go through them,
-Enter takes the one marked, and a press takes the one pressed. Leaving takes nothing but the
+and the kind of a location. The value reads as its text, with a button after it. A part of the
+text is selected and copied as any text. The button, or a press on the text, opens a box with
+what is there, as tall as the text, up to 16 lines. Enter saves, and so does leaving the box;
+in notes, Shift and Enter begin a line. Left by a pointer, the box closes once the press is
+over, so that the press is not lost. The page then says "Saved." beside the value, with Undo,
+until the next change on the page. Undo is refused where someone else changed the record after
+the save. Escape puts back what was there, and a box left as it was closes. A value from
+a list has a box that shows the values that match what is typed, first those that begin with
+it. The arrows go through them, Enter takes the one marked, and a press takes the one pressed.
+The value that clears the field is never marked by itself: it is typed in full, marked by the
+arrows or pressed. Leaving takes nothing but the
 whole name of one value. Anything else stays in the box, which says "Not saved: choose a value
 from the list, or press Escape." A refusal stands at the box, with what was typed. A stale
 one says "Record changed." with Reload, which drops it. An inherited value says where it comes from, and
 its box opens empty: only a value typed or chosen becomes the record's own.
+
+0.9.34: the way to another page waits for such a box (P-401). A link, Back, Forward and Sign
+out first save what the box holds, and it says "Saving…". Saved, the next page opens. Where it
+is refused, or half a word is typed, the page stays, with the text and the words of the refusal
+at the box, and the keyboard in it. The box then offers Leave without saving, which goes where
+the person was going. Where the server has not answered in 4 seconds, the box says so and offers
+Leave now. A move within the page, as a filter in its address, does not wait. Before the page is
+closed or loaded again, the browser asks in its own words.
 
 0.9.27: the buttons that one action serves for every row of a table take the version of
 the row pressed too (P-386 (2)). They are Make primary of an address, Return to its default

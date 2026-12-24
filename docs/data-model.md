@@ -898,7 +898,7 @@ number entered once shows in all three places (P-172).
 | `contact_assignments.contact_hid` | reference | blank only on an assignment that stops inheritance |
 | `contact_assignments.region_hid`, `site_hid` or `location_hid` | reference | exactly one of the three, and not changed afterwards |
 | `contact_assignments.role` | choice | a value of the `contact_role` list: `shipping`, `technical`, `federal`, `operational`, `escalation` |
-| `contact_assignments.priority` | integer | 1 is primary. Left out, one more than the highest of that place and role. Two may share one, and are then listed by name. The order of a place and role is saved whole (P-400) |
+| `contact_assignments.priority` | integer | 1 is primary. Left out, one more than the highest of that place and role. Two may share one, and are then listed by name, and share it until one of them is moved. The order of a place and role is saved whole (P-400) |
 | `contact_assignments.stop_inheritance` | boolean | an assignment with no contact and this flag set means "none here, and do not look further up" |
 
 Resolution for a location and a role: take the assignments on the location. If there are

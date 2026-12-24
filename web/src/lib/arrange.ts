@@ -22,12 +22,45 @@ export function movedTo<T>(rows: readonly T[], from: number, to: number): T[] {
 }
 
 /**
- * Where a row dragged from `from` lands: at the row it is over, above or below its middle.
- * The row leaves its own place first, so that a place after it is one less.
+ * Where a row that is dragged lands: after every other row whose middle is above the pointer.
+ * `middles` are those of the other rows, in their order. Past either end it lands at that end.
  */
-export function landing(from: number, over: number, above: boolean): number {
-  const to = above ? over : over + 1;
-  return to > from ? to - 1 : to;
+export function landing(middles: readonly number[], pointer: number): number {
+  return middles.filter((middle) => middle < pointer).length;
+}
+
+/**
+ * Where a row goes that is put at `to`: past two rows that are `tied`, and never between them.
+ * Two that share a number have no order of their own, so nothing stands between them, and a
+ * row put there would end what they share. It goes on the way that it was going.
+ */
+export function pastTies<T>(
+  rows: readonly T[],
+  from: number,
+  to: number,
+  tied: (above: T, below: T) => boolean,
+): number {
+  const others = rows.filter((_, place) => place !== from);
+  const way = Math.sign(to - from);
+  let at = Math.max(0, Math.min(to, others.length));
+  while (way !== 0) {
+    const [above, below] = [others[at - 1], others[at]];
+    if (above === undefined || below === undefined || !tied(above, below)) break;
+    at += way;
+  }
+  return at;
+}
+
+/** How near an edge of the window a drag scrolls the page, in pixels, and how far in a frame. */
+const EDGE = 56;
+const FASTEST = 16;
+
+/** How far the page scrolls in a frame while a drag is held near an edge, or past it. */
+export function edgeScroll(pointer: number, height: number): number {
+  const speed = (into: number) => Math.ceil((Math.min(into, EDGE) / EDGE) * FASTEST);
+  if (pointer < EDGE) return -speed(EDGE - pointer);
+  if (pointer > height - EDGE) return speed(pointer - (height - EDGE));
+  return 0;
 }
 
 /** The place typed under Move to place, counted from 0, or null where it is none of the list. */

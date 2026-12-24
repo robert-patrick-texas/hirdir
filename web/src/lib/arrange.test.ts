@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { landing, movedTo, newest, placeTyped, placeWords, sentRows } from "./arrange";
+import {
+  edgeScroll,
+  landing,
+  movedTo,
+  newest,
+  pastTies,
+  placeTyped,
+  placeWords,
+  sentRows,
+} from "./arrange";
 
 const row = (hid: string, row_version = 1) => ({ hid, row_version });
 const hids = (rows: readonly { hid: string }[]) => rows.map((one) => one.hid).join("");
@@ -14,16 +23,46 @@ describe("a row of a list that people put in order", () => {
     expect(movedTo(rows, 9, 0).join("")).toBe("abcd");
   });
 
-  it("lands above or below the row it is over", () => {
-    // Of a b c d, b dragged over each of the others.
-    expect(landing(1, 0, true)).toBe(0);
-    expect(landing(1, 0, false)).toBe(1);
-    expect(landing(1, 2, true)).toBe(1);
-    expect(landing(1, 2, false)).toBe(2);
-    expect(landing(1, 3, false)).toBe(3);
-    // Over itself it stays.
-    expect(landing(1, 1, true)).toBe(1);
-    expect(landing(1, 1, false)).toBe(1);
+  it("lands after each other row whose middle is above the pointer, and at an end past it", () => {
+    // Of a b c d, b dragged: the middles of a, c and d.
+    const middles = [10, 50, 70];
+    expect(landing(middles, 9)).toBe(0);
+    expect(landing(middles, 11)).toBe(1);
+    expect(landing(middles, 49)).toBe(1);
+    expect(landing(middles, 51)).toBe(2);
+    expect(landing(middles, 71)).toBe(3);
+    expect(landing(middles, -400)).toBe(0);
+    expect(landing(middles, 4000)).toBe(3);
+  });
+
+  it("goes past rows that share a number in one step, and never between them", () => {
+    // Each row is its number, and two next to each other with the same one share it.
+    const tied = (above: string, below: string) => above[1] === below[1];
+    const go = (rows: string, from: number, to: number) =>
+      pastTies(rows.split(" "), from, to, tied);
+    // Up and Down of the third, past the two that share 1.
+    expect(go("a1 b1 c2", 2, 1)).toBe(0);
+    expect(go("c1 a2 b2", 0, 1)).toBe(2);
+    // Dropped between them from below or from above, it goes on the way it was going.
+    expect(go("a1 b1 c2 d3", 3, 1)).toBe(0);
+    expect(go("c1 a2 b2 d3", 0, 1)).toBe(2);
+    // One of those that share is moved itself: past the others, who go on sharing.
+    expect(go("a1 b1 c1", 0, 1)).toBe(2);
+    expect(go("a1 b1 c1", 2, 1)).toBe(0);
+    expect(go("a1 b1", 0, 1)).toBe(1);
+    // Where none share, a step is a step, and where it stands it stays.
+    expect(go("a1 b2 c3", 2, 1)).toBe(1);
+    expect(go("a1 c1 b1", 1, 1)).toBe(1);
+  });
+
+  it("scrolls the page near an edge of the window, the faster the nearer", () => {
+    expect(edgeScroll(320, 640)).toBe(0);
+    expect(edgeScroll(56, 640)).toBe(0);
+    expect(edgeScroll(28, 640)).toBe(-8);
+    expect(edgeScroll(0, 640)).toBe(-16);
+    expect(edgeScroll(-300, 640)).toBe(-16);
+    expect(edgeScroll(612, 640)).toBe(8);
+    expect(edgeScroll(900, 640)).toBe(16);
   });
 
   it("takes a place of the list and no other", () => {

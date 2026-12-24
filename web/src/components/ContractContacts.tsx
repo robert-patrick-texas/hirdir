@@ -81,6 +81,7 @@ export function ContractContacts(props: ContractContactsProps) {
     })),
     name: (naming) => `${naming.contact.name} as ${roleOne(naming.role)}`,
     number: (naming) => naming.priority,
+    shares: true,
     send: (key, order) => {
       const path = { hid: record.hid };
       const role = key === "account_manager" ? "account_manager" : "support_contact";

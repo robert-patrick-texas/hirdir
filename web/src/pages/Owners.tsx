@@ -410,6 +410,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
     ],
     name: (member) => member.contact.name,
     number: (member) => member.priority,
+    shares: true,
     send: (_, rows) =>
       api.request("post", "/api/v1/owners/{hid}/members/order", {
         path: { hid: owner.hid },

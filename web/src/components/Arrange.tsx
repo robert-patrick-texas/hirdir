@@ -9,14 +9,17 @@ import {
   type PointerEvent,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
 import {
   type Arranged,
+  edgeScroll,
   landing,
   movedTo,
   newest,
+  pastTies,
   placeTyped,
   placeWords,
   type SentRow,
@@ -41,6 +44,11 @@ interface ArrangeOptions<T extends Arranged> {
   name: (row: T) => string;
   /** The number that gives a row its place, for Undo. */
   number: (row: T) => number;
+  /**
+   * Whether rows share a number on purpose, as contacts do. A row then goes past those that
+   * share one in one step, so that they go on sharing it.
+   */
+  shares?: boolean;
   /** Send the whole of one list in its new order. Answers the list as it then is. */
   send: (key: string, rows: SentRow[]) => Promise<T[]>;
   /** Read the page again, after a move and on Reload. */
@@ -59,12 +67,27 @@ export interface Arrangement<T> {
   className: (row: T) => string;
 }
 
-/** What Undo sends: the rows as they stood, with the numbers they had. */
+/**
+ * What Undo sends: the rows as they stood, with the numbers they had, at the versions that the
+ * move was answered with. A list that somebody else changed since is refused, whatever the
+ * page has read meanwhile.
+ */
 interface Undo {
   key: string;
   hid: string;
-  order: readonly string[];
-  numbers: readonly number[];
+  rows: SentRow[];
+}
+
+/** A move that is sent, or that waits for the one before it. */
+interface Move<T> {
+  key: string;
+  /** The row that was moved. */
+  hid: string;
+  order: readonly T[];
+  /** The list as it stood, for Undo. */
+  was: readonly T[];
+  /** What an Undo sends as it is. */
+  undo?: Undo;
 }
 
 interface Lift {
@@ -73,20 +96,26 @@ interface Lift {
   to: number;
 }
 
+/** A row that is dragged, and the place it would land at: null before it has moved. */
 interface Drag {
   key: string;
   hid: string;
-  over: { hid: string; above: boolean } | null;
+  to: number | null;
 }
 
+/** How far a pointer moves before its press is a drag, in pixels. */
+const A_DRAG = 3;
 const HOW = "Space lifts it, then the arrows move it.";
 
 export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arrangement<T> {
-  const { lists, name, number, send, reload } = options;
+  const { lists, name, number, shares = false, send, reload } = options;
   const action = useAction();
   const [answers, setAnswers] = useState<Readonly<Record<string, readonly T[]>>>({});
-  // The new order while it is sent: on show at once, and gone with a refusal.
-  const [sending, setSending] = useState<OrderedList<T> | null>(null);
+  // The new orders while they are sent or wait: on show at once, and gone with a refusal.
+  const [wanted, setWanted] = useState<Readonly<Record<string, readonly T[]>>>({});
+  // The moves that wait for the one that is out. Those of one list go as one.
+  const queue = useRef<Move<T>[]>([]);
+  const working = useRef(false);
   const [lift, setLift] = useState<Lift | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
@@ -101,6 +130,13 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
   const readNow = read.join();
   const [readLast, setReadLast] = useState(readNow);
   const [reloading, setReloading] = useState<string | null>(null);
+  // Of the last move refused, the rows as the page had them, or null for an Undo, which goes at
+  // versions of its own.
+  const refusedOn = useRef<string | null>(null);
+  const latest = useRef(readNow);
+  useEffect(() => {
+    latest.current = readNow;
+  });
   if (readNow !== readLast) {
     setReadLast(readNow);
     setReloading(null);
@@ -128,23 +164,45 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
   // A drag is put back by Escape wherever the keyboard is: not every browser gives it to a
   // button that a pointer presses.
   const dragging = drag !== null;
+  // Where the pointer of the drag began and is, and whether it has gone far enough to be one.
+  const pointer = useRef({ start: 0, y: 0, moved: false });
+  const scrolled = useEffectEvent(() => {
+    if (!drag || !pointer.current.moved) return;
+    const boxes = shown(drag.key).flatMap((row) => boxOf(row) ?? []);
+    const by = edgeScroll(pointer.current.y, window.innerHeight);
+    // No further than the end of the list that the row is in.
+    const more =
+      by < 0 ? (boxes[0]?.top ?? 0) < 0 : (boxes.at(-1)?.bottom ?? 0) > window.innerHeight;
+    if (by === 0 || !more) return;
+    window.scrollBy({ top: by, behavior: "instant" });
+    setDrag({ ...drag, to: aimed(drag) });
+  });
   useEffect(() => {
     if (!dragging) return;
     const stop = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") setDrag(null);
     };
+    let frame = requestAnimationFrame(function step() {
+      scrolled();
+      frame = requestAnimationFrame(step);
+    });
     window.addEventListener("keydown", stop);
-    return () => window.removeEventListener("keydown", stop);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", stop);
+    };
   }, [dragging]);
 
   /** A list as it is stored, as far as the page knows. */
   const stored = (key: string): T[] =>
     newest(lists.find((list) => list.key === key)?.rows ?? [], answers[key]);
 
-  /** A list as it is shown: with a row that is lifted, or a move that is sent, in its place. */
+  /** A list as it is to be: with the moves that are sent or wait. */
+  const settled = (key: string): T[] => [...(wanted[key] ?? stored(key))];
+
+  /** A list as it is shown: with a row that is lifted in its place too. */
   function shown(key: string): T[] {
-    if (sending?.key === key) return [...sending.rows];
-    const rows = stored(key);
+    const rows = settled(key);
     const from = lift?.key === key ? rows.findIndex((row) => row.hid === lift.hid) : -1;
     return lift && from >= 0 ? movedTo(rows, from, lift.to) : rows;
   }
@@ -152,68 +210,111 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
   const placed = lists.map((list) => ({ key: list.key, rows: shown(list.key) }));
   const listOf = (row: T) => placed.find((list) => list.rows.some((one) => one.hid === row.hid));
 
-  /** Whether a move is not sent now, which is then said: one is out, or the list is being read. */
-  function heldBack(): boolean {
-    if (!action.busy && reloading !== readNow) return false;
-    action.holdBack(!action.busy);
-    return true;
+  /** Where a row goes that is put at `to` of the rows given: past those that share a number. */
+  function goes(key: string, rows: readonly T[], from: number, to: number): number {
+    if (!shares) return to;
+    // Two share one as the server has it: next to each other, and standing as they stood.
+    const stood = new Map(stored(key).map((row, place) => [row.hid, place]));
+    const tied = (above: T, below: T) =>
+      number(above) === number(below) && (stood.get(above.hid) ?? 0) < (stood.get(below.hid) ?? 0);
+    return pastTies(rows, from, to, tied);
   }
 
-  /** Send one list in a new order, whole, and say where the row moved now stands. */
-  async function save(key: string, order: readonly T[], hid: string, undoing?: Undo) {
-    const row = order.find((one) => one.hid === hid);
-    const was = stored(key);
-    setHeard("");
-    setSending({ key, rows: order });
-    setLanded({ hid });
-    const result = await action.run(
-      () => send(key, sentRows(order, undoing?.numbers)),
-      undefined,
-      order.map((one) => ({ hid: one.hid, version: one.row_version })),
-    );
-    setSending(null);
-    setLanded({ hid });
-    if (!result.ok) return;
-    setAnswers((held) => ({ ...held, [key]: result.value }));
-    const place = result.value.findIndex((one) => one.hid === hid);
-    const where = row ? placeWords(name(row), place, order.length) : "";
-    const undo = { key, hid, order: was.map((one) => one.hid), numbers: was.map(number) };
-    setSaid({ text: `${where} ${undoing ? "Put back." : "Saved."}`, undo: undoing ? null : undo });
-    reload();
+  /** Send the moves, one after another, and say where the last row moved now stands. */
+  async function work() {
+    working.current = true;
+    const stood = new Map<string, readonly T[]>();
+    const versions = new Map<string, number>();
+    for (let move = queue.current.shift(); move; move = queue.current.shift()) {
+      const { key, hid, order, was, undo } = move;
+      if (!stood.has(key)) stood.set(key, was);
+      // The versions that the move before was answered with, where it was of the same rows.
+      const rows =
+        undo?.rows ??
+        sentRows(
+          order.map((row) => ({ ...row, row_version: versions.get(row.hid) ?? row.row_version })),
+        );
+      const result = await action.run(
+        () => send(key, rows),
+        undefined,
+        rows.map((row) => ({ hid: row.hid, version: row.row_version })),
+      );
+      if (!result.ok) {
+        refusedOn.current = undo ? null : latest.current;
+        queue.current = [];
+        break;
+      }
+      const answer = result.value;
+      for (const row of answer) versions.set(row.hid, row.row_version);
+      setAnswers((held) => ({ ...held, [key]: answer }));
+      if (queue.current.length > 0) continue;
+      const row = answer.find((one) => one.hid === hid);
+      const where = row ? placeWords(name(row), answer.indexOf(row), answer.length) : "";
+      const before = stood.get(key) ?? [];
+      const back = before.map((one) => ({
+        hid: one.hid,
+        row_version: versions.get(one.hid) ?? one.row_version,
+      }));
+      setSaid(
+        undo
+          ? { text: `${where} Put back.`, undo: null }
+          : {
+              text: `${where} Saved.`,
+              undo: { key, hid, rows: sentRows(back, before.map(number)) },
+            },
+      );
+      reload();
+    }
+    working.current = false;
+    setWanted({});
+    setLanded((at) => at && { ...at });
+  }
+
+  /** Show a move at once, and send it, or let it wait for the one that is out. */
+  function ask(move: Move<T>) {
+    // The page is reading the list that a move was refused for: this one would be refused too.
+    if (!working.current && reloading !== null && reloading === readNow) {
+      action.holdBack(true);
+      return;
+    }
+    setWanted((orders) => ({ ...orders, [move.key]: move.order }));
+    // A move of the same list that waits is a part of this one: they are one order.
+    const waits = queue.current.find((one) => one.key === move.key);
+    if (waits) Object.assign(waits, { hid: move.hid, order: move.order });
+    else queue.current.push(move);
+    if (!working.current) void work();
   }
 
   /** Put a row at a place of its list, counted from 0. Where it stands, nothing is sent. */
   function put(key: string, row: T, to: number) {
-    const rows = stored(key);
+    const rows = settled(key);
     const from = rows.findIndex((one) => one.hid === row.hid);
     setLift(null);
     setDrag(null);
     setAsking(null);
-    if (heldBack()) {
-      setLanded({ hid: row.hid });
+    setLanded({ hid: row.hid });
+    if (from < 0) return;
+    const at = goes(key, rows, from, to);
+    if (at === from) {
+      setHeard(`${placeWords(name(row), from, rows.length)} Not moved.`);
       return;
     }
-    if (from < 0 || from === to) {
-      setHeard(from < 0 ? "" : `${placeWords(name(row), from, rows.length)} Not moved.`);
-      setLanded({ hid: row.hid });
-      return;
-    }
-    void save(key, movedTo(rows, from, to), row.hid);
+    setHeard("");
+    ask({ key, hid: row.hid, order: movedTo(rows, from, at), was: stored(key) });
   }
 
-  function undo(last: Undo) {
-    if (heldBack()) return;
-    const held = new Map(stored(last.key).map((row) => [row.hid, row]));
-    // A row that has gone since is left out, and the server then says that the list changed.
-    const order = last.order.flatMap((hid) => held.get(hid) ?? []);
-    void save(last.key, order, last.hid, last);
+  function putBack(undo: Undo) {
+    const { key, hid, rows } = undo;
+    const held = new Map(stored(key).map((row) => [row.hid, row]));
+    setLanded({ hid });
+    ask({ key, hid, order: rows.flatMap((row) => held.get(row.hid) ?? []), was: [], undo });
   }
 
   function pressed(event: KeyboardEvent, key: string, row: T, of: number) {
     if (lift?.hid !== row.hid) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      const from = stored(key).findIndex((one) => one.hid === row.hid);
+      const from = settled(key).findIndex((one) => one.hid === row.hid);
       setLift(null);
       setHeard(`${placeWords(name(row), from, of)} Put back.`);
       return;
@@ -221,7 +322,7 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
     const by = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     if (by === 0) return;
     event.preventDefault();
-    const to = Math.max(0, Math.min(of - 1, lift.to + by));
+    const to = goes(key, shown(key), lift.to, Math.max(0, Math.min(of - 1, lift.to + by)));
     setLift({ ...lift, to });
     setHeard(placeWords(name(row), to, of));
   }
@@ -239,24 +340,30 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
     );
   }
 
-  /** What a row dragged is over, of its own list: the row, and which half of it. */
-  function over(event: PointerEvent<HTMLElement>, rows: readonly T[]): Drag["over"] {
-    for (const row of rows) {
-      const box = handles.current.get(row.hid)?.closest("tr")?.getBoundingClientRect();
-      if (!box || event.clientY < box.top || event.clientY >= box.bottom) continue;
-      return { hid: row.hid, above: event.clientY < box.top + box.height / 2 };
-    }
-    return null;
+  /** Where a row stands in the window. */
+  function boxOf(row: T): DOMRect | undefined {
+    return handles.current.get(row.hid)?.closest("tr")?.getBoundingClientRect();
   }
 
-  function dropped(key: string, row: T, rows: readonly T[]) {
-    const at = drag?.over;
-    setDrag(null);
-    if (!at) return;
-    const from = rows.findIndex((one) => one.hid === row.hid);
-    const target = rows.findIndex((one) => one.hid === at.hid);
-    const to = landing(from, target, at.above);
-    if (to !== from) put(key, row, to);
+  /** The place where the row that is dragged lands, from where the pointer is now. */
+  function aimed({ key, hid }: Drag): number {
+    const rows = settled(key);
+    const from = rows.findIndex((row) => row.hid === hid);
+    const middles = rows
+      .filter((row) => row.hid !== hid)
+      .flatMap((row) => {
+        const box = boxOf(row);
+        return box ? [box.top + box.height / 2] : [];
+      });
+    return goes(key, rows, from, landing(middles, pointer.current.y));
+  }
+
+  /** The pointer of a drag is somewhere else. Answers whether it is a drag, and no press. */
+  function pointed(event: PointerEvent): boolean {
+    const at = pointer.current;
+    at.y = event.clientY;
+    at.moved ||= Math.abs(at.y - at.start) >= A_DRAG;
+    return at.moved;
   }
 
   function control(row: T, sorted: boolean): ReactNode {
@@ -305,16 +412,21 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
           onPointerDown={(event) => {
             if (event.button !== 0 || up) return;
             event.currentTarget.setPointerCapture(event.pointerId);
+            pointer.current = { start: event.clientY, y: event.clientY, moved: false };
             setAsking(null);
-            setDrag({ key, hid: row.hid, over: null });
+            setDrag({ key, hid: row.hid, to: null });
           }}
           onPointerMove={(event) => {
-            if (drag?.hid === row.hid) setDrag({ ...drag, over: over(event, rows) });
+            if (drag?.hid === row.hid && pointed(event)) setDrag({ ...drag, to: aimed(drag) });
           }}
-          onPointerUp={() => {
-            if (drag?.hid === row.hid) dropped(key, row, rows);
+          // The place of the release, and not the one last drawn: a quick drag is ahead of it.
+          onPointerUp={(event) => {
+            if (drag?.hid !== row.hid) return;
+            if (pointed(event)) put(key, row, aimed(drag));
+            else setDrag(null);
           }}
           onPointerCancel={() => setDrag(null)}
+          onLostPointerCapture={() => setDrag(null)}
         >
           <span aria-hidden="true">⠿</span>
         </button>
@@ -355,8 +467,13 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
   function className(row: T): string {
     const names = [];
     if (lift?.hid === row.hid || drag?.hid === row.hid) names.push("arrange-lifted t-selected");
-    if (drag?.over?.hid === row.hid && drag.hid !== row.hid) {
-      names.push(drag.over.above ? "arrange-above" : "arrange-below");
+    // The line where the row that is dragged goes: over the row that is there, or under it.
+    if (drag && drag.to !== null) {
+      const rows = settled(drag.key);
+      const from = rows.findIndex((one) => one.hid === drag.hid);
+      if (drag.to !== from && rows[drag.to]?.hid === row.hid) {
+        names.push(drag.to < from ? "arrange-above" : "arrange-below");
+      }
     }
     return names.join(" ");
   }
@@ -371,7 +488,7 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
         <Problem
           error={action.error}
           onReload={() => {
-            setReloading(readNow);
+            setReloading(refusedOn.current);
             reload();
           }}
         />
@@ -382,7 +499,7 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
               {last && (
                 <>
                   {" "}
-                  <button type="button" onClick={() => undo(last)}>
+                  <button type="button" onClick={() => putBack(last)}>
                     Undo
                   </button>
                 </>

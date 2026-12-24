@@ -379,6 +379,7 @@ function OwnNamings(props: CircuitContactsProps) {
       return naming.side === null ? as : `${as}, ${sideLabel(naming.side)}`;
     },
     number: (naming) => naming.priority,
+    shares: true,
     send: (key, rows) => {
       const [side, role = ""] = key.split(" ");
       return api.request("post", "/api/v1/circuits/{hid}/contacts/order", {
@@ -650,6 +651,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
     lists: byRole(vendor.contacts, (naming) => naming.role),
     name: (naming) => `${naming.contact.name} as ${carrierRoleOne(naming.role)}`,
     number: (naming) => naming.priority,
+    shares: true,
     send: (key, rows) =>
       api.request("post", "/api/v1/vendors/{hid}/contacts/order", {
         path: { hid: vendor.hid },
