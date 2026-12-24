@@ -22,7 +22,7 @@
 // the window. The window here is shorter than each of those pages.
 //
 // How this file keeps to the rules of support.ts: it signs in as an Admin of its own,
-// makes one contact, one operator and one account, under its mark, and changes nothing else, and
+// makes one contact, one operator and two accounts, under its mark, and changes nothing else, and
 // reads only where the window is and what has focus, never what is in a list.
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
@@ -355,18 +355,33 @@ test("P-398: the menu under More works by the keyboard", async ({ page, account 
   // The page on show, chosen again, leaves the keyboard on the button.
   await page.keyboard.press("Enter");
   await expect(more(page)).toBeFocused();
+
+  // On Networks, which counts as Addresses, the arrow opens the menu on Addresses too.
+  await page.goto("./networks");
+  await expect(more(page)).toHaveAccessibleName("More: Addresses");
+  await more(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(link("Addresses")).toBeFocused();
 });
 
-test("P-398: a person with View-only has every page", async ({ page, playwright }) => {
+test("P-398: a person with View-only has every page, and one with Inventory", async ({
+  browser,
+  playwright,
+}) => {
   const api = await playwright.request.newContext({
     baseURL: test.info().project.use.baseURL,
     ignoreHTTPSErrors: true,
   });
-  const viewer = await createAccount(api, `e2e-${mark("menu-bar")}-viewer`, "viewer");
+  for (const role of ["viewer", "inventory"]) {
+    const person = await createAccount(api, `e2e-${mark("menu-bar")}-${role}`, role);
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await signIn(page, person);
+    await more(page).click();
+    const pages = (await groupsOf(page)).flatMap(([, ...names]) => names);
+    expect(pages, role).toEqual(UNDER_MORE);
+    await expect(menuBar(page).getByRole("link"), role).toHaveCount(8 + UNDER_MORE.length);
+    await context.close();
+  }
   await api.dispose();
-  await signIn(page, viewer);
-  await more(page).click();
-  const pages = (await groupsOf(page)).flatMap(([, ...names]) => names);
-  expect(pages).toEqual(UNDER_MORE);
-  await expect(menuBar(page).getByRole("link")).toHaveCount(8 + UNDER_MORE.length);
 });

@@ -81,10 +81,9 @@ export function MoreMenu({
     if (at < 0) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       flushSync(() => setOpen(true));
-      to = Math.max(
-        links.findIndex((link) => link.hasAttribute("aria-current")),
-        0,
-      );
+      // The page on show, or the first where none of the menu is.
+      const pages = groups.flatMap((group) => group.pages);
+      to = current ? pages.indexOf(current) : 0;
     } else if (event.key === "ArrowDown") to = (at + 1) % links.length;
     else if (event.key === "ArrowUp") to = at - 1;
     else if (event.key === "ArrowRight") to = beside(1);
