@@ -5,7 +5,15 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
-import { devicesAt, roomOf, sideContact, supportDesk } from "../lib/circuitPage";
+import {
+  devicesAt,
+  hasUnnamedPlace,
+  retiredDesk,
+  retiredSideContact,
+  roomOf,
+  sideContact,
+  supportDesk,
+} from "../lib/circuitPage";
 import {
   CIRCUIT_TYPE_LIST,
   type Circuit,
@@ -121,12 +129,12 @@ function SideBox({
   const shown = devices.slice(0, DEVICES_SHOWN);
   // The circuit gives the HID of the place that a contact comes from. One further up than the
   // region of the site is named by what the location has in force.
-  const said = sideContact(circuit, side, choices);
-  const unnamed = said?.from && !said.from.name && at ? at.location_hid : "";
-  const place = useLoad(`contacts in force at ${unnamed}`, async (signal) =>
-    unnamed === "" ? null : readEffective("location", unnamed, signal),
+  const wanted = at && hasUnnamedPlace(circuit, side) ? at.location_hid : "";
+  const place = useLoad(`contacts in force at ${wanted}`, async (signal) =>
+    wanted === "" ? null : readEffective("location", wanted, signal),
   );
-  const call = unnamed ? sideContact(circuit, side, choices, place.data) : said;
+  const call = sideContact(circuit, side, choices, place.data);
+  const retired = retiredSideContact(circuit, side);
   const id = `band-${side}`;
   return (
     <section aria-labelledby={id} data-testid={id}>
@@ -196,11 +204,22 @@ function SideBox({
               />
             </>
           ) : (
-            NONE_ON_RECORD
+            <NobodyToCall retired={retired} />
           )}
         </Line>
       </dl>
     </section>
+  );
+}
+
+/** Nobody is on record, or only who has retired: that is said, and no number is offered. */
+function NobodyToCall({ retired }: { retired: Schemas["ContactRef"] | null }) {
+  if (!retired) return NONE_ON_RECORD;
+  return (
+    <>
+      <span className="muted">The one on record is retired: </span>
+      <Link to={`/contacts/${encodeURIComponent(retired.hid)}`}>{retired.name}</Link>
+    </>
   );
 }
 
@@ -232,7 +251,11 @@ function CarrierBox({ circuit }: { circuit: Circuit }) {
           )}
         </Line>
         <Line of="desk" label="Support desk">
-          {desk ? <ContactReach contact={desk} mail /> : NONE_ON_RECORD}
+          {desk ? (
+            <ContactReach contact={desk} mail />
+          ) : (
+            <NobodyToCall retired={retiredDesk(circuit)} />
+          )}
         </Line>
       </dl>
     </section>

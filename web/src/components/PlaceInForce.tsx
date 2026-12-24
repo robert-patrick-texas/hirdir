@@ -11,6 +11,7 @@ import { api } from "../api";
 import type { Loaded, useAction } from "../lib/hooks";
 import { markOf } from "../lib/operators";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
+import { telHref } from "../lib/phone";
 import {
   addressLines,
   clearedShipAddress,
@@ -24,7 +25,7 @@ import {
   type Standing,
   standingOf,
 } from "../lib/places";
-import { mailtoHref, telHref } from "../lib/product";
+import { mailtoHref } from "../lib/product";
 import type { SortColumns } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
 import { LOADING } from "../lib/words";

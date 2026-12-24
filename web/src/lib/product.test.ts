@@ -11,7 +11,6 @@ import {
   site,
   siteOfAbout,
   siteOfSettings,
-  telHref,
   titleOf,
 } from "./product";
 
@@ -175,29 +174,9 @@ describe("SiteStore", () => {
   });
 });
 
-describe("mailtoHref and telHref", () => {
+describe("mailtoHref", () => {
   it("writes to the address as it is given", () => {
     expect(mailtoHref("tools@example.net")).toBe("mailto:tools@example.net");
     expect(mailtoHref("net+tools@example.net")).toBe("mailto:net+tools@example.net");
-  });
-
-  it("dials the + and the digits, up to the first letter", () => {
-    expect(telHref("+1 555 0100")).toBe("tel:+15550100");
-    expect(telHref("+1 555 0100 ext. 12")).toBe("tel:+15550100");
-    expect(telHref("+1 (555) 0100 x12")).toBe("tel:+15550100");
-    expect(telHref("(+1) 555-0100")).toBe("tel:+15550100");
-    expect(telHref("555.0100")).toBe("tel:5550100");
-    expect(telHref("+1 555 0100, 12")).toBe("tel:+15550100");
-    expect(telHref("+1 555 0100 #12")).toBe("tel:+15550100");
-  });
-
-  it("drops a + that is not before the first digit, and every other mark", () => {
-    expect(telHref("555+0100")).toBe("tel:5550100");
-    expect(telHref("*555 0100#")).toBe("tel:5550100");
-  });
-
-  it("links nothing where there is nothing to dial before a letter", () => {
-    expect(telHref("ext. 12")).toBeNull();
-    expect(telHref("+")).toBeNull();
   });
 });

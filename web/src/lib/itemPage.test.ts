@@ -11,7 +11,6 @@ import {
   watcherNote,
   watchers,
   withinSite,
-  withNumbers,
 } from "./itemPage";
 import type { PlaceEffective, RoleContacts } from "./places";
 
@@ -248,30 +247,5 @@ describe("the cover of an item", () => {
     });
     expect(vendorsDesk(named([], "the desk"))).toEqual({ contact: null, text: "the desk" });
     expect(vendorsDesk(null)).toEqual({ contact: null, text: "" });
-  });
-});
-
-describe("a telephone number within free text", () => {
-  const numbers = (text: string) =>
-    withNumbers(text)
-      .filter((piece) => piece.number)
-      .map((piece) => piece.text);
-
-  it("is found, and the words around it stay", () => {
-    const text = "Enterprise support desk, +1 555 0100. Quote the contract number.";
-    expect(numbers(text)).toEqual(["+1 555 0100"]);
-    expect(
-      withNumbers(text)
-        .map((piece) => piece.text)
-        .join(""),
-    ).toBe(text);
-    expect(numbers("Call 212-555-0100 or (212) 555-0101")).toEqual([
-      "212-555-0100",
-      "(212) 555-0101",
-    ]);
-  });
-
-  it("is not a date, a contract's number or an address", () => {
-    expect(numbers("since 2026-12-24, CON-2025-0001, 192.0.2.25")).toEqual([]);
   });
 });

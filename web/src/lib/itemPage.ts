@@ -174,17 +174,6 @@ export function coveredText(item: Pick<Item, "covered" | "covered_until">, from 
   return item.covered_until ? `until ${item.covered_until}` : "covered, with no end date";
 }
 
-// A telephone number within free text: one with its country, or ten digits in the usual groups.
-const NUMBER = /(\+\d[\d ().-]{5,}\d|\(\d{3}\) ?\d{3}[ .-]\d{4}|\b\d{3}[ .-]\d{3}[ .-]\d{4}\b)/;
-
-/** Free text in pieces, each a telephone number, to be a link that dials it, or other words. */
-export function withNumbers(text: string): Array<{ text: string; number: boolean }> {
-  return text
-    .split(NUMBER)
-    .map((piece, at) => ({ text: piece, number: at % 2 === 1 }))
-    .filter((piece) => piece.text !== "");
-}
-
 /** Whom to call at the vendor of a contract: a contact on record, or else its own text. */
 export function vendorsDesk(contract: Pick<Contract, "effective"> | null | undefined): {
   contact: Schemas["ContactRef"] | null;

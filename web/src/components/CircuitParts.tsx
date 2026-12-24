@@ -254,7 +254,7 @@ export function CircuitSides({ circuit }: { circuit: Circuit }) {
   const counting = countingSide(circuit);
   const deciding = circuit.cost_side === "z" ? "z" : "a";
   return (
-    <Part id="sides" title="Dates of both sides" value={datesText(circuit)}>
+    <Part id="sides" title="Dates of both sides" value={datesText(circuit, today())}>
       <p className="hint">
         The A side is the source and the Z side the destination. A side at a location has that
         location&apos;s site, region, address and site contacts. A side with no location ends
@@ -984,14 +984,15 @@ function CostForm({ circuit, line, onDone, onReload, onRemoved }: CostFormProps)
   const amount = readMoney(cost);
   const badAmount = "error" in amount ? amount.error : undefined;
   const ready = description.trim() !== "" && "value" in amount && amount.value !== null;
+  // The carrier of the line that was added last stays for the next one: it is nothing to save.
+  const [kept, setKept] = useState("");
   const typed: Array<[now: string, was: string | null | undefined]> = [
     [description, line?.description],
     [cost, line?.monthly_cost],
     [starts, line?.starts_on],
     [ends, line?.ends_on],
     [notes, line?.notes],
-    // Kept for the next line that is added, the carrier alone is nothing to save.
-    ...(line ? [[vendor, line.vendor_hid] as [string, string | null]] : []),
+    [vendor, line ? line.vendor_hid : kept],
   ];
   useUnsaved(action.busy || typed.some(([now, was]) => now !== (was ?? "")));
 
@@ -1016,6 +1017,7 @@ function CostForm({ circuit, line, onDone, onReload, onRemoved }: CostFormProps)
         return;
       }
       onDone(`Line ${result.value.description} added to ${circuit.name}.`);
+      setKept(vendor);
       setDescription("");
       setCost("");
       setStarts("");

@@ -7,6 +7,8 @@ import {
   datesText,
   devicesAt,
   devicesText,
+  retiredDesk,
+  retiredSideContact,
   roomOf,
   segmentsText,
   sideContact,
@@ -104,6 +106,34 @@ describe("whom to call", () => {
     expect(sideContact(side(shipping), "z", [])).toBeNull();
   });
 
+  it("at a side is of the nearest place that has a number, whatever the role", () => {
+    const quiet = (name: string) => named(name, { email: "x@example.net" });
+    const tech = role("technical", [named("Region tech", { phone: "1" })], "region", "region");
+    const ops = role("operational", [named("Site ops", { phone: "2" })]);
+    const hall = role("shipping", [quiet("Hall dock")], "location", "room");
+    const own = role("escalation", [named("Own", { phone: "3" })], "own", "circuit");
+    const who = (...all: object[]) => sideContact(side(...all), "a", [])?.contact.name;
+    expect(who(tech, ops)).toBe("Site ops");
+    // One with no number does not hold back a number further up, until there is none at all.
+    expect(who(tech, ops, hall)).toBe("Site ops");
+    expect(who(hall, role("technical", [quiet("Far")], "region", "region"))).toBe("Hall dock");
+    expect(who(tech, ops, own)).toBe("Own");
+    // Of one place, the role decides.
+    expect(who(role("shipping", [named("Dock", { phone: "4" })]), ops)).toBe("Site ops");
+  });
+
+  it("is said to be retired where every one on record is", () => {
+    const old = named("Old desk", { phone: "1", record_status: "retired" });
+    const desk = (...value: Named[]) =>
+      circuit({}, { support_contacts: { value, source: "own", source_hid: null } });
+    expect(supportDesk(desk(old))).toBeNull();
+    expect(retiredDesk(desk(old))?.name).toBe("Old desk");
+    expect(retiredDesk(desk(old, named("Desk")))).toBeNull();
+    expect(retiredDesk(circuit())).toBeNull();
+    expect(retiredSideContact(side(role("technical", [old])), "a")?.name).toBe("Old desk");
+    expect(retiredSideContact(side(role("technical", [old]), shipping), "a")).toBeNull();
+  });
+
   it("at a side says which place the contact comes from, and none for one named here", () => {
     const from = (source: string, hid: string, place?: object) =>
       sideContact(
@@ -196,15 +226,26 @@ describe("what a part says while it is closed", () => {
   });
 
   it("of the dates: the last that happened, once where both sides are alike", () => {
-    expect(datesText(circuit())).toBe("no date");
+    const now = "2026-12-24";
+    expect(datesText(circuit(), now)).toBe("no date");
     const day = (value: string, source = "a_side") => ({ ...none, value, source });
     const a = { a_activated_on: "2025-08-18" };
-    expect(datesText(circuit(a, { z_activated_on: day("2025-08-18") }))).toBe(
+    expect(datesText(circuit(a, { z_activated_on: day("2025-08-18") }), now)).toBe(
       "activated 2025-08-18",
     );
-    expect(datesText(circuit(a, { z_disconnected_on: day("2026-01-31", "own") }))).toBe(
+    expect(datesText(circuit(a, { z_disconnected_on: day("2026-01-31", "own") }), now)).toBe(
       "A side activated 2025-08-18, Z side disconnected 2026-01-31",
     );
+  });
+
+  it("of a day that is still to come, that it is; the last day in service is today's still", () => {
+    const now = "2026-12-24";
+    const only = (more: object) => datesText(circuit(more), now);
+    expect(only({ a_disconnected_on: "2027-06-30" })).toBe("A side to be disconnected 2027-06-30");
+    expect(only({ a_disconnected_on: now })).toBe(`A side to be disconnected ${now}`);
+    expect(only({ a_activated_on: "2027-03-01" })).toBe("A side to be activated 2027-03-01");
+    expect(only({ a_activated_on: now })).toBe(`A side activated ${now}`);
+    expect(only({ a_installed_on: "2027-01-05" })).toBe("A side to be installed 2027-01-05");
   });
 
   it("of where it counts and of the cost", () => {

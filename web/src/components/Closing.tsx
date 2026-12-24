@@ -43,6 +43,12 @@ export function CloseButton() {
   );
 }
 
+/** Whether a search box of the form has words in it: something is looked for, and not chosen. */
+function holdsWords(form: HTMLElement | null): boolean {
+  const boxes = form?.querySelectorAll<HTMLInputElement>('input[type="search"]') ?? [];
+  return [...boxes].some((box) => box.value.trim() !== "");
+}
+
 interface ClosableProps {
   /** What the form is called, as its heading has it. */
   title: string;
@@ -70,11 +76,11 @@ export function Closable({ title, within, onClose, children }: ClosableProps) {
         unsaved.current = holds;
       },
       leave: () => {
-        if (unsaved.current) setAsking(true);
+        if (unsaved.current || holdsWords(within.current)) setAsking(true);
         else close.current();
       },
     }),
-    [],
+    [within],
   );
   useEffect(() => {
     const form = within.current;

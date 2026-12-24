@@ -52,6 +52,26 @@ function firstToReach(contacts: readonly NamedContact[]): Contact | null {
   return live.find(hasNumber) ?? live[0] ?? null;
 }
 
+/** Of contacts that are all retired, the first: the page says so, and offers no number. */
+function onlyRetired(contacts: readonly NamedContact[]): Contact | null {
+  const all = contacts.map(({ contact }) => contact);
+  return all.every((one) => one.record_status === "retired") ? (all[0] ?? null) : null;
+}
+
+/** The support desk on record where every one of them is retired. */
+export function retiredDesk(circuit: Pick<Circuit, "effective">): Contact | null {
+  return onlyRetired(circuit.effective.support_contacts?.value ?? []);
+}
+
+/** The site contact on record of a side where every one of them is retired. */
+export function retiredSideContact(
+  circuit: Pick<Circuit, "effective">,
+  side: Side,
+): Contact | null {
+  const entries = circuit.effective.site_contacts?.[side] ?? [];
+  return onlyRetired(entries.flatMap(({ value }) => value));
+}
+
 /** The support desk of the carrier in force: whom to call when the circuit is down. */
 export function supportDesk(circuit: Pick<Circuit, "effective">): Contact | null {
   return firstToReach(circuit.effective.support_contacts?.value ?? []);
@@ -66,57 +86,91 @@ export interface SideReach {
   from: Reach["from"];
 }
 
+type SidesOf = Pick<Circuit, "effective" | "a_side" | "a_note" | "z_side" | "z_note" | "z_group">;
+
+/** The path of each place that a contact of a side may come from, as far as it is known. */
+function pathsOf(
+  at: Schemas["CircuitSide"] | null,
+  place: PlaceEffective | null | undefined,
+): ReadonlyMap<string, string> {
+  const paths = new Map<string, string>();
+  for (const { source_hid, source_path } of place?.contacts ?? []) {
+    if (source_hid && source_path) paths.set(source_hid, source_path);
+  }
+  if (at) {
+    paths.set(at.region_hid, at.site_path.split(PATH_SEPARATOR).slice(0, -1).join(PATH_SEPARATOR));
+    paths.set(at.site_hid, at.site_path);
+    paths.set(at.location_hid, at.path);
+  }
+  return paths;
+}
+
+/** Whether a contact of a side comes from a place that the circuit gives no name of. */
+export function hasUnnamedPlace(circuit: SidesOf, side: Side): boolean {
+  const paths = pathsOf(sideOf(circuit, side).at, null);
+  return (circuit.effective.site_contacts?.[side] ?? []).some(
+    ({ source, source_hid }) => source !== "own" && !paths.has(source_hid),
+  );
+}
+
 /**
- * Whom to call at a side, found as on the page of an item (`firstToCall`): the first site contact
- * in force that has a telephone number, in the role technical, operational or escalation, and
- * then in the others as the server lists them. With no number at all, the first contact.
+ * Whom to call at a side: of the nearest place that has a contact with a telephone number, the
+ * contact in the role technical, operational or escalation, or else in the first other role as
+ * the server lists them. The circuit itself is the nearest, then the location of the side, and
+ * so on up to its regions. With no number at all, the nearest place that has a contact.
  *
  * The circuit says from which level a contact comes, by its HID. `place` is what the location of
- * the side has in force, where it was read, for the name of a place that the side does not say.
+ * the side has in force, where it was read, for a place further up than the region of the site.
  */
 export function sideContact(
-  circuit: Pick<Circuit, "effective" | "a_side" | "a_note" | "z_side" | "z_note" | "z_group">,
+  circuit: SidesOf,
   side: Side,
   choices: readonly Choice[] | undefined,
   place?: PlaceEffective | null,
 ): SideReach | null {
   const { at } = sideOf(circuit, side);
-  const paths = new Map<string | null, string | null>([
-    ...(place?.contacts ?? []).map((one) => [one.source_hid, one.source_path] as const),
-    ...(at
-      ? ([
-          [at.region_hid, at.site_path.split(PATH_SEPARATOR).slice(0, -1).join(PATH_SEPARATOR)],
-          [at.site_hid, at.site_path],
-          [at.location_hid, at.path],
-        ] as const)
-      : []),
-  ]);
+  const paths = pathsOf(at, place);
   const entries = circuit.effective.site_contacts?.[side] ?? [];
-  const inForce: InForceAt = {
-    hid: at?.location_hid ?? "",
-    level: "location",
-    path: at?.path ?? "",
-    contacts: entries.map(({ role, source, source_hid, value }) => ({
-      role,
-      label: contactRole(side, role, choices),
-      // One that the circuit names itself comes from no place.
-      source: source === "own" ? "none" : source,
-      source_hid,
-      source_path: paths.get(source_hid) ?? null,
-      contacts: value.map(({ hid, contact, priority }) => ({
-        ...contact,
-        contact_hid: contact.hid,
-        assignment_hid: hid,
-        priority,
-      })),
-    })),
-  };
   const first = [...SITE_CONTACT, ...ON_CALL];
   const roles = [
     ...first,
     ...entries.map(({ role }) => role).filter((one) => !first.includes(one)),
   ];
-  const found = firstToCall(inForce, roles, hasNumber) ?? firstToCall(inForce, roles);
+  // The longer its path, the nearer a place is. One whose path is not known yet stands after the
+  // places of its level that are.
+  const nearness = ({ source, source_hid }: (typeof entries)[number]) => {
+    if (source === "own") return Number.POSITIVE_INFINITY;
+    const path = paths.get(source_hid);
+    if (path !== undefined) return path.split(PATH_SEPARATOR).length;
+    return source === "location" && at ? at.site_path.split(PATH_SEPARATOR).length + 0.5 : 0;
+  };
+  const near = [...new Set(entries.map(nearness))].sort((one, other) => other - one);
+  const inForce = near.map(
+    (nearest): InForceAt => ({
+      hid: at?.location_hid ?? "",
+      level: "location",
+      path: at?.path ?? "",
+      contacts: entries
+        .filter((entry) => nearness(entry) === nearest)
+        .map(({ role, source, source_hid, value }) => ({
+          role,
+          label: contactRole(side, role, choices),
+          // One that the circuit names itself comes from no place.
+          source: source === "own" ? "none" : source,
+          source_hid,
+          source_path: paths.get(source_hid) ?? null,
+          contacts: value.map(({ hid, contact, priority }) => ({
+            ...contact,
+            contact_hid: contact.hid,
+            assignment_hid: hid,
+            priority,
+          })),
+        })),
+    }),
+  );
+  const of = (wanted: Parameters<typeof firstToCall>[2]) =>
+    inForce.map((one) => firstToCall(one, roles, wanted)).find((one) => one !== null);
+  const found = of(hasNumber) ?? of(() => true);
   if (!found) return null;
   const { contact, otherRole, from } = found;
   return { contact, role: otherRole || contactRole(side, roles[0] ?? "", choices), from };
@@ -258,15 +312,20 @@ export function segmentsText(circuit: Pick<Circuit, "carriers" | "carrier">): st
   return `${segments.length}: ${[...new Set(segments.map(({ vendor }) => vendor))].join(", ")}`;
 }
 
-/** "activated 2025-08-18; Z side 2025-08-20", or that neither side has a date. */
-export function datesText(circuit: CircuitDates): string {
+/**
+ * "activated 2025-08-18", for each side where they differ, or that neither side has a date. A day
+ * still to come is said so: "to be disconnected 2027-06-30". The day a side is disconnected is
+ * the last that it is in service. `day` is today.
+ */
+export function datesText(circuit: CircuitDates, day: string): string {
   const said = (side: Side) => {
     const gone = dateInForce(circuit, side, "disconnected_on").value;
     const active = dateInForce(circuit, side, "activated_on").value;
     const installed = dateInForce(circuit, side, "installed_on").value;
-    if (gone) return `disconnected ${gone}`;
-    if (active) return `activated ${active}`;
-    return installed ? `installed ${installed}` : "";
+    if (gone) return `${gone < day ? "" : "to be "}disconnected ${gone}`;
+    if (active) return `${active > day ? "to be " : ""}activated ${active}`;
+    if (!installed) return "";
+    return `${installed > day ? "to be " : ""}installed ${installed}`;
   };
   const [a, z] = [said("a"), said("z")];
   if (!a && !z) return "no date";

@@ -98,60 +98,11 @@ export const RECORD_TYPES: readonly string[] = [
   "vendor_contact",
 ];
 
-// How many fields a line of the trail names, and how long a value in it may be.
-const FIELDS_NAMED = 3;
+// How long a line of the trail may be, and a value in it, in characters.
+const LINE = 64;
 const VALUE_SHOWN = 40;
 
-/** The name of a field in words: `a_location_hid` is "a location". */
-function fieldWords(field: string): string {
-  return field.replace(/_hid$/, "").replaceAll("_", " ");
-}
-
-/** A value short enough for a line, or null: no list, no record and no HID. */
-function shortValue(value: unknown): string | null {
-  if (value !== null && value !== undefined && typeof value === "object") return null;
-  const text = formatValue(value);
-  return text.length > VALUE_SHOWN || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-/.test(text) ? null : text;
-}
-
-/**
- * What an event changed, as one line of words (P-402): the one field with what it was and what
- * it is, or the names of the fields, the first of them with its value where it names the record.
- * The values are on demand beneath it.
- */
-export function changesWords(
-  changes: ReadonlyArray<Readonly<Record<string, unknown>>> | null | undefined,
-): string {
-  const named = (changes ?? []).flatMap(
-    (change): Array<Readonly<Record<string, unknown>>> =>
-      typeof change.field === "string" && change.field !== ""
-        ? [change]
-        : Object.entries(change).map(([field, value]) => ({ field, new: value })),
-  );
-  const words = named.map((change) => {
-    const field = fieldWords(String(change.field));
-    const [was, is] = [shortValue(change.old), shortValue(change.new)];
-    if (is === null || change.new === null || change.new === undefined) return field;
-    if (NAMES.has(String(change.field)) && !change.old) return `${field} ${is}`;
-    return named.length === 1 && was !== null && "old" in change
-      ? `${field}: ${was} → ${is}`
-      : field;
-  });
-  // What names the record comes first.
-  const order = [...words.keys()].sort(
-    (one, other) =>
-      Number(NAMES.has(String(named[other]?.field))) - Number(NAMES.has(String(named[one]?.field))),
-  );
-  // A name with its value takes the room of two fields.
-  const hasName = named.some((change) => NAMES.has(String(change.field)));
-  const shown = order
-    .slice(0, hasName ? FIELDS_NAMED - 1 : FIELDS_NAMED)
-    .map((place) => words[place]);
-  const more = words.length - shown.length;
-  return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
-}
-
-/** The fields that name a record. */
+/** The fields that name a record: they come first in a line. */
 const NAMES: ReadonlySet<string> = new Set([
   "name",
   "hostname",
@@ -161,7 +112,106 @@ const NAMES: ReadonlySet<string> = new Set([
   "title",
   "file_name",
   "key",
+  "description",
 ]);
+
+/** The name of a field in words: `a_location_hid` is "a location". */
+function fieldWords(field: string): string {
+  return field.replace(/_hid$/, "").replaceAll("_", " ");
+}
+
+function isBlank(value: unknown): boolean {
+  return value === null || value === undefined || value === "" || isEmptyList(value);
+}
+
+function isEmptyList(value: unknown): boolean {
+  return Array.isArray(value) && value.length === 0;
+}
+
+/** A value short enough for a line, or null: no list, no record and no HID. */
+function shortValue(value: unknown): string | null {
+  if (isBlank(value)) return formatValue(null);
+  if (typeof value === "object") return null;
+  const text = formatValue(value);
+  return text.length > VALUE_SHOWN || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-/.test(text) ? null : text;
+}
+
+/** What was put into a list of plain values and what was taken out, "+ lab, − core", or null. */
+function listWords(was: unknown, is: unknown): string | null {
+  const lists = [was, is].map((value) => (isBlank(value) ? [] : value));
+  const plain = lists.every(
+    (list) => Array.isArray(list) && list.every((one) => shortValue(one) !== null && !isBlank(one)),
+  );
+  if (!plain || !lists.some((list) => (list as unknown[]).length > 0)) return null;
+  const [before, after] = lists.map((list) => (list as unknown[]).map(formatValue)) as [
+    string[],
+    string[],
+  ];
+  const marked = (mark: string, all: string[]) => all.map((one) => `${mark} ${one}`);
+  return [
+    ...marked(
+      "+",
+      after.filter((one) => !before.includes(one)),
+    ),
+    ...marked(
+      "−",
+      before.filter((one) => !after.includes(one)),
+    ),
+  ].join(", ");
+}
+
+/** One field in words. `made` is that every field of the event was blank before it. */
+function changeWords(change: Readonly<Record<string, unknown>>, made: boolean): string {
+  const field = fieldWords(String(change.field));
+  const { old: was, new: is } = change;
+  if (Array.isArray(was) || Array.isArray(is)) {
+    const list = listWords(was, is);
+    if (list) return `${field}: ${list}`;
+  }
+  const [before, after] = [shortValue(was), shortValue(is)];
+  if (before === null || after === null) {
+    if (made) return field;
+    return `${field} ${isBlank(was) ? "set" : isBlank(is) ? "cleared" : "changed"}`;
+  }
+  return made ? `${field} ${after}` : `${field}: ${before} → ${after}`;
+}
+
+/**
+ * What an event changed, as one line of words (P-402): what each field was and what it is, as
+ * many as a line has room for, those that name the record first, and how many more there are. A
+ * record that was made gives its values alone; one that was removed, what they were. A field
+ * that was blank and stays so is not counted. Every value is on demand beneath the line.
+ */
+export function changesWords(
+  changes: ReadonlyArray<Readonly<Record<string, unknown>>> | null | undefined,
+): string {
+  if (!changes || changes.length === 0) return "";
+  const named = changes
+    .flatMap(
+      (change): Array<Readonly<Record<string, unknown>>> =>
+        typeof change.field === "string" && change.field !== ""
+          ? [change]
+          : Object.entries(change).map(([field, value]) => ({ field, new: value })),
+    )
+    .filter((change) => !(isBlank(change.old) && isBlank(change.new)));
+  if (named.length === 0) return "no value";
+  const made = named.length > 1 && named.every((change) => isBlank(change.old));
+  // Those that name the record, then those whose value is shown, then the others.
+  const rank = (change: Readonly<Record<string, unknown>>) => {
+    if (NAMES.has(String(change.field))) return 0;
+    return shortValue(change.old) === null || shortValue(change.new) === null ? 2 : 1;
+  };
+  const words = [...named]
+    .sort((one, other) => rank(one) - rank(other))
+    .map((change) => changeWords(change, made));
+  const shown: string[] = [];
+  for (const one of words) {
+    if (shown.length > 0 && [...shown, one].join(", ").length > LINE) break;
+    shown.push(one);
+  }
+  const more = words.length - shown.length;
+  return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
+}
 
 /** The action of the event in which an Admin deleted a record. */
 const DELETE = "delete";

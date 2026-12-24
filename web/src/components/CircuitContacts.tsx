@@ -310,6 +310,8 @@ function NameCircuitContact(props: {
   const [contact, setContact] = useState("");
   const [side, setSide] = useState<"" | Side>("");
   const [role, setRole] = useState("");
+  // The side and the role of the one named last stay for the next: they are nothing to save.
+  const [kept, setKept] = useState({ side: "", role: "" });
   const [priority, setPriority] = useState("");
   const action = useAction();
   const known = ["contact_hid", "side", "role", "priority"];
@@ -341,12 +343,18 @@ function NameCircuitContact(props: {
     onChanged(
       `${result.value.contact.name} is now named as ${contactRole(result.value.side, result.value.role, choices).toLowerCase()} of ${circuit.name}.`,
     );
+    setKept({ side, role });
     setContact("");
     setPriority("");
   }
 
-  // Kept for the next one, the role and the side alone are nothing to save.
-  useUnsaved(action.busy || contact !== "" || priority.trim() !== "");
+  useUnsaved(
+    action.busy ||
+      contact !== "" ||
+      priority.trim() !== "" ||
+      side !== kept.side ||
+      role !== kept.role,
+  );
 
   return (
     <form onSubmit={submit} className="stack" noValidate>

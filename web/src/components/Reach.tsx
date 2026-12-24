@@ -4,9 +4,10 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { Schemas } from "../api";
-import { type Reach, withNumbers } from "../lib/itemPage";
+import type { Reach } from "../lib/itemPage";
+import { telHref, withNumbers } from "../lib/phone";
 import { placePath } from "../lib/places";
-import { mailtoHref, telHref } from "../lib/product";
+import { mailtoHref } from "../lib/product";
 
 /** A telephone number, whole on one line. One with nothing to dial stays text. */
 export function Dial({ number }: { number: string }) {

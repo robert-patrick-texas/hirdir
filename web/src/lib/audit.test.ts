@@ -82,30 +82,73 @@ describe("who made a change, as a history writes it (P-316)", () => {
 });
 
 describe("changesWords", () => {
-  it("says one short change with what it was and what it is", () => {
+  const made = (field: string, value: unknown) => ({ field, old: null, new: value });
+  const gone = (field: string, value: unknown) => ({ field, old: value, new: null });
+  const HID = "01a2aa08-abc8-72b9-9fe0-1d9cb551caa7";
+
+  it("says what a value was and what it is, also one that was set or cleared", () => {
     expect(changesWords([{ field: "record_status", old: "active", new: "retired" }])).toBe(
       "record status: active → retired",
     );
-    expect(changesWords([{ field: "speed", old: null, new: 10 }])).toBe("speed: (none) → 10");
+    expect(changesWords([made("asset_tag", "ATa1")])).toBe("asset tag: (none) → ATa1");
+    expect(changesWords([gone("asset_tag", "ATa1")])).toBe("asset tag: ATa1 → (none)");
   });
 
-  it("names several fields, with the name of the record first, and counts the rest", () => {
+  it("gives what a removed record was, its name first, and counts no field that was blank", () => {
     expect(
       changesWords([
-        { field: "a_location_hid", old: null, new: "x" },
-        { field: "z_note", old: null, new: "x" },
-        { field: "notes", old: null, new: "x" },
-        { field: "name", old: null, new: "Site-1 MPLS" },
+        gone("circuit_hid", HID),
+        gone("description", "Port"),
+        gone("monthly_cost", "1250"),
       ]),
-    ).toBe("name Site-1 MPLS, a location and 2 more");
+    ).toBe("description: Port → (none), monthly cost: 1250 → (none) and 1 more");
+    expect(
+      changesWords([
+        { field: "comments", old: null, new: null },
+        gone("hostname", "core-1"),
+        { field: "tags", old: [], new: [] },
+        { field: "notes", old: "", new: null },
+      ]),
+    ).toBe("hostname: core-1 → (none)");
+    expect(changesWords([{ field: "comments", old: null, new: null }])).toBe("no value");
   });
 
-  it("shows no HID, no long value and no JSON, only what the field is called", () => {
-    const hid = "01a2aa08-abc8-72b9-9fe0-1d9cb551caa7";
-    expect(changesWords([{ field: "owner_hid", old: null, new: hid }])).toBe("owner");
-    expect(changesWords([{ field: "notes", old: null, new: "x".repeat(41) }])).toBe("notes");
-    expect(changesWords([{ field: "active", old: null, new: { demand: "2" } }])).toBe("active");
-    expect(changesWords([{ created: 3, with_errors: 0 }])).toBe("created, with errors");
+  it("says what was put into a list and what was taken out", () => {
+    expect(changesWords([{ field: "tags", old: ["core"], new: ["core", "lab"] }])).toBe(
+      "tags: + lab",
+    );
+    expect(changesWords([{ field: "tags", old: ["core", "lab"], new: ["wan"] }])).toBe(
+      "tags: + wan, − core, − lab",
+    );
+    expect(changesWords([{ field: "tags", old: ["lab"], new: [] }])).toBe("tags: − lab");
+  });
+
+  it("tells a value that is no words for a person as set, cleared or changed", () => {
+    expect(changesWords([made("location_hid", HID)])).toBe("location set");
+    expect(changesWords([gone("location_hid", HID)])).toBe("location cleared");
+    expect(changesWords([{ field: "notes", old: "a", new: "x".repeat(41) }])).toBe("notes changed");
+    expect(changesWords([{ field: "active", old: { demand: "1" }, new: { demand: "2" } }])).toBe(
+      "active changed",
+    );
+  });
+
+  it("gives the values of a record that was made, its name first, as many as a line holds", () => {
+    expect(
+      changesWords([
+        made("a_location_hid", HID),
+        made("z_note", "demarc"),
+        made("notes", "x".repeat(41)),
+        made("name", "Site-1 MPLS"),
+      ]),
+    ).toBe("name Site-1 MPLS, z note demarc, a location, notes");
+    expect(
+      changesWords([
+        made("name", "n".repeat(40)),
+        made("z_note", "z".repeat(40)),
+        made("speed", 1),
+      ]),
+    ).toBe(`name ${"n".repeat(40)} and 2 more`);
+    expect(changesWords([{ created: 3, with_errors: 0 }])).toBe("created 3, with errors 0");
   });
 
   it("says nothing of an event that changed nothing", () => {

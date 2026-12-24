@@ -599,6 +599,38 @@ export function ContractDetail() {
             mayEdit={open}
             onChanged={changed}
             onReload={contract.reload}
+            status={
+              <>
+                <dt>Status</dt>
+                <dd data-testid="contract-status" data-status={record.status}>
+                  {optionLabel(CONTRACT_STATUSES, record.status)}
+                  {record.status === RENEWAL_PENDING && (
+                    <span data-testid="renewal-pending">
+                      {" "}
+                      · the term has ended and the renewal is in procurement. Support still holds:
+                      go through the account manager
+                      {accountManager && (
+                        <>
+                          {" ("}
+                          <DialledText text={accountManager} />)
+                        </>
+                      )}{" "}
+                      before calling the support line.
+                    </span>
+                  )}
+                  <EndsWithTermMark contract={record} />
+                  {record.lapsed && (
+                    <span
+                      className="badge t-badge t-attention"
+                      data-testid="lapsed"
+                      title={LAPSED_NOTE}
+                    >
+                      Lapsed
+                    </span>
+                  )}
+                </dd>
+              </>
+            }
           >
             <dt>Covers today</dt>
             <dd data-testid="covers-today">
@@ -652,34 +684,6 @@ export function ContractDetail() {
                   <Link to={agreementPath(record.agreement.hid)}>{record.agreement.name}</Link>
                 ) : (
                   <span className="muted">None: it stands by itself</span>
-                )}
-              </dd>
-              <dt>Status</dt>
-              <dd data-testid="contract-status" data-status={record.status}>
-                {optionLabel(CONTRACT_STATUSES, record.status)}
-                {record.status === RENEWAL_PENDING && (
-                  <span data-testid="renewal-pending">
-                    {" "}
-                    · the term has ended and the renewal is in procurement. Support still holds: go
-                    through the account manager
-                    {accountManager && (
-                      <>
-                        {" ("}
-                        <DialledText text={accountManager} />)
-                      </>
-                    )}{" "}
-                    before calling the support line.
-                  </span>
-                )}
-                <EndsWithTermMark contract={record} />
-                {record.lapsed && (
-                  <span
-                    className="badge t-badge t-attention"
-                    data-testid="lapsed"
-                    title={LAPSED_NOTE}
-                  >
-                    Lapsed
-                  </span>
                 )}
               </dd>
               {record.lapsed && (
@@ -893,6 +897,8 @@ interface ChangeProps {
 
 interface InForceProps extends ChangeProps {
   mayEdit: boolean;
+  /** How it stands, as the first term of the list. */
+  status: ReactNode;
   /** What it covers, as more terms of the list: they stand after its period. */
   children: ReactNode;
 }
@@ -913,7 +919,7 @@ const WHOM: readonly Inherited[] = [
  * the server answers beside it. An override is given up here, and the agreement then
  * speaks again.
  */
-function InForce({ contract, mayEdit, onChanged, onReload, children }: InForceProps) {
+function InForce({ contract, mayEdit, onChanged, onReload, status, children }: InForceProps) {
   const action = useAction(contract.row_version, contract.hid);
   const from = contract.agreement;
 
@@ -972,6 +978,8 @@ function InForce({ contract, mayEdit, onChanged, onReload, children }: InForcePr
       <h2 id="in-force">Period, and whom to ask</h2>
       <Problem error={action.error} onReload={onReload} />
       <dl className="facts" data-testid="contract-in-force">
+        {/* While a renewal is pending it says whom to go through before the support line. */}
+        {status}
         {PERIOD.map(shown)}
         {children}
         {WHOM.map(shown)}

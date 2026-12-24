@@ -4,7 +4,8 @@
 // this one's.
 
 import { isWebAddress } from "../lib/links";
-import { type Help, mailtoHref, telHref } from "../lib/product";
+import { telHref } from "../lib/phone";
+import { type Help, mailtoHref } from "../lib/product";
 
 export function HelpList({ help }: { help: Help }) {
   const { organization, email, phone, url } = help;

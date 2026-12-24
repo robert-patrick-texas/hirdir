@@ -379,6 +379,7 @@ test("One contract says first when it ends, what it covers and whom to call, and
   await page.goto(`./contracts/${hid}`);
   const first = page.getByTestId("contract-in-force");
   await expect(first.locator("dt")).toHaveText([
+    "Status",
     "Ends on",
     "Starts on",
     "Covers today",
