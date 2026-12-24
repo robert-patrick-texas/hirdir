@@ -6,7 +6,7 @@ outward: nothing is copied down. A user and an operator are each a part that a c
 plays, and read its name, email and numbers when they are read (P-172).
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -40,6 +40,7 @@ from hirdir.domain import (
     circuit_records,
     contracts,
     geography,
+    ordering,
     records,
     settings,
     tags,
@@ -76,6 +77,7 @@ PLACES = {
     "location_hid": geography.LOCATION,
 }
 MAX_PRIORITY = 1000
+ORDER = ordering.Arranged(ASSIGNMENT_TYPE, "priority", ordering.sharing)
 
 
 @dataclass(frozen=True)
@@ -623,6 +625,17 @@ def place_of(assignment: ContactAssignment) -> tuple[str, str]:
     raise NotFound(f"the contact assignment {assignment.hid} names no place")
 
 
+def _the_place(fields: Mapping[str, Any]) -> tuple[str, str]:
+    """Return the one field of three that names a place, and the HID in it."""
+    named = [name for name in PLACES if fields.get(name)]
+    if len(named) != 1:
+        raise Invalid(
+            "an assignment is to one place",
+            dict.fromkeys(named or PLACES, "exactly one of a region, a site and a location"),
+        )
+    return named[0], fields[named[0]]
+
+
 def _beside(
     db: Session, name: str, hid: str, role: str, but: str | None
 ) -> list[ContactAssignment]:
@@ -654,18 +667,13 @@ def _checked_assignment(
     # Checked against the other assignments of the place, so nobody may be changing them.
     dialect.hold_other_writers(db)
     if assignment is None:
-        named = [name for name in PLACES if fields.get(name)]
-        if len(named) != 1:
-            raise Invalid(
-                "an assignment is to one place",
-                dict.fromkeys(named or PLACES, "exactly one of a region, a site and a location"),
-            )
-        place = geography.get_place(db, PLACES[named[0]], fields[named[0]])
+        name, hid = _the_place(fields)
+        place = geography.get_place(db, PLACES[name], hid)
         # A retired place keeps the contacts assigned to it (P-311).
         if records.refuses_retired(place.record, place.level, kept=True):
-            raise Invalid(is_retired("the place"), {named[0]: is_retired(f"this {place.level}")})
-        values[named[0]] = place.hid
-        where = (named[0], place.hid)
+            raise Invalid(is_retired("the place"), {name: is_retired(f"this {place.level}")})
+        values[name] = place.hid
+        where = (name, place.hid)
     else:
         for name in PLACES:
             if name in fields and (fields[name] or None) != getattr(assignment, name):
@@ -756,6 +764,30 @@ def update_assignment(
     values = _checked_assignment(db, fields, assignment)
     records.apply(db, context, ASSIGNMENT_TYPE, assignment, row_version, values)
     return assignment
+
+
+def order_assignments(
+    db: Session, context: AuditContext, fields: dict[str, Any], sent: Sequence[ordering.Placed]
+) -> Sequence[ContactAssignment]:
+    """Put the contacts of one place in one role in another order, all of them in one
+    change (P-400). Those that the place has from a level above are not among them."""
+    name, hid = _the_place(fields)
+    place = geography.get_place(db, PLACES[name], hid)
+
+    def read() -> list[ContactAssignment]:
+        return list(
+            db.scalars(
+                select(ContactAssignment)
+                .outerjoin(Contact, Contact.hid == ContactAssignment.contact_hid)
+                .where(
+                    getattr(ContactAssignment, name) == place.hid,
+                    ContactAssignment.role == fields["role"],
+                )
+                .order_by(ContactAssignment.priority, Contact.name_key, ContactAssignment.hid)
+            )
+        )
+
+    return ordering.save(db, context, ORDER, read, sent)
 
 
 def delete_assignment(db: Session, context: AuditContext, hid: str) -> None:

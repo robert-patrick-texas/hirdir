@@ -7,10 +7,13 @@
 //   another's change, a row's button says so in its row, next to the button, with Reload;
 //   the boxes say so above the boxes. The refusal goes once the page reads that row newer
 //   by another form's save. A press after Reload, before the row read again has come, is not
-//   sent. A stale refusal after a press whose answer was lost says so. Down, refused because
-//   somebody else changed the value below, moves the value once Reload has read the list. A
-//   press in another row while a change is under way is not sent, and that row says so. Down
-//   pressed again before the list is read after the first is not sent, and says so.
+//   sent. A stale refusal after a press whose answer was lost says so. A press in another row
+//   while a change is under way is not sent, and that row says so.
+//
+//   0.9.34: Up and Down send the whole list in its new order (P-400), and their refusal stands
+//   above the table. Down, refused because somebody else changed the value below, moves the
+//   value once Reload has read the list. Down pressed again before the list is read after the
+//   first moves it again. arrange.spec.ts has the rest of the control.
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark is
 // in the name of every record it makes, through the API as that Admin. It makes no account.
@@ -27,7 +30,7 @@ import { read } from "./retiredSteps";
 import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
-import { NOT_SENT, ofPath, refusal, sharedActionSteps } from "./tableActionSteps";
+import { ofPath, refusal, sharedActionSteps } from "./tableActionSteps";
 
 let id: string;
 test.beforeEach(() => {
@@ -124,7 +127,7 @@ test("Make primary on an address's row says its stale refusal in the row, which 
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
 });
 
-test("Up on a value of a list of choices says its stale refusal in the row, which goes once the row is read newer, sends nothing after Reload until it is read, and says when its answer before was lost", async ({
+test("Up on a value of a list of choices says its stale refusal above the table, which goes once the list is read newer, sends nothing after Reload until it is read, and says when its answer before was lost", async ({
   page,
   account,
   request,
@@ -163,9 +166,10 @@ test("Up on a value of a list of choices says its stale refusal in the row, whic
     await sharedActionSteps(page, {
       button: up,
       key: "Enter",
-      said: row.locator("td.row-actions"),
-      method: "PATCH",
-      path,
+      said: page.getByTestId("arrange-notice"),
+      // The whole list in its new order, in one request (P-400).
+      method: "POST",
+      path: "/choices/order",
       change: () => {
         turn += 1;
         return changeIt(request, headers, path, listed, { label: `Theirs ${turn} ${id}` });
@@ -173,6 +177,7 @@ test("Up on a value of a list of choices says its stale refusal in the row, whic
       // The label of the other value is saved in its row: the list is read again.
       nudge: async () => {
         const other = rowOf(values[0] ?? "");
+        await other.getByRole("button", { name: /^Edit/ }).click();
         await other.getByLabel(`Label of ${values[0]}`).fill(`Mine ${id}`);
         const saved = answer(page, "PATCH", `/choices/${made[0]}`);
         const reread = answer(page, "GET", "/choices");
@@ -183,7 +188,7 @@ test("Up on a value of a list of choices says its stale refusal in the row, whic
       reread: "/choices",
     });
     seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
-    await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
+    await expectClean(page, seen, ["409 POST", "409 POST", "409 POST"]);
   } finally {
     for (const hid of made) {
       const gone = await request.delete(`./api/v1/choices/${hid}`, { headers });
@@ -192,8 +197,8 @@ test("Up on a value of a list of choices says its stale refusal in the row, whic
   }
 });
 
-// A move gives the list a new order, and sends a change of each value whose place number then
-// differs. The value below is sent first when one moves down.
+// A move sends the whole list in its new order. One value that somebody else changed refuses
+// it all, and nothing has moved (P-400).
 test("Down, refused because somebody else changed the value below, moves the value after Reload", async ({
   page,
   account,
@@ -231,25 +236,26 @@ test("Down, refused because somebody else changed the value below, moves the val
     await settled();
     const below = `/choices/${made[1]}`;
     await changeIt(request, headers, below, listed, { label: `Theirs ${id}` });
-    const refused = answer(page, "PATCH", below);
+    const refused = answer(page, "POST", "/choices/order");
     await down.click();
     expect((await refused).status()).toBe(409);
-    await expect(row.locator(".alert > p").first()).toContainText("Record changed.");
+    const notice = page.getByTestId("arrange-notice");
+    await expect(refusal(notice)).toContainText("Record changed.");
     const reread = answer(page, "GET", "/choices");
-    await row.getByRole("button", { name: "Reload", exact: true }).click();
+    await notice.getByRole("button", { name: "Reload", exact: true }).click();
     expect((await reread).status()).toBe(200);
-    await expect(rowOf(lower).getByLabel(`Label of ${lower}`)).toHaveValue(`Theirs ${id}`);
+    await expect(rowOf(lower)).toContainText(`Theirs ${id}`);
 
     // The list as it is now: the move is sent, and the value goes below the other.
-    const moved = answer(page, "PATCH", below);
+    const moved = answer(page, "POST", "/choices/order");
     await down.click();
     expect((await moved).status()).toBe(200);
-    await expect(page.getByText(`${upper} moved.`)).toBeVisible();
-    await expect(row.locator(".alert")).toHaveCount(0);
+    await expect(page.getByTestId("arranged")).toContainText(`${upper}, place`);
+    await expect(notice.locator(".alert-warn")).toHaveCount(0);
     const order = await read<Array<{ value: string }>>(request, headers, listed);
     const places = order.map((choice) => choice.value);
     expect(places.indexOf(upper)).toBeGreaterThan(places.indexOf(lower));
-    await expectClean(page, seen, ["409 PATCH"]);
+    await expectClean(page, seen, ["409 POST"]);
   } finally {
     for (const hid of made) {
       const gone = await request.delete(`./api/v1/choices/${hid}`, { headers });
@@ -258,76 +264,9 @@ test("Down, refused because somebody else changed the value below, moves the val
   }
 });
 
-// Review of round 3, pages-1: a value moved up to the first place, numbered 10 already, keeps
-// its number. The move sends only the values whose number changes, so the stale refusal is of
-// the value above, and Reload leaves the value pressed at the version it had.
-test("Up of a value that keeps its place number, refused because somebody else changed the value above, moves the value after Reload", async ({
-  page,
-  account,
-  request,
-}) => {
-  const headers = await session(request, account);
-  const list = "replacement_reason";
-  const listed = `/choices?list=${list}`;
-  // The value above is first of all, and the value pressed second, numbered 10: before every
-  // value of the list numbered 10 too, as its value comes first.
-  const [above, pressed] = [`b_${id.replace(/-/g, "_")}`, `a_${id.replace(/-/g, "_")}`];
-  const made: string[] = [];
-  for (const [value, sort] of [
-    [above, -10],
-    [pressed, 10],
-  ] as const) {
-    const choice = await make(request, headers, "/choices", {
-      list,
-      value,
-      label: `Label ${value}`,
-      sort,
-      active: false,
-    });
-    made.push(choice.hid);
-  }
-  try {
-    const first = await read<Array<{ value: string }>>(request, headers, listed);
-    expect(first.slice(0, 2).map((choice) => choice.value)).toEqual([above, pressed]);
-    const { seen, settled } = await open(page, account);
-    await page.goto(`./admin/choices?list=${list}`);
-    const rowOf = (value: string) =>
-      page.locator("tr").filter({ has: page.getByRole("rowheader", { name: value, exact: true }) });
-    const row = rowOf(pressed);
-    const up = row.getByRole("button", { name: `Move ${pressed} up` });
-    await expect(up).toBeEnabled();
-    await settled();
-    const upper = `/choices/${made[0]}`;
-    await changeIt(request, headers, upper, listed, { label: `Theirs ${id}` });
-    const refused = answer(page, "PATCH", upper);
-    await up.click();
-    expect((await refused).status()).toBe(409);
-    await expect(row.locator(".alert > p").first()).toContainText("Record changed.");
-    const reread = answer(page, "GET", "/choices");
-    await row.getByRole("button", { name: "Reload", exact: true }).click();
-    expect((await reread).status()).toBe(200);
-    await expect(rowOf(above).getByLabel(`Label of ${above}`)).toHaveValue(`Theirs ${id}`);
-
-    // The list as it is now: the move is sent, and the value goes above the other.
-    const moved = answer(page, "PATCH", upper);
-    await up.click();
-    expect((await moved).status()).toBe(200);
-    await expect(page.getByText(`${pressed} moved.`)).toBeVisible();
-    await expect(row.locator(".alert")).toHaveCount(0);
-    const order = await read<Array<{ value: string }>>(request, headers, listed);
-    expect(order.slice(0, 2).map((choice) => choice.value)).toEqual([pressed, above]);
-    await expectClean(page, seen, ["409 PATCH"]);
-  } finally {
-    for (const hid of made) {
-      const gone = await request.delete(`./api/v1/choices/${hid}`, { headers });
-      expect(gone.status(), await gone.text()).toBe(204);
-    }
-  }
-});
-
-// A person's own second change: the list read again after the first comes late, and the second
-// was sent at the versions before it, and refused as someone else's change (P-386).
-test("Down pressed twice moves the value once until the list is read again, says that it is still loading, and then moves it again", async ({
+// A person's own second change: the list read again after the first comes late. The second goes
+// with the versions that the first was answered with, and is never someone else's (P-386, P-400).
+test("Down pressed twice moves the value twice, before the list is read again", async ({
   page,
   account,
   request,
@@ -366,33 +305,24 @@ test("Down pressed twice moves the value once until the list is read again, says
     await expect(down).toBeEnabled();
     await settled();
     const reading = await hold(page, "GET", ofPath("/choices"));
+    const said = page.getByTestId("arranged");
     await down.click();
-    await expect(page.getByText(`${first} moved.`)).toBeVisible();
+    await expect(said).toContainText(`${first}, place`);
     await expect.poll(reading.asked).toBeGreaterThan(0);
     expect(await order()).toEqual([second, first, third]);
-
-    let sent = 0;
-    page.on("request", (one) => {
-      if (one.method() === "PATCH") sent += 1;
-    });
+    const moved = answer(page, "POST", "/choices/order");
     await down.click();
-    await expect(refusal(row)).toHaveText(NOT_SENT);
-    await expect(row.getByRole("button", { name: "Reload", exact: true })).toBeVisible();
-    expect(sent).toBe(0);
+    expect((await moved).status()).toBe(200);
+    expect(await order()).toEqual([second, third, first]);
+    const shown = page.locator("tbody tr").getByRole("rowheader");
+    await expect(shown.last()).toHaveText(first);
 
-    // The list is read: the words stay, as the value was not moved, until the next press.
+    // The list is read: it stands as it was moved.
     const reread = answer(page, "GET", "/choices");
     reading();
     expect((await reread).status()).toBe(200);
-    await expect(page.locator("tbody tr").last().getByRole("rowheader")).toHaveText(third);
-    await expect(row).toHaveCount(1);
-    await expect(refusal(row)).toHaveText(NOT_SENT);
-    const moved = answer(page, "PATCH", `/choices/${made[0]}`);
-    await down.click();
-    expect((await moved).status()).toBe(200);
-    await expect(page.getByText(`${first} moved.`)).toBeVisible();
-    await expect(row.locator(".alert")).toHaveCount(0);
-    expect(await order()).toEqual([second, third, first]);
+    await expect(shown.last()).toHaveText(first);
+    await expect(page.locator(".alert-warn, .alert-error")).toHaveCount(0);
     await page.unrouteAll({ behavior: "wait" });
     await expectClean(page, seen);
   } finally {
@@ -667,16 +597,20 @@ test("a button that one action serves for the rows of a table, pressed on a reco
     await expect(up).toBeEnabled();
     await settled();
     await removeIt(request, headers, `/choices/${made[1]}`);
-    let refused = answer(page, "PATCH", `/choices/${made[1]}`);
-    let reread = answer(page, "GET", "/choices");
+    // The order names a value that the list no longer has: it is refused whole (P-400).
+    let refused = answer(page, "POST", "/choices/order");
     await up.click();
-    expect((await refused).status()).toBe(404);
+    expect((await refused).status()).toBe(409);
+    const notice = page.getByTestId("arrange-notice");
+    await expect(refusal(notice)).toContainText("Record changed.");
+    let reread = answer(page, "GET", "/choices");
+    await notice.getByRole("button", { name: "Reload", exact: true }).click();
     expect((await reread).status()).toBe(200);
-    const told = page.locator(".alert-warn", { hasText: words });
-    await expect(told).toHaveText(words);
     await expect(rowOf(moved)).toHaveCount(0);
-    await expect(page.locator("table .alert")).toHaveCount(0);
+    await expect(page.locator(".alert")).toHaveCount(0);
+    const told = page.locator(".alert-warn", { hasText: words });
 
+    await rowOf(saved).getByRole("button", { name: /^Edit/ }).click();
     await removeIt(request, headers, `/choices/${made[2]}`);
     await rowOf(saved).getByLabel(`Label of ${saved}`).fill(`Mine ${id}`);
     refused = answer(page, "PATCH", `/choices/${made[2]}`);
@@ -766,53 +700,5 @@ test("a button that one action serves for the rows of a table, pressed on a reco
   await expect(part.getByTestId("registrations")).toHaveCount(0);
   await expect(box).not.toBeChecked();
 
-  await expectClean(page, seen, ["404 PATCH", "404 PATCH", "404 PATCH", "404 PATCH"]);
-});
-
-// 0.9.33: Up went on to say that the value moved was removed, where it was its neighbour (P-397).
-test("Up of a value whose neighbour somebody else removed moves the value, and says which was removed", async ({
-  page,
-  account,
-  request,
-}) => {
-  const headers = await session(request, account);
-  const list = "replacement_reason";
-  const values = ["a", "b"].map((one) => `up_${one}_${id.replace(/-/g, "_")}`);
-  const [above = "", pressed = ""] = values;
-  const listed = `/choices?list=${list}`;
-  const others = await read<Array<{ sort: number }>>(request, headers, listed);
-  const last = Math.max(0, ...others.map((choice) => choice.sort));
-  const made: string[] = [];
-  for (const [place, value] of values.entries()) {
-    const data = { list, value, label: value, sort: last + 7 * (place + 1), active: false };
-    made.push((await make(request, headers, "/choices", data)).hid);
-  }
-  try {
-    const { seen, settled } = await open(page, account);
-    await page.goto(`./admin/choices?list=${list}`);
-    const rowOf = (value: string) =>
-      page.locator("tr").filter({ has: page.getByRole("rowheader", { name: value, exact: true }) });
-    await expect(rowOf(pressed)).toBeVisible();
-    await settled();
-    await removeIt(request, headers, `/choices/${made[0]}`);
-    await rowOf(pressed)
-      .getByRole("button", { name: `Move ${pressed} up` })
-      .click();
-    await expect(page.locator(".alert-ok")).toHaveText(
-      `${pressed} moved. Someone else removed ${above}.`,
-    );
-    await expect(rowOf(above)).toHaveCount(0);
-    await expect(rowOf(pressed)).toHaveCount(1);
-    await expect(page.locator(".alert-warn, .alert-error")).toHaveCount(0);
-    // The value itself removed: that is said, as before.
-    await removeIt(request, headers, `/choices/${made[1]}`);
-    await rowOf(pressed)
-      .getByRole("button", { name: `Move ${pressed} up` })
-      .click();
-    await expect(page.locator(".alert-warn")).toHaveText("Not saved: someone else removed it.");
-    await expect(rowOf(pressed)).toHaveCount(0);
-    await expectClean(page, seen, ["404 PATCH", "404 PATCH"]);
-  } finally {
-    for (const hid of made) await request.delete(`./api/v1/choices/${hid}`, { headers });
-  }
+  await expectClean(page, seen, ["409 POST", "404 PATCH", "404 PATCH", "404 PATCH"]);
 });

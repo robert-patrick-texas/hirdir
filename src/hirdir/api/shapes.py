@@ -71,6 +71,7 @@ from hirdir.domain import (
     inheritance,
     links_out,
     operators,
+    ordering,
     purchases,
     records,
     removal,
@@ -386,6 +387,11 @@ def _user_brief(user: User | None) -> shapes.UserBrief | None:
     if user is None:
         return None
     return shapes.UserBrief.model_validate(user)
+
+
+def placed(rows: list[shapes.ContactOrderRow]) -> list[ordering.Placed]:
+    """Return the rows of a new order of contacts as the rule of every order takes them."""
+    return [ordering.Placed(one.hid, one.row_version, one.priority) for one in rows]
 
 
 def _contact_ref(contact: Contact) -> shapes.ContactRef:

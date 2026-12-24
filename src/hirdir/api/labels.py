@@ -6,7 +6,7 @@ from hirdir.api import records as r
 from hirdir.api import shapes
 from hirdir.api.deps import Admin, Audit, Db, Inventory, Viewer
 from hirdir.api.idempotent import IdempotentRoute
-from hirdir.domain import choices, colours, lifecycle, load, settings, tags
+from hirdir.domain import choices, colours, lifecycle, load, ordering, settings, tags
 from hirdir.io import measures
 
 tag_routes = APIRouter(prefix="/tags", tags=["Labels and lists"], route_class=IdempotentRoute)
@@ -86,6 +86,15 @@ def create_choice(body: r.ChoiceCreate, _: Inventory, context: Audit, db: Db) ->
         active=body.active,
     )
     return shapes.choice_out(choice)
+
+
+@choice_routes.post("/order")
+def order_choices(body: r.ChoicesOrder, _: Inventory, context: Audit, db: Db) -> list[r.ChoiceOut]:
+    """Put the values of one list in another order, all of them in one change. A list that
+    has changed since it was read is a `409`, and nothing is written."""
+    sent = [ordering.Placed(one.hid, one.row_version, one.sort) for one in body.rows]
+    ordered = choices.order_choices(db, context, body.list, sent)
+    return [shapes.choice_out(choice) for choice in ordered]
 
 
 @choice_routes.patch("/{hid}")

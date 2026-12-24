@@ -5,6 +5,7 @@ given to such an owner says why as well: that rule is with the items, in
 `hirdir.domain.items`.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import select
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
 from hirdir.db.models import Contact, Owner, OwnerMember
-from hirdir.domain import audit, records, tags
+from hirdir.domain import audit, ordering, records, tags
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     REQUIRED,
@@ -31,6 +32,7 @@ MEMBER_FIELDS = ("owner_hid", "contact_hid", "role", "priority")
 PRIMARY, ALTERNATE = "primary", "alternate"
 ROLES = (PRIMARY, ALTERNATE)
 MAX_PRIORITY = 1000
+ORDER = ordering.Arranged(MEMBER_TYPE, "priority", ordering.sharing)
 
 
 def get_owner(db: Session, hid: str) -> Owner:
@@ -249,6 +251,21 @@ def update_member(
         _demote_primary(db, context, owner_hid, member.hid)
     records.apply(db, context, MEMBER_TYPE, member, row_version, values)
     return member
+
+
+def order_alternates(
+    db: Session, context: AuditContext, owner_hid: str, sent: Sequence[ordering.Placed]
+) -> list[tuple[OwnerMember, Contact]]:
+    """Put the alternates of an owner in another order, all of them in one change
+    (P-400). The primary stands before them, and is not among them."""
+    get_owner(db, owner_hid)
+
+    def listed() -> list[tuple[OwnerMember, Contact]]:
+        members = members_of(db, [owner_hid])[owner_hid]
+        return [one for one in members if one[0].role == ALTERNATE]
+
+    ordering.save(db, context, ORDER, lambda: [member for member, _ in listed()], sent)
+    return listed()
 
 
 def remove_member(db: Session, context: AuditContext, owner_hid: str, member_hid: str) -> None:

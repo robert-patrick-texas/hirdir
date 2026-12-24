@@ -1,7 +1,6 @@
 // The faults found on the pages of devices while 0.9.33 was made, each with the scenario that
 // found it (P-397). The file keeps the rules of support.ts: an Admin of its own, and its mark in
-// every name. Rule 5: it changes no list of choices. The scenario of Up past a value that
-// somebody else removed is in table-action.spec.ts, the one file that changes its list.
+// every name. Rule 5: it changes no list of choices.
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { answer } from "./answers";
@@ -103,48 +102,6 @@ test("a box of the external systems pressed again while its change is out, or be
   await expect(boxes.locator(".alert")).toHaveCount(0);
   await expectClean(page, seen);
   await retireSystems(request, account, [system.hid]);
-});
-
-test("Enter pressed again in the box of a priority while its change is out is not sent, and says so", async ({
-  page,
-  account,
-  request,
-}) => {
-  const headers = await session(request, account);
-  const vendor = await make(request, headers, "/vendors", { name: `Example Networks ${id}` });
-  const person = await make(request, headers, "/contacts", { name: `Ada Example ${id}` });
-  const naming = await make(request, headers, `/vendors/${vendor.hid}/contacts`, {
-    contact_hid: person.hid,
-    role: "account_manager",
-  });
-  const { seen, settled } = await open(page, account);
-  await page.goto(`./vendors/${vendor.hid}`);
-  const box = page.getByLabel(/^Priority of /);
-  const form = page.locator("form", { has: page.getByRole("button", { name: "Set priority" }) });
-  const path = `/vendors/${vendor.hid}/contacts/${naming.hid}`;
-  const sent = counted(page, "PATCH", path);
-  await expect(box).toBeVisible();
-  await settled();
-  const going = await hold(page, "PATCH", ofPath(path));
-  await box.fill("2");
-  await box.press("Enter");
-  await expect.poll(going.asked).toBe(1);
-  await box.fill("3");
-  await box.press("Enter");
-  await expect(refusal(form)).toHaveText(UNDER_WAY);
-  await expect(box).toBeFocused();
-  await expect(box).toHaveValue("3");
-  expect(sent()).toBe(1);
-  // The first is done: the words go, and what was typed is there to be sent.
-  going();
-  await expect(page.locator(".alert-ok")).toContainText("is now 2.");
-  await expect(form.locator(".alert")).toHaveCount(0);
-  await expect(box).toHaveValue("3");
-  await expect(box).toBeFocused();
-  await box.press("Enter");
-  await expect(page.locator(".alert-ok")).toContainText("is now 3.");
-  expect(sent()).toBe(2);
-  await expectClean(page, seen);
 });
 
 test("the form of the primary address, saved after Make primary of another, keeps what was typed and is never refused as someone else's change", async ({

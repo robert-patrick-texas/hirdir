@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
 import { AuthGate } from "./auth";
+import { PageRouter } from "./components/Leaving";
 import { Shell } from "./components/Shell";
 import { routerBasename } from "./lib/base";
 import { part, retriedPart } from "./lib/fault";
@@ -207,7 +208,7 @@ function Warm() {
  */
 export function App() {
   return (
-    <BrowserRouter basename={routerBasename(document.baseURI)}>
+    <PageRouter basename={routerBasename(document.baseURI)}>
       <AuthGate>
         <Warm />
         <Routes>
@@ -657,6 +658,6 @@ export function App() {
           </Route>
         </Routes>
       </AuthGate>
-    </BrowserRouter>
+    </PageRouter>
   );
 }

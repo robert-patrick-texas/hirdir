@@ -18,6 +18,7 @@ import { UnderWay } from "./components/UnderWay";
 import { setZone } from "./lib/format";
 import { formatsOf, setFormats } from "./lib/formats";
 import { toApiError } from "./lib/hooks";
+import { leaveFor } from "./lib/leaving";
 import { site, siteOfAbout, useSite } from "./lib/product";
 import { LOADING } from "./lib/words";
 import { SignIn } from "./pages/SignIn";
@@ -119,16 +120,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, [wanted]);
 
-  const signOut = useCallback(() => {
+  const signedOut = useCallback(() => {
     // The next person to sign in here starts at the first page, not where this one was.
     navigate("/", { replace: true });
     sessions.clear("signed-out");
   }, [navigate]);
+  // 0.9.34: once a value that is open where it stands is saved (P-401).
+  const signOut = useCallback(() => void leaveFor(signedOut), [signedOut]);
 
   const signOutEverywhere = useCallback(async () => {
     await api.request("post", "/api/v1/auth/sign-out-everywhere");
-    signOut();
-  }, [signOut]);
+    signedOut();
+  }, [signedOut]);
 
   const refresh = useCallback(() => setTurn((count) => count + 1), []);
 

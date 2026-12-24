@@ -231,6 +231,10 @@ export function contactRows(
   const namings = circuit.contacts ?? [];
   // An own contact in force is the naming itself, by its HID.
   const ownOf = (naming: NamedContact) => namings.find((one) => one.hid === naming.hid) ?? null;
+  // Its own are in the order that `contacts` has them, as a move leaves them at once (P-400).
+  const placeOf = (naming: NamedContact) => namings.findIndex((one) => one.hid === naming.hid);
+  const inOrder = (value: readonly NamedContact[], source: string) =>
+    source === "own" ? [...value].sort((one, other) => placeOf(one) - placeOf(other)) : value;
   const lists = {
     support_contact: circuit.effective.support_contacts,
     account_manager: circuit.effective.account_managers,
@@ -238,14 +242,14 @@ export function contactRows(
   const { carrier } = circuit;
   const here = { from: "Named here", fromPath: null };
   const ofCarrier = [...CARRIER_CONTACT_ROLES].reverse().flatMap(({ value: role }) =>
-    (lists[role]?.value ?? []).map((naming): ContactRow => {
+    inOrder(lists[role]?.value ?? [], lists[role]?.source ?? "none").map((naming): ContactRow => {
       const source = lists[role]?.source ?? "none";
       const own = source === "own" ? ownOf(naming) : null;
       return {
         side: null,
         role,
         roleText: contactRole(null, role, choices),
-        naming,
+        naming: own ?? naming,
         source,
         ...(source === "own" || !carrier
           ? here
@@ -256,12 +260,13 @@ export function contactRows(
   );
   const sides = (["a", "z"] as const).flatMap((side) =>
     (circuit.effective.site_contacts?.[side] ?? []).flatMap((entry) =>
-      entry.value.map(
-        (naming): ContactRow => ({
+      inOrder(entry.value, entry.source).map((naming): ContactRow => {
+        const own = entry.source === "own" ? ownOf(naming) : null;
+        return {
           side,
           role: entry.role,
           roleText: contactRole(side, entry.role, choices),
-          naming,
+          naming: own ?? naming,
           source: entry.source,
           ...(entry.source === "own"
             ? here
@@ -269,9 +274,9 @@ export function contactRows(
                 from: siteSourceText(entry, sideOf(circuit, side).at),
                 fromPath: contactSourcePath(entry),
               }),
-          own: entry.source === "own" ? ownOf(naming) : null,
-        }),
-      ),
+          own,
+        };
+      }),
     ),
   );
   const rows = [...ofCarrier, ...sides];

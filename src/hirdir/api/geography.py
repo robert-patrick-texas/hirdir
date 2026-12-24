@@ -479,6 +479,18 @@ def create_assignment(
     return shapes.assignments_out(db, [made])[0]
 
 
+@assignments.post("/order")
+def order_assignments(
+    body: r.AssignmentsOrder, _: Inventory, context: Audit, db: Db
+) -> list[r.AssignmentOut]:
+    """Put the contacts of one place in one role in another order, all of them in one
+    change. A list that has changed since it was read is a `409`, and nothing is written.
+    Contacts that the place has from a level above are not in its list."""
+    place = body.model_dump(exclude={"rows"})
+    ordered = contacts.order_assignments(db, context, place, shapes.placed(body.rows))
+    return shapes.assignments_out(db, list(ordered))
+
+
 @assignments.get("/{hid}")
 def get_assignment(hid: str, _: Viewer, db: Db) -> r.AssignmentOut:
     """Return one contact assignment."""

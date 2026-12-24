@@ -690,16 +690,15 @@ test("S26: an override on the building holds when the contact on the region is c
   );
 
   // The one on the region is changed: another contact is added after the first, put
-  // before it by its priority, and the first is removed.
+  // before it, and the first is removed.
   await geography(page, americas);
   await assign(page, "Technical", offered(priya, priyaMail), priya);
   const own = page.getByTestId("own-contacts").locator("tbody tr");
   await expect(own).toHaveCount(2);
   await expect(own.filter({ hasText: priya }).getByTestId("priority")).toHaveText("2");
   const danaRow = own.filter({ hasText: dana });
-  await danaRow.getByLabel(`Priority of ${dana} as Technical`).fill("3");
-  await danaRow.getByRole("button", { name: "Set priority" }).click();
-  await expect(page.getByText(`The priority of ${dana} as Technical is now 3.`)).toBeVisible();
+  await danaRow.getByRole("button", { name: `Move ${dana} as Technical down` }).click();
+  await expect(page.getByText(`${dana} as Technical, place 2 of 2. Saved.`)).toBeVisible();
   await expect(own.nth(0)).toContainText(priya);
   await expect(inForce(page, "technical").locator("li").nth(0)).toContainText(priya);
   await own.filter({ hasText: dana }).getByRole("button", { name: "Remove" }).click();

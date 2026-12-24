@@ -751,9 +751,13 @@ export function useAction(
     try {
       const value = await change();
       noteAnswer(value, whose);
-      // Each of the others is newer now too, by one version at the least.
+      // Each of the others is newer now too, by one version at the least. 0.9.34: but for one
+      // that the answer names, as the rows of an order do: its version is the one answered,
+      // which stays where nothing of the row changed (P-400).
       for (const one of others) {
-        if (!changedSince(one)) answered.set(one.hid, one.version + 1);
+        if (!changedSince(one) && !holdsRecord(value, one.hid)) {
+          answered.set(one.hid, one.version + 1);
+        }
       }
       // After the sender has gone on from its answer, and set what the page says of it.
       window.setTimeout(() => tell("done"), 0);
@@ -777,10 +781,12 @@ export function useAction(
           refusedRow.set(failure, { hid: whose, tell: gone.current });
         }
       }
-      if (whose !== undefined && at !== undefined) {
-        const was = lost.get(whose);
-        if (unanswered(failure)) lost.set(whose, Math.max(at, was ?? at));
-        else if (failure.stale && was !== undefined && was >= at) afterLost.add(failure);
+      // 0.9.34: the others are lost, or late, with it: an order names every row so (P-400).
+      for (const { hid, version } of [{ version: at, hid: whose }, ...others]) {
+        if (hid === undefined || version === undefined) continue;
+        const was = lost.get(hid);
+        if (unanswered(failure)) lost.set(hid, Math.max(version, was ?? version));
+        else if (failure.stale && was !== undefined && was >= version) afterLost.add(failure);
       }
       setError(failure);
       tell("refused");

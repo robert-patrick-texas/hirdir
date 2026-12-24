@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
 from hirdir.db.models import Circuit, CircuitContact, Contact, Vendor, VendorContact
-from hirdir.domain import audit, choices, geography, records
+from hirdir.domain import audit, choices, geography, ordering, records
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.circuits import CARRIER_CONTACT_ROLES, SIDES
 from hirdir.domain.errors import (
@@ -42,6 +42,8 @@ ROLES = CARRIER_CONTACT_ROLES
 IN_FORCE = {"account_manager": "account_managers", "support_contact": "support_contacts"}
 VENDOR_FIELDS = ("vendor_hid", "role", "contact_hid", "priority")
 CIRCUIT_FIELDS = ("circuit_hid", "side", "role", "contact_hid", "priority")
+VENDOR_ORDER = ordering.Arranged(VENDOR_TYPE, "priority", ordering.sharing)
+CIRCUIT_ORDER = ordering.Arranged(CIRCUIT_TYPE, "priority", ordering.sharing)
 
 CarrierSource = Literal["own", "vendor", "none"]
 SiteSource = Literal["own", "location", "site", "region"]
@@ -406,6 +408,24 @@ def update_vendor_contact(
     return link
 
 
+def order_vendor_contacts(
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    role: str,
+    sent: Sequence[ordering.Placed],
+) -> list[tuple[VendorContact, Contact]]:
+    """Put what a vendor names in one role in another order, all of it in one change
+    (P-400)."""
+    get_vendor(db, hid)
+
+    def listed() -> list[tuple[VendorContact, Contact]]:
+        return [one for one in named_by_vendors(db, [hid])[hid] if one[0].role == role]
+
+    ordering.save(db, context, VENDOR_ORDER, lambda: [link for link, _ in listed()], sent)
+    return listed()
+
+
 def remove_vendor_contact(db: Session, context: AuditContext, hid: str, link_hid: str) -> None:
     """Remove a naming of a vendor that was a mistake. The audit event of the removal
     holds what it was."""
@@ -503,6 +523,26 @@ def update_circuit_contact(
         _check_once(any(one.contact_hid == contact_hid for one in beside), "circuit")
     records.apply(db, context, CIRCUIT_TYPE, link, row_version, values)
     return link
+
+
+def order_circuit_contacts(
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    side: str | None,
+    role: str,
+    sent: Sequence[ordering.Placed],
+) -> list[tuple[CircuitContact, Contact]]:
+    """Put what a circuit names of its own on one side, or of the carrier's, in one role
+    in another order, all of it in one change (P-400)."""
+    get_circuit(db, hid)
+
+    def listed() -> list[tuple[CircuitContact, Contact]]:
+        named = named_by_circuits(db, [hid])[hid]
+        return [one for one in named if (one[0].side, one[0].role) == (side, role)]
+
+    ordering.save(db, context, CIRCUIT_ORDER, lambda: [link for link, _ in listed()], sent)
+    return listed()
 
 
 def remove_circuit_contact(db: Session, context: AuditContext, hid: str, link_hid: str) -> None:

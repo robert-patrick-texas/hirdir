@@ -1068,6 +1068,53 @@ class ContactUses(Model):
     circuits: NamedRecords
 
 
+class ContactOrderRow(Model):
+    """One row of the new order of a list of contacts, and the version it was read at."""
+
+    hid: Hid
+    row_version: int
+    priority: int | None = Field(
+        default=None,
+        ge=1,
+        le=1000,
+        description="Left out, worked out from the order. Given for every row or for none, "
+        "and none lower than the one before.",
+    )
+
+
+# The whole of a list in its new order.
+ContactOrderRows = Annotated[
+    list[ContactOrderRow],
+    Field(min_length=1, max_length=1000, description="Every row of the list, in its new order."),
+]
+
+
+class ContactsOrder(Model):
+    """The new order of the contacts that a vendor, an agreement or a contract names in one
+    role."""
+
+    role: Literal["account_manager", "support_contact"]
+    rows: ContactOrderRows
+
+
+class MembersOrder(Model):
+    """The new order of the alternates of an owner. The primary is not among them."""
+
+    rows: ContactOrderRows
+
+
+class AssignmentsOrder(Model):
+    """The new order of the contacts of one place in one role."""
+
+    region_hid: Hid | None = None
+    site_hid: Hid | None = None
+    location_hid: Hid | None = Field(
+        default=None, description="Exactly one of the three names the place."
+    )
+    role: str = Field(max_length=40)
+    rows: ContactOrderRows
+
+
 class AssignmentCreate(Model):
     """A contact for a place in a role, or the word that the place has none."""
 
@@ -3490,6 +3537,17 @@ class CircuitContactAdd(Model):
     )
 
 
+class CircuitContactsOrder(Model):
+    """The new order of the contacts that a circuit names of its own on one side, or of the
+    carrier's, in one role."""
+
+    side: CircuitSide | None = Field(
+        default=None, description="Left out, the contacts of the carrier's."
+    )
+    role: str = Field(max_length=40)
+    rows: ContactOrderRows
+
+
 class CircuitContactPatch(Model):
     """Fields of a naming of a circuit to change, and the version they were read at. It
     stays with its circuit, and its role is one its side takes."""
@@ -5168,6 +5226,33 @@ class ChoicePatch(Model):
     label: Annotated[ShortText | None, NOT_NULL] = None
     sort: Annotated[int | None, NOT_NULL] = Field(default=None, ge=-1_000_000, le=1_000_000)
     active: Annotated[bool | None, NOT_NULL] = None
+
+
+class ChoiceOrderRow(Model):
+    """One value of the new order of a list of choices, and the version it was read at."""
+
+    hid: Hid
+    row_version: int
+    sort: int | None = Field(
+        default=None,
+        ge=-1_000_000,
+        le=1_000_000,
+        description="Left out, worked out from the order. Given for every row or for none, "
+        "and none lower than the one before.",
+    )
+
+
+ChoiceOrderRows = Annotated[
+    list[ChoiceOrderRow],
+    Field(min_length=1, max_length=1000, description="Every value of the list, in its new order."),
+]
+
+
+class ChoicesOrder(Model):
+    """The new order of the values of one list of choices."""
+
+    list: str
+    rows: ChoiceOrderRows
 
 
 # --- the lists of countries and states (P-318, P-321) ---

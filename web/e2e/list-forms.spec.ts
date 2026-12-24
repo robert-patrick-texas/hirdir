@@ -538,6 +538,8 @@ test("a value of a list of choices keeps what was typed while another is removed
     const { seen, settled } = await open(page, account);
     await page.goto(`./admin/choices?list=${list}`);
     const row = page.locator("tr", { has: page.getByRole("rowheader", { name: `${id}-a` }) });
+    // 0.9.34: the value reads as text until Edit is pressed, and Save closes it (P-400).
+    await row.getByRole("button", { name: `Edit ${id}-a` }).click();
     const box = row.getByLabel(`Label of ${id}-a`);
     const path = `/choices/${first.hid}`;
     const readFrom = `/choices?list=${list}`;
@@ -573,7 +575,8 @@ test("a value of a list of choices keeps what was typed while another is removed
     await row.getByRole("button", { name: "Save", exact: true }).click();
     expect((await saved).status()).toBe(200);
     await expect(page.getByText(`${id}-a saved.`)).toBeVisible();
-    await expect(box).toHaveValue(`Last ${id}`);
+    await expect(box).toHaveCount(0);
+    await expect(row).toContainText(`Last ${id}`);
     await expect(row).not.toContainText("Changed, now");
     await expectClean(page, seen, ["409 PATCH"]);
   } finally {

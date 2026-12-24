@@ -222,6 +222,17 @@ def update_owner_member(
     return shapes.owner_member_out(db, member)
 
 
+@owner_routes.post("/{hid}/members/order")
+def order_owner_alternates(
+    hid: str, body: r.MembersOrder, _: Inventory, context: Audit, db: Db
+) -> list[r.OwnerMemberOut]:
+    """Put the alternates of an owner in another order, all of them in one change. The
+    primary is not among them. A list that has changed since it was read is a `409`, and
+    nothing is written."""
+    owners.order_alternates(db, context, hid, shapes.placed(body.rows))
+    return [one for one in shapes.owner_members_out(db, hid) if one.role == owners.ALTERNATE]
+
+
 @owner_routes.delete("/{hid}/members/{member_hid}", status_code=204)
 def remove_owner_member(hid: str, member_hid: str, _: Inventory, context: Audit, db: Db) -> None:
     """Remove one of the people of an owner. The audit event holds what it was."""

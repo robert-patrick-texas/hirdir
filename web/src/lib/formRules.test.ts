@@ -1861,6 +1861,56 @@ function List(props: {
 }
 
 // 0.9.33: a record refused as changed, and then removed, went away on Reload without a word (P-397).
+// 0.9.34: an order sends every row of its list, and its answer names each at the version it then
+// has, the same where nothing of the row changed (P-400).
+describe("an order, which sends every row of a list and is answered with all of them", () => {
+  const first = { version: 1, hid: "ROW-000181" };
+  const second = { version: 1, hid: "ROW-000182" };
+  const stale = () => new ApiError({ status: 409, title: "Stale version" });
+
+  it("leaves a row whose version stays free to be sent again at once", async () => {
+    const part = await rowAction({ "ROW-000181": 1, "ROW-000182": 1 });
+    const answer = [
+      { hid: "ROW-000182", row_version: 2 },
+      { hid: "ROW-000181", row_version: 1 },
+    ];
+    const send = vi.fn(() => Promise.resolve(answer));
+    const order = (rows: { version: number; hid: string }[]) =>
+      act(async () => {
+        await part.now.run(send, undefined, rows);
+      });
+    await order([second, first]);
+    expect(send).toHaveBeenCalledTimes(1);
+    // At the versions before the answer, the row that changed holds the order back.
+    await order([first, second]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(part.now.error?.title).toBe("Not sent: record still loading");
+    await order([first, { ...second, version: 2 }]);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(part.now.error).toBeNull();
+    await part.leave();
+  });
+
+  it("says of a stale refusal after a lost answer that the last save may be stored", async () => {
+    const part = await rowAction({ "ROW-000191": 1, "ROW-000192": 1 });
+    const rows = ["ROW-000191", "ROW-000192"].map((hid) => ({ version: 1, hid }));
+    const order = (failure: ApiError, sent = rows) =>
+      act(async () => {
+        await part.now.run(() => Promise.reject(failure), undefined, sent);
+      });
+    await order(new ApiError({ status: 0, title: "No answer" }));
+    await order(stale());
+    expect(staleAfterLost(part.now.error)).toBe(true);
+    // Read since at newer versions: a refusal then is someone else's change.
+    await order(
+      stale(),
+      rows.map((row) => ({ ...row, version: 2 })),
+    );
+    expect(staleAfterLost(part.now.error)).toBe(false);
+    await part.leave();
+  });
+});
+
 describe("a row refused as changed that is gone once Reload has read its list again", () => {
   const row = { hid: "ROW-000095", row_version: 1 };
   const other = { hid: "ROW-000096", row_version: 1 };

@@ -183,6 +183,34 @@ describe("the one table of contacts", () => {
     expect(rows.map((row) => row.own?.row_version)).toEqual([undefined, undefined, 3, undefined]);
   });
 
+  it("lists those that the circuit names in the order that they have, with their numbers", () => {
+    const own = (name: string, priority: number) => ({
+      ...named(name),
+      side: null,
+      role: "support_contact",
+      row_version: 1,
+      priority,
+    });
+    // As a move leaves them at once: what is in force is read again a moment later.
+    const rows = contactRows(
+      circuit(
+        { contacts: [own("Bo", 1), own("Ada", 2)] },
+        {
+          support_contacts: {
+            value: [named("Ada"), named("Bo")],
+            source: "own",
+            source_hid: "circuit",
+          },
+        },
+      ),
+      [],
+    );
+    expect(rows.map(({ naming }) => [naming.contact.name, naming.priority])).toEqual([
+      ["Bo", 1],
+      ["Ada", 2],
+    ]);
+  });
+
   it("lists one that the circuit names also where it is not in force", () => {
     const own = { ...named("Kai"), side: null, role: "support_contact", row_version: 1 };
     const rows = contactRows(circuit({ contacts: [own] }), []);

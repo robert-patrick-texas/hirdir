@@ -1,6 +1,7 @@
 """Choices: the editable lists that some fields take their values from."""
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import func, select
@@ -20,7 +21,7 @@ from hirdir.db.models import (
     Location,
     ReferenceFile,
 )
-from hirdir.domain import audit, held, records
+from hirdir.domain import audit, held, ordering, records
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     REQUIRED,
@@ -50,6 +51,7 @@ LISTS = (
 )
 VALUE = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 FIELDS = ("list_name", "value", "label", "sort", "active")
+ORDER = ordering.Arranged("choice", "sort", ordering.by_tens)
 
 # Where the values of each list are stored, so that one in use is never removed: the
 # column, and, where the column holds values that are of no list as well, the rows of
@@ -193,6 +195,14 @@ def update_choice(
             values[name] = fields[name]
     records.apply(db, context, "choice", choice, row_version, values)
     return choice
+
+
+def order_choices(
+    db: Session, context: AuditContext, list_name: str, sent: Sequence[ordering.Placed]
+) -> Sequence[Choice]:
+    """Put the values of one list in another order, all of them in one change (P-400)."""
+    name = _checked_list(list_name)
+    return ordering.save(db, context, ORDER, lambda: list_choices(db, name), sent)
 
 
 def delete_choice(db: Session, context: AuditContext, hid: str) -> None:

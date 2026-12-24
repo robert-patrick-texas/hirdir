@@ -898,7 +898,7 @@ number entered once shows in all three places (P-172).
 | `contact_assignments.contact_hid` | reference | blank only on an assignment that stops inheritance |
 | `contact_assignments.region_hid`, `site_hid` or `location_hid` | reference | exactly one of the three, and not changed afterwards |
 | `contact_assignments.role` | choice | a value of the `contact_role` list: `shipping`, `technical`, `federal`, `operational`, `escalation` |
-| `contact_assignments.priority` | integer | 1 is primary. Left out, one more than the highest of that place and role |
+| `contact_assignments.priority` | integer | 1 is primary. Left out, one more than the highest of that place and role. Two may share one, and are then listed by name, and share it until one of them is moved. The order of a place and role is saved whole (P-400) |
 | `contact_assignments.stop_inheritance` | boolean | an assignment with no contact and this flag set means "none here, and do not look further up" |
 
 Resolution for a location and a role: take the assignments on the location. If there are
@@ -964,7 +964,7 @@ nothing written to what the label is on:
 | `owners.record_status` | choice | see Conventions. An owner takes tags |
 | `owner_members.owner_hid`, `contact_hid` | reference | a contact is a member of an owner once |
 | `owner_members.role` | choice | `primary` or `alternate` |
-| `owner_members.priority` | integer | the order of the alternates. Left out, one more than the highest |
+| `owner_members.priority` | integer | the order of the alternates, saved whole (P-400). Left out, one more than the highest |
 
 An owner may have no members. One that has any has exactly one `primary`: the first
 member is the primary, marking another member makes the one that had it an
@@ -1215,7 +1215,7 @@ records for an agreement or a contract, in one of two roles:
 | `agreement_hid` or `contract_hid` | reference | exactly one, and not changed afterwards |
 | `role` | choice | `account_manager` or `support_contact` |
 | `contact_hid` | reference | the contact: a person of the vendor's account team or of its support desk |
-| `priority` | integer | the order in which they are listed, from 1. Left out, one more than the highest there is for the record and the role |
+| `priority` | integer | the order in which they are listed, from 1. Left out, one more than the highest there is for the record and the role. The order of a role is saved whole (P-400) |
 
 A contact is named once for one record and one role. For each role by itself, a
 contract that names nobody of its own has the contacts its agreement names, with the
@@ -1944,7 +1944,7 @@ a circuit has them unless it names its own (P-149).
 | `circuit_contacts.side` | choice | blank for one of the carrier's, or `a` or `z` for a site contact of that side |
 | `circuit_contacts.role` | choice | with no side, `account_manager` or `support_contact`; with a side, a value of the `contact_role` list |
 | `contact_hid` | reference | the contact. The number and the address of a support desk are the telephone and the email of its contact record |
-| `priority` | integer | the order in which they are listed, from 1. Left out, one more than the highest there is for the record, side and role |
+| `priority` | integer | the order in which they are listed, from 1. Left out, one more than the highest there is for the record, side and role. The order of a side and role is saved whole (P-400) |
 
 A contact is named once for one record, side and role. **The carrier's.** For each of
 the two roles by itself, a circuit that names nobody of its own has those of its
@@ -2098,7 +2098,8 @@ the eight kinds of external system that were fixed until then (P-170), and `plat
 0.9.30, with `cisco_ios`, `cisco_nxos`, `cisco_xr`, `juniper_junos`, `arista_eos`,
 `linux` and `linux_shell` (P-393). A value is lower-case
 letters, digits, hyphens and underscores, and is what is stored on a record; the label
-is what people read. A value in use cannot be removed, only made inactive, and an
+is what people read. `sort` is its place in the list, and the order of a list is saved
+whole, numbered 10, 20, 30 (P-400). A value in use cannot be removed, only made inactive, and an
 inactive value is no longer offered while the records that hold it keep it.
 
 A setting has a default, written in the code, which for the six weights of P-155 is

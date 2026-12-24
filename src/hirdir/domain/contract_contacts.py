@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
 from hirdir.db.models import Agreement, Contact, Contract, ContractContact
-from hirdir.domain import audit, records
+from hirdir.domain import audit, ordering, records
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     Conflict,
@@ -37,6 +37,7 @@ AGREEMENT = "agreement_hid"
 CONTRACT = "contract_hid"
 HOLDERS: dict[str, Any] = {AGREEMENT: Agreement, CONTRACT: Contract}
 FIELDS = (AGREEMENT, CONTRACT, "role", "contact_hid", "priority")
+ORDER = ordering.Arranged(RECORD_TYPE, "priority", ordering.sharing)
 
 # A naming, with the contact record it names as that record is now.
 Named = tuple[ContractContact, Contact]
@@ -237,6 +238,25 @@ def update(
         _check_once(_beside(db, field, hid, role, link.hid), contact_hid, field)
     records.apply(db, context, RECORD_TYPE, link, row_version, values)
     return link
+
+
+def order(
+    db: Session,
+    context: AuditContext,
+    field: str,
+    hid: str,
+    role: str,
+    sent: Sequence[ordering.Placed],
+) -> list[Named]:
+    """Put what one record names in one role in another order, all of it in one change
+    (P-400). What a contract has from its agreement is not among them."""
+    holder(db, field, hid)
+
+    def listed() -> list[Named]:
+        return [one for one in named_by(db, field, [hid])[hid] if one[0].role == role]
+
+    ordering.save(db, context, ORDER, lambda: [link for link, _ in listed()], sent)
+    return listed()
 
 
 def remove(db: Session, context: AuditContext, field: str, hid: str, link_hid: str) -> None:

@@ -59,6 +59,17 @@ def update_agreement_contact(
     return _out(db, changed)
 
 
+@agreements.post("/{hid}/contacts/order")
+def order_agreement_contacts(
+    hid: str, body: r.ContactsOrder, _: Inventory, context: Audit, db: Db
+) -> list[r.ContractContactOut]:
+    """Put the contacts that an agreement names in one role in another order, all of them in one
+    change. A list that has changed since it was read is a `409`, and nothing is written."""
+    sent = shapes.placed(body.rows)
+    found = named.order(db, context, named.AGREEMENT, hid, body.role, sent)
+    return [shapes.contract_contact_out(one) for one in found]
+
+
 @agreements.delete("/{hid}/contacts/{link_hid}", status_code=204)
 def remove_agreement_contact(hid: str, link_hid: str, _: Inventory, context: Audit, db: Db) -> None:
     """Remove a naming of an agreement that was a mistake. The audit event of the
@@ -95,6 +106,18 @@ def update_contract_contact(
         db, context, named.CONTRACT, hid, link_hid, body.row_version, _changes(body)
     )
     return _out(db, changed)
+
+
+@contracts.post("/{hid}/contacts/order")
+def order_contract_contacts(
+    hid: str, body: r.ContactsOrder, _: Inventory, context: Audit, db: Db
+) -> list[r.ContractContactOut]:
+    """Put the contacts that a contract names in one role in another order, all of them in one
+    change. A list that has changed since it was read is a `409`, and nothing is written.
+    Contacts that it has from its agreement are not in its list."""
+    sent = shapes.placed(body.rows)
+    found = named.order(db, context, named.CONTRACT, hid, body.role, sent)
+    return [shapes.contract_contact_out(one) for one in found]
 
 
 @contracts.delete("/{hid}/contacts/{link_hid}", status_code=204)

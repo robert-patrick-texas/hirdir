@@ -57,6 +57,7 @@ function choiceRow(page: Page, one: string): Locator {
 /** Offer a value of the list on show, or offer it no more, and save that. */
 async function offer(page: Page, one: string, offered: boolean) {
   const row = choiceRow(page, one);
+  await row.getByRole("button", { name: `Edit ${one}` }).click();
   await row.getByLabel(`Offer ${one}`).setChecked(offered);
   await row.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(`${one} saved.`)).toBeVisible();
@@ -101,7 +102,9 @@ test("P-170: the kinds of external system are a list of Admin › Choices", asyn
   // The list, named for people, with the eight kinds that were fixed and their labels.
   await openKinds(page);
   for (const [one, named] of LOADED) {
-    await expect(choiceRow(page, one).getByLabel(`Label of ${one}`)).toHaveValue(named);
+    await expect(
+      choiceRow(page, one).getByRole("cell", { name: named, exact: true }),
+    ).toBeVisible();
   }
 
   // A kind of the site's own.
@@ -128,6 +131,9 @@ test("P-170: the kinds of external system are a list of Admin › Choices", asyn
 
   // Its label is changed on Admin › Choices: the list and the page say the new one.
   await openKinds(page);
+  await choiceRow(page, value)
+    .getByRole("button", { name: `Edit ${value}` })
+    .click();
   await choiceRow(page, value).getByLabel(`Label of ${value}`).fill(renamed);
   await choiceRow(page, value).getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(`${value} saved.`)).toBeVisible();
