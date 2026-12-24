@@ -152,13 +152,16 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
   const placed = lists.map((list) => ({ key: list.key, rows: shown(list.key) }));
   const listOf = (row: T) => placed.find((list) => list.rows.some((one) => one.hid === row.hid));
 
+  /** Whether a move is not sent now, which is then said: one is out, or the list is being read. */
+  function heldBack(): boolean {
+    if (!action.busy && reloading !== readNow) return false;
+    action.holdBack(!action.busy);
+    return true;
+  }
+
   /** Send one list in a new order, whole, and say where the row moved now stands. */
   async function save(key: string, order: readonly T[], hid: string, undoing?: Undo) {
     const row = order.find((one) => one.hid === hid);
-    if (action.busy || reloading === readNow) {
-      action.holdBack(!action.busy);
-      return;
-    }
     const was = stored(key);
     setHeard("");
     setSending({ key, rows: order });
@@ -186,6 +189,10 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
     setLift(null);
     setDrag(null);
     setAsking(null);
+    if (heldBack()) {
+      setLanded({ hid: row.hid });
+      return;
+    }
     if (from < 0 || from === to) {
       setHeard(from < 0 ? "" : `${placeWords(name(row), from, rows.length)} Not moved.`);
       setLanded({ hid: row.hid });
@@ -195,6 +202,7 @@ export function useArrange<T extends Arranged>(options: ArrangeOptions<T>): Arra
   }
 
   function undo(last: Undo) {
+    if (heldBack()) return;
     const held = new Map(stored(last.key).map((row) => [row.hid, row]));
     // A row that has gone since is left out, and the server then says that the list changed.
     const order = last.order.flatMap((hid) => held.get(hid) ?? []);

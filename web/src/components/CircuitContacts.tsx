@@ -390,7 +390,8 @@ function OwnNamings(props: CircuitContactsProps) {
         },
       });
     },
-    reload: onReload,
+    // What the page said of a change before goes, as the move is said above the table.
+    reload: () => onChanged(""),
   });
   const namings = arrange.rows;
   const sorting = useSorting(namings, {
@@ -434,7 +435,11 @@ function OwnNamings(props: CircuitContactsProps) {
             </caption>
             <thead>
               <tr>
-                {mayEdit && <th scope="col">Order</th>}
+                {mayEdit && (
+                  <th scope="col" className="arrange-head">
+                    Order
+                  </th>
+                )}
                 <SortTh sort={sorting} column="where">
                   For
                 </SortTh>
@@ -653,7 +658,8 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
           rows: rows.map(byPriority),
         },
       }),
-    reload: onReload,
+    // What the page said of a change before goes, as the move is said above the table.
+    reload: () => onChanged(""),
   });
   const sorting = useSorting(arrange.rows, {
     role: (naming) => carrierRoleOne(naming.role),
@@ -696,7 +702,11 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
             <caption className="visually-hidden">The contacts {vendor.name} names</caption>
             <thead>
               <tr>
-                {mayEdit && <th scope="col">Order</th>}
+                {mayEdit && (
+                  <th scope="col" className="arrange-head">
+                    Order
+                  </th>
+                )}
                 <SortTh sort={sorting} column="role">
                   Role
                 </SortTh>

@@ -120,7 +120,8 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
     number: (choice) => choice.sort,
     send: (_, order) =>
       api.request("post", "/api/v1/choices/order", { body: { list, rows: order.map(bySort) } }),
-    reload: choices.reload,
+    // What was said of a change before goes, as the move is said above the table.
+    reload: () => changed(""),
   });
   const sorting = useSorting(arrange.rows, {
     value: (choice) => choice.value,
@@ -166,7 +167,11 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
             </caption>
             <thead>
               <tr>
-                {mayEdit && <th scope="col">Order</th>}
+                {mayEdit && (
+                  <th scope="col" className="arrange-head">
+                    Order
+                  </th>
+                )}
                 <SortTh sort={sorting} column="value">
                   Value
                 </SortTh>

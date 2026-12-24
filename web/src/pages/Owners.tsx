@@ -415,7 +415,8 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
         path: { hid: owner.hid },
         body: { rows: rows.map(byPriority) },
       }),
-    reload: onReload,
+    // What the page said of a change before goes, as the move is said above the table.
+    reload: () => onChanged(""),
   });
   const members = arrange.rows;
   // The people come whole with the owner. At first they are in that order, the primary first.
@@ -453,7 +454,11 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
             </caption>
             <thead>
               <tr>
-                {mayEdit && <th scope="col">Order</th>}
+                {mayEdit && (
+                  <th scope="col" className="arrange-head">
+                    Order
+                  </th>
+                )}
                 <SortTh sort={sorting} column="name">
                   Name
                 </SortTh>

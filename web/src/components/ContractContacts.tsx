@@ -89,7 +89,8 @@ export function ContractContacts(props: ContractContactsProps) {
         ? api.request("post", "/api/v1/agreements/{hid}/contacts/order", { path, body })
         : api.request("post", "/api/v1/contracts/{hid}/contacts/order", { path, body });
     },
-    reload: onReload,
+    // What the page said of a change before goes, as the move is said above the table.
+    reload: () => onChanged(""),
   });
   const rows: Row[] = CONTACT_ROLES.flatMap(({ value }) => {
     const { source } = lists[value];
@@ -153,7 +154,11 @@ export function ContractContacts(props: ContractContactsProps) {
             </caption>
             <thead>
               <tr>
-                {open && <th scope="col">Order</th>}
+                {open && (
+                  <th scope="col" className="arrange-head">
+                    Order
+                  </th>
+                )}
                 <SortTh sort={sorting} column="role">
                   Role
                 </SortTh>

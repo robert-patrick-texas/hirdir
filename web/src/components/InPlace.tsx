@@ -152,7 +152,6 @@ function Around({
   return (
     <>
       {children}
-      <Problem error={action.error} shown={at.open ? [name] : []} onReload={reload} />
       <span className="in-place-said" role="status" aria-live="polite">
         {said && !at.open && (
           <>
@@ -168,6 +167,7 @@ function Around({
           </>
         )}
       </span>
+      <Problem error={action.error} shown={at.open ? [name] : []} onReload={reload} />
     </>
   );
 }
@@ -455,6 +455,8 @@ export function ListInPlace(props: ListInPlaceProps) {
             className="in-place-list t-popup"
             id={`${id}-list`}
             aria-label={label}
+            // A list that scrolls would be a stop of the Tab key: leaving the box passes it.
+            tabIndex={-1}
             hidden={!listed}
             ref={list}
           >

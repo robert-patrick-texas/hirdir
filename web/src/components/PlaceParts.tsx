@@ -368,7 +368,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
               kinds={lists.kinds}
               mayEdit={editable}
               to={to}
-              reload={reload}
+              reload={() => changed("", false)}
               onTreeChanged={onTreeChanged}
             />
             {/*
@@ -429,7 +429,6 @@ export function PlaceDetail(props: PlaceDetailProps) {
               mayEdit={editable}
               turn={turn}
               onChanged={(text) => changed(text, false)}
-              onReload={reload}
             />
             <PlannedHere level={level} place={record} planned={planned} />
             {/* 0.8.0: the circuits that have a side here, or within (P-147). */}
@@ -695,8 +694,6 @@ interface AssignedHereProps {
   mayEdit: boolean;
   turn: number;
   onChanged: (text: string) => void;
-  /** Read the place again, with what it has in force, after its contacts are put in order. */
-  onReload: () => void;
 }
 
 /**
@@ -738,7 +735,7 @@ const OWN_COLUMNS: SortColumns<OwnRow> = {
  * to be looked at.
  */
 function AssignedHere(props: AssignedHereProps) {
-  const { level, place, choices, mayEdit, turn, onChanged, onReload } = props;
+  const { level, place, choices, mayEdit, turn, onChanged } = props;
   const field = ASSIGNED_TO[level];
   const assignments = useLoad(`assignments ${level} ${place.hid}`, (signal) =>
     api.request("get", "/api/v1/contact-assignments", {
@@ -762,7 +759,9 @@ function AssignedHere(props: AssignedHereProps) {
       api.request("post", "/api/v1/contact-assignments/order", {
         body: { [field]: place.hid, role, rows: rows.map(byPriority) },
       }),
-    reload: onReload,
+    // The place is read again too, with what it has in force. What the page said of a change
+    // before goes, as the move is said above the table.
+    reload: () => onChanged(""),
   });
   // By role and priority at first, as they come, until a header is pressed.
   const sorting = useSorting(ownRows(roles, arrange.rows), OWN_COLUMNS);
@@ -796,7 +795,11 @@ function AssignedHere(props: AssignedHereProps) {
             </caption>
             <thead>
               <tr>
-                {mayEdit && <th scope="col">Order</th>}
+                {mayEdit && (
+                  <th scope="col" className="arrange-head">
+                    Order
+                  </th>
+                )}
                 <SortTh sort={sorting} column="role">
                   Role
                 </SortTh>

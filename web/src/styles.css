@@ -838,6 +838,11 @@ table.wrap-heads thead th {
 
 /* --- a list that people put in order (0.9.34, P-400) --------------------------------- */
 
+/* No wider than its buttons: the width is for the columns that are read. */
+.arrange-head {
+  width: 1%;
+}
+
 .arrange {
   display: inline-flex;
   gap: 2px;

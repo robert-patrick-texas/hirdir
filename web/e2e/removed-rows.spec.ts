@@ -9,8 +9,8 @@
 //
 //   The forms: a tag, a network, a state and a country; on an item's page an address, a
 //   registration, the end of a coverage and a reference file; on a circuit's page a cost line
-//   and its end, a segment and a device's connection; the priority of a contact of a circuit, a
-//   vendor, an agreement, a contract and a place; a vendor's ID in another system; a membership
+//   and its end, a segment and a device's connection; the label of a value of a list of
+//   choices; a vendor's ID in another system; a membership
 //   of a stack, whose item an Admin deleted; and, above a grid, a registration on the page of
 //   its system and the end of a coverage on that of its contract. capacity.spec.ts has the
 //   correction of a week, as no other file records one.
@@ -251,9 +251,10 @@ test("a tag, a network, a state, a country and a value of choices that somebody 
     expect([204, 404]).toContain(gone.status());
   }
 
-  // A value of a list of choices: Remove, and Up pressed by the keyboard.
+  // A value of a list of choices: Remove, and Save of its label. A move of a value that is
+  // gone is of a list that has changed, in arrange.spec.ts (P-400).
   const list = "location_kind";
-  for (const what of ["remove", "up"] as const) {
+  for (const what of ["remove", "save"] as const) {
     const value = `${what}_${id.replace(/-/g, "_")}`;
     const choice = await make(request, headers, "/choices", {
       list,
@@ -270,14 +271,9 @@ test("a tag, a network, a state, a country and a value of choices that somebody 
       await removedThen(on, { ...c, button, confirm: "Remove value" });
       continue;
     }
-    const up = row.getByRole("button", { name: `Move ${value} up` });
-    await expect(up).toBeEnabled();
-    await settled();
-    await removeIt(on, c.path);
-    const refused = answer(page, "PATCH", c.path);
-    await press(up);
-    expect((await refused).status()).toBe(404);
-    await saidAndGone(on, c, "warn", "Not saved: someone else removed it.");
+    await row.getByRole("button", { name: `Edit ${value}` }).click();
+    // The row is the form: it goes with the value.
+    await savedThen(on, { ...c, form: row, field: `Label of ${value}`, typed: `Mine ${id}` });
   }
   await expectClean(page, seen, [
     ...["404 PATCH", "404 DELETE"],
@@ -614,7 +610,7 @@ test("on a circuit's page, a cost line, a segment and a device's connection that
   await expectClean(page, seen, ["404 PATCH", ...each, ...each, ...each]);
 });
 
-test("the priority of a contact, and its Remove, where somebody else removed it from the record, on the pages of a circuit, a vendor, an agreement, a contract and a place, and the primary person of an owner", async ({
+test("Remove of a contact, where somebody else removed it from the record, on the pages of a circuit, a vendor, an agreement, a contract and a place, and the primary person of an owner", async ({
   page,
   account,
   request,
@@ -637,6 +633,7 @@ test("the priority of a contact, and its Remove, where somebody else removed it 
   const { seen, settled } = await open(page, account);
   const on: On = { page, request, headers, settled };
 
+  // The order of the contacts, where one of them is gone, is in arrange.spec.ts (P-400).
   const namings = "/contact-assignments";
   const pages = [
     { at: path, list: `${path}/contacts`, heading: "h3#own-contacts" },
@@ -661,14 +658,6 @@ test("the priority of a contact, and its Remove, where somebody else removed it 
       heading: page.locator(heading),
       reread: ofPlace ? namings : at,
       row: part.locator("tbody tr").filter({ hasText: `${name} Example ${id}` }),
-    });
-    const ada = rowOf("Ada");
-    await savedThen(on, {
-      ...ada,
-      path: `${list}/${made[0]?.hid}`,
-      form: ada.row.locator("form"),
-      field: /^Priority of /,
-      typed: "7",
     });
     const sam = rowOf("Sam");
     await removedThen(on, {
@@ -716,11 +705,7 @@ test("the priority of a contact, and its Remove, where somebody else removed it 
     button: sam.row.getByRole("button", { name: "Remove", exact: true }),
     confirm: "Remove",
   });
-  await expectClean(
-    page,
-    seen,
-    Array.from({ length: 6 }, () => ["404 PATCH", "404 DELETE"]).flat(),
-  );
+  await expectClean(page, seen, [...pages.map(() => "404 DELETE"), "404 PATCH", "404 DELETE"]);
 });
 
 test("a vendor's ID in another system that somebody else removed: its form closes, its Remove is done already, and the row of the system stays without it", async ({
