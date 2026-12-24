@@ -216,7 +216,7 @@ export function Shell() {
       <VersionWatch />
       <NewVersionNotice />
       {/* The renewal alert of 0.7.0 (D-179), under the header of every page. */}
-      <RenewalAlert />
+      <RenewalAlert content={main} />
       <main className="t-content" ref={main} tabIndex={-1}>
         {/* 0.9.7: a page that cannot be drawn, or fetched, says so beneath the menu bar,
             until the page moves, to another page or to the same one again (P-230). */}

@@ -204,7 +204,11 @@ describe("the alert after sign-in", () => {
       ["renewal_pending", "3 contracts have their renewal pending", 0],
       ["ending", "4 contracts end within 90 days", 2],
     ]);
-    expect(lines[1]?.overdue).toEqual({ count: 1, text: "1 overdue" });
+    expect(lines[1]?.overdue).toEqual({
+      count: 1,
+      text: "1 overdue among them",
+      brief: "1 overdue",
+    });
     expect(lines.map((line) => `${line.brief} ${line.state}`)).toEqual([
       "1 contract lapsed",
       "3 contracts pending",
@@ -212,6 +216,7 @@ describe("the alert after sign-in", () => {
     ]);
     expect(lines[0]?.overdue).toBeUndefined();
     expect(freshText(2)).toBe("2 new");
+    expect(freshText(1234)).toBe("1,234 new");
     expect(freshText(0)).toBe("");
   });
 
