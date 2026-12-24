@@ -9,7 +9,7 @@
 
 import { expect, type Page, type Route } from "@playwright/test";
 import { expectHeard, listen } from "./heard";
-import { importFile } from "./structure";
+import { importFile, openFromMenu } from "./structure";
 import { mark, signIn, test } from "./support";
 
 const suffix = mark("fault");
@@ -273,10 +273,7 @@ test("a page that cannot be drawn says so; another page clears it; Load again lo
 
   // Going to another page clears it.
   await page.unroute("**/api/v1/**");
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Vendors" })
-    .click();
+  await openFromMenu(page, "Vendors");
   await expect(page.getByRole("heading", { level: 1, name: "Vendors" })).toBeVisible();
   await expect(fault(page)).toHaveCount(0);
 
@@ -316,25 +313,16 @@ test("a part of the page that cannot be fetched says so beneath the menu bar", a
   // The file of the page of vendors is gone, as after a release installed meanwhile.
   await page.route("**/assets/Vendors-*.js", (route) => route.abort());
   await signIn(page, account);
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Vendors" })
-    .click();
+  await openFromMenu(page, "Vendors");
   await expect(fault(page)).toBeVisible({ timeout: 20_000 });
   await expect(fault(page)).toContainText("A part of the page did not load");
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   // Another page is drawn as ever.
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Owners" })
-    .click();
+  await openFromMenu(page, "Owners");
   await expect(page.getByRole("heading", { level: 1, name: "Owners" })).toBeVisible();
   // The file is back: the next opening of the page fetches it again, and draws it.
   await page.unroute("**/assets/Vendors-*.js");
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Vendors" })
-    .click();
+  await openFromMenu(page, "Vendors");
   await expect(page.getByRole("heading", { level: 1, name: "Vendors" })).toBeVisible();
   await expect(fault(page)).toHaveCount(0);
 });
@@ -352,10 +340,7 @@ test("a part that stays missing is fetched once for each opening, not again and 
   // Fetched ahead once, a moment after signing in.
   await page.waitForTimeout(1_500);
   const ahead = asked;
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Vendors" })
-    .click();
+  await openFromMenu(page, "Vendors");
   await expect(fault(page)).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(2_000);
   expect(asked - ahead).toBeLessThanOrEqual(1);
@@ -428,10 +413,7 @@ test("a page older than the server says a new version is installed, and stays as
   await expect(filter).toHaveValue("typed and not saved");
 
   // It stands on every page, and the page never loads again by itself.
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Owners" })
-    .click();
+  await openFromMenu(page, "Owners");
   await expect(page.getByRole("heading", { level: 1, name: "Owners" })).toBeVisible();
   await expect(notice).toBeVisible();
   await page.waitForTimeout(1_000);

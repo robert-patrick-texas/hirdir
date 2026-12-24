@@ -3,8 +3,9 @@
 // gone.
 //
 //   At 1351 by 640 the state, the health, the location, the management address and how long
-//   the item is covered start no lower than 340 pixels; the page with its parts closed is at
-//   most 1,500 pixels tall, and scrolls nowhere sideways, there or at 1265.
+//   the item is covered start no lower than 340 pixels, with the renewal alert in sight; the
+//   page with its parts closed is at most 1,500 pixels tall, and scrolls nowhere sideways,
+//   there or at 1265.
 //   The contacts are those in force at the item's site, and a telephone number dials.
 //   Watched by names the monitor, or says that there is none.
 //   Edit opens the form of details and Close gives the keyboard back; Change beside a fact
@@ -20,7 +21,7 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { openPart, part } from "./itemSteps";
 import { type Headers, make, session } from "./referenceSteps";
-import { noSidewaysScroll } from "./structure";
+import { alert, noSidewaysScroll, withAlert } from "./structure";
 import { createAccount, expectClean, mark, signIn, test, titled, watch } from "./support";
 
 const id = mark("item-page");
@@ -126,15 +127,10 @@ test("What a person comes for is in the first window, and each other part is one
   const { item } = await records(request, await session(request, account));
   const seen = await watch(page.context());
   await page.setViewportSize({ width: 1351, height: 640 });
+  await withAlert(page);
   await signIn(page, account, "hirdir", "closed");
   await open(page, item, router);
-  // The renewal alert is of the whole inventory, and stands over every page until it is
-  // dismissed: this measures the page beneath it.
-  const alert = page.getByRole("region", { name: "Renewals to act on" });
-  if (await alert.isVisible()) {
-    await alert.getByRole("button", { name: "Dismiss" }).click();
-    await expect(alert).toHaveCount(0);
-  }
+  await expect(alert(page)).toBeVisible();
 
   await expect(fact(page, "on-call")).toContainText(desk);
   await expect(fact(page, "vendors-desk")).toContainText("Quote the contract.");
@@ -252,19 +248,19 @@ test("The forms open from Edit, Change, More and their buttons, and Close gives 
   expect(await isOpen(page, "Condition and health")).toBe(true);
 
   // More, by the keyboard alone.
-  const more = page.getByRole("button", { name: "More", exact: true });
-  const menu = page.getByRole("menu", { name: `More for ${router}` });
+  const more = page.getByRole("button", { name: `More for ${router}` });
+  const menu = page.locator(".more-acts");
   await more.focus();
-  await page.keyboard.press("Enter");
-  await expect(menu.getByRole("menuitem")).toHaveText([
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("button")).toHaveText([
     "Move to another state",
     "Replace",
     "Retire",
     "Delete",
   ]);
-  await expect(menu.getByRole("menuitem", { name: "Move to another state" })).toBeFocused();
+  await expect(menu.getByRole("button", { name: "Move to another state" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
+  await expect(menu).toBeHidden();
   await expect(more).toBeFocused();
   for (const [presses, focused] of [
     [0, part(page, "Move to another state").getByLabel("Move to")],
@@ -274,7 +270,9 @@ test("The forms open from Edit, Change, More and their buttons, and Close gives 
   ] as const) {
     await more.focus();
     await page.keyboard.press("Enter");
-    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("button").first()).toBeFocused();
     for (let press = 0; press < presses; press += 1) await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect(focused).toBeFocused();
@@ -283,7 +281,7 @@ test("The forms open from Edit, Change, More and their buttons, and Close gives 
   // In a narrow window the menu is within it, on whichever side of More there is room.
   await page.setViewportSize({ width: 360, height: 740 });
   await more.click();
-  for (const choice of await menu.getByRole("menuitem").all()) {
+  for (const choice of await menu.getByRole("button").all()) {
     await expect(choice).toBeInViewport({ ratio: 1 });
   }
   await noSidewaysScroll(page);
@@ -351,9 +349,10 @@ test("An item with nothing on record says so in words, a retired one shows how i
   await open(page, retired, `${id}-retired`);
   expect(await isOpen(page, "Retired")).toBe(true);
   await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Bring back", "Delete"]);
-  await page.getByRole("menuitem", { name: "Bring back" }).click();
+  await page.getByRole("button", { name: /^More for / }).click();
+  const acts = page.locator(".more-acts").getByRole("button");
+  await expect(acts).toHaveText(["Bring back", "Delete"]);
+  await acts.filter({ hasText: "Bring back" }).click();
   await expect(page.getByRole("button", { name: "Bring back as active" })).toBeFocused();
   await expectClean(page, seen);
 
@@ -364,7 +363,7 @@ test("An item with nothing on record says so in words, a retired one shows how i
   await signIn(looking, viewer, "hirdir", "closed");
   await open(looking, item, router, "#details");
   await expect(looking.getByRole("region", { name: "Details", exact: true })).toHaveCount(0);
-  for (const button of [/^Edit$/, /^More$/, /^Change/, /^Record/]) {
+  for (const button of [/^Edit$/, /^More for /, /^Change/, /^Record/]) {
     await expect(looking.getByRole("button", { name: button })).toHaveCount(0);
   }
   await expect(part(looking, "Retire")).toHaveCount(0);

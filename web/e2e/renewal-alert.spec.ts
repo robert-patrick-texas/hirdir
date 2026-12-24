@@ -90,7 +90,10 @@ test("P-128: the alert is shown once a day, in every browser, and never to View-
   await expect(ending).toBeVisible();
   expect(Number(await ending.getAttribute("data-count"))).toBeGreaterThanOrEqual(1);
   const agreements = ending.getByTestId("alert-agreements-ending");
-  await expect(agreements).toContainText(/^\d+ agreements? ends? within 90 days$/);
+  // The line has the count in few words, and a screen reader hears the sentence (P-398).
+  await expect(agreements).toHaveText(/^\d+ agreements?$/);
+  await expect(agreements).toHaveAccessibleName(/^\d+ agreements? ends? within 90 days$/);
+  await expect(ending).toContainText(/ ends? within 90 days$/);
   expect(Number(await agreements.getAttribute("data-agreements"))).toBeGreaterThanOrEqual(1);
 
   // A count leads to its list on the Renewals page, and the banner is there too.
@@ -100,7 +103,7 @@ test("P-128: the alert is shown once a day, in every browser, and never to View-
   await expect(banner(page)).toBeVisible();
 
   // Dismissed, it is gone, and stays gone when the page is read again.
-  await banner(page).getByRole("button", { name: "Dismiss" }).click();
+  await banner(page).getByRole("button", { name: "Dismiss for today" }).click();
   await expect(banner(page)).toHaveCount(0);
   const again = alertRead(page);
   await page.reload();

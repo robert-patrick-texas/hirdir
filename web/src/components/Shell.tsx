@@ -1,6 +1,7 @@
 import { type FormEvent, Suspense, useEffect, useId, useRef, useState } from "react";
 import {
   Link,
+  matchPath,
   NavigationType,
   NavLink,
   Outlet,
@@ -15,9 +16,57 @@ import { allows, roleLabel } from "../lib/roles";
 import { LOADING } from "../lib/words";
 import { FaultBoundary } from "./Fault";
 import { HealthMark } from "./HealthMark";
+import { type MenuPage, MoreMenu, type PageGroup } from "./MoreMenu";
 import { NewVersionNotice, VersionWatch } from "./NewVersion";
 import { RenewalAlert } from "./RenewalAlert";
 import { UnderWay } from "./UnderWay";
+
+const HOME: MenuPage = { to: "/", name: "Home" };
+const ABOUT: MenuPage = { to: "/about", name: "About" };
+
+/** The pages on the menu bar, after Home, for whoever may read the inventory (P-398). */
+const TABS: readonly MenuPage[] = [
+  { to: "/items", name: "Items" },
+  // 0.8.0: circuits, and their groups under them (P-154).
+  { to: "/circuits", name: "Circuits", also: "/circuit-groups" },
+  { to: "/geography", name: "Geography" },
+  { to: "/contacts", name: "Contacts" },
+  { to: "/contracts", name: "Contracts", also: "/agreements" },
+  { to: "/capacity", name: "Capacity" },
+  { to: "/reports", name: "Reports" },
+];
+
+/** The pages under More, for the same people. */
+const GROUPS: readonly PageGroup[] = [
+  {
+    title: "Records",
+    pages: [
+      { to: "/groups", name: "Groups" },
+      { to: "/addresses", name: "Addresses", also: "/networks" },
+      { to: "/catalog", name: "Catalog" },
+      { to: "/vendors", name: "Vendors" },
+      { to: "/operators", name: "Operators" },
+      { to: "/owners", name: "Owners" },
+    ],
+  },
+  { title: "Buying", pages: [{ to: "/purchases", name: "Purchases" }] },
+  {
+    title: "Tools",
+    pages: [
+      { to: "/systems", name: "External systems" },
+      { to: "/import", name: "Import" },
+      { to: "/audit", name: "Audit" },
+    ],
+  },
+  { title: "System", pages: [{ to: "/admin", name: "Admin" }, ABOUT] },
+];
+
+/** Whether the page at an address is this one, or one beneath it. */
+function shows(page: MenuPage, pathname: string): boolean {
+  return [page.to, page.also].some(
+    (path) => path && matchPath({ path, end: path === "/" }, pathname) !== null,
+  );
+}
 
 /**
  * 0.9.5: Find an item, in the menu bar of every page (P-187). What is typed opens the
@@ -94,6 +143,12 @@ export function Shell() {
   const main = useRef<HTMLElement>(null);
   const shown = useRef(pathname);
 
+  // A role that this build does not know has the first page and About alone.
+  const viewer = allows(user.role, "viewer");
+  const tabs = viewer ? [HOME, ...TABS] : [HOME];
+  const groups = viewer ? GROUPS : [{ title: "System", pages: [ABOUT] }];
+  const underMore = groups.flatMap((group) => group.pages).find((page) => shows(page, pathname));
+
   // After moving to another page, start reading at its content, with the page at its
   // top and the menu bar in view (P-167). Focus alone would scroll the content to the
   // top of the window, past the menu bar, on every page taller than the window. Back
@@ -112,130 +167,28 @@ export function Shell() {
       </button>
       <header className="top t-header">
         {/* 0.9.2: the name the site gives the product (P-168). */}
-        <Link className="brand t-heading" to="/" data-testid="brand">
+        <Link className="brand t-heading" to="/" title={productName} data-testid="brand">
           {productName}
         </Link>
         <nav aria-label="Main">
-          <ul>
+          <ul className="bar-pages">
+            {tabs.map((page) => (
+              <li key={page.to}>
+                <NavLink
+                  className={shows(page, pathname) ? "t-tab t-current" : "t-tab"}
+                  to={page.to}
+                  end={page.to === "/"}
+                >
+                  {page.name}
+                </NavLink>
+              </li>
+            ))}
             <li>
-              <NavLink className="t-tab" to="/" end>
-                Home
-              </NavLink>
-            </li>
-            {allows(user.role, "viewer") && (
-              <>
-                <li>
-                  <NavLink className="t-tab" to="/items">
-                    Items
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/groups">
-                    Groups
-                  </NavLink>
-                </li>
-                {/* 0.8.0: circuits, and their groups under them (P-154). */}
-                <li>
-                  <NavLink
-                    to="/circuits"
-                    className={({ isActive }) =>
-                      isActive || pathname.startsWith("/circuit-groups")
-                        ? "t-tab t-current"
-                        : "t-tab"
-                    }
-                  >
-                    Circuits
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/addresses">
-                    Addresses
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/geography">
-                    Geography
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/catalog">
-                    Catalog
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/vendors">
-                    Vendors
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/contacts">
-                    Contacts
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/operators">
-                    Operators
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/owners">
-                    Owners
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink
-                    to="/contracts"
-                    className={({ isActive }) =>
-                      isActive || pathname.startsWith("/agreements") ? "t-tab t-current" : "t-tab"
-                    }
-                  >
-                    Contracts
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/purchases">
-                    Purchases
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/systems">
-                    External systems
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/capacity">
-                    Capacity
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/reports">
-                    Reports
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/import">
-                    Import
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/audit">
-                    Audit
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink className="t-tab" to="/admin">
-                    Admin
-                  </NavLink>
-                </li>
-              </>
-            )}
-            <li>
-              <NavLink className="t-tab" to="/about">
-                About
-              </NavLink>
+              <MoreMenu groups={groups} current={underMore} />
             </li>
           </ul>
         </nav>
+        {viewer && <FindItem />}
         {/* 0.9.10: the health of the server, from the answers the page gets anyway (P-270). */}
         <HealthMark />
         <p className="who">
@@ -254,7 +207,6 @@ export function Shell() {
         </button>
         {/* The theme of the pages, which this browser keeps (P-395). */}
         <theme-menu />
-        {allows(user.role, "viewer") && <FindItem />}
       </header>
       {/* 0.9.7: a new version installed since the page was loaded (P-231). */}
       <VersionWatch />

@@ -31,7 +31,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { type Headers, session } from "./referenceSteps";
-import { main as menuBar } from "./structure";
+import { openFromMenu } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -157,7 +157,7 @@ test.afterAll(async ({ request, accounts }) => {
 
 /** The table of the settings, opened from the menu bar and Admin's own row of links. */
 async function openSettings(page: Page) {
-  await menuBar(page).getByRole("link", { name: "Admin", exact: true }).click();
+  await openFromMenu(page, "Admin");
   await page
     .getByRole("navigation", { name: "Admin" })
     .getByRole("link", { name: "Settings" })
@@ -263,7 +263,7 @@ test("an Admin names the product, and the menu bar, the tab, the files and the s
 
   // About: the product by its name, and the software that it is.
   const about = await read<{ name: string; version: string }>(request, headers, "/about");
-  await menuBar(page).getByRole("link", { name: "About", exact: true }).click();
+  await openFromMenu(page, "About");
   await expect(page.getByRole("heading", { level: 1, name: "About" })).toBeVisible();
   await expect(page.getByTestId("about-product")).toHaveText(PRODUCT);
   await expect(page.getByTestId("about-software")).toHaveText(`hirdir ${about.version}`);
@@ -310,7 +310,7 @@ test("whom to ask is on About once it is set, and on the sign-in page only where
   expect(await served(page)).toEqual({ product_name: "hirdir", help: null });
 
   // Nobody named: About says so, and tells an Admin where they are set.
-  await menuBar(page).getByRole("link", { name: "About", exact: true }).click();
+  await openFromMenu(page, "About");
   const nobody = page.getByTestId("nobody-to-ask");
   await expect(nobody).toContainText("Nobody has been named yet.");
   await expect(page.getByTestId("whom-to-ask")).toHaveCount(0);
@@ -328,7 +328,7 @@ test("whom to ask is on About once it is set, and on the sign-in page only where
   await expect(table.getByTestId("default-help_on_sign_in")).toHaveText("No");
 
   // About lists them: what to write to, to call and to open, each a link.
-  await menuBar(page).getByRole("link", { name: "About", exact: true }).click();
+  await openFromMenu(page, "About");
   await expect(page.getByTestId("nobody-to-ask")).toHaveCount(0);
   const listed = page.getByRole("region", { name: "Whom to ask" }).getByTestId("whom-to-ask");
   await expectListed(listed);

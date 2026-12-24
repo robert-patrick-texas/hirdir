@@ -1,100 +1,202 @@
-// The button More at the head of an item's page, with the acts that are seldom done (P-399).
+// The one menu of hirdir behind a button called More: at the end of the menu bar the pages that
+// are not on the bar, in groups (P-398), and at the head of the page of an item or a circuit
+// what is seldom done to it (P-399, P-402). A page is a link, as on the bar, so that it opens
+// in a new tab as from any link; an act is a button. A screen reader hears which it is.
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
+import { NavLink } from "react-router";
 
+/** A page of the menu bar, or of its menu. */
+export interface MenuPage {
+  to: string;
+  name: string;
+  /** The address of a page beneath it that does not begin with its own. */
+  also?: string;
+}
+
+export interface PageGroup {
+  title: string;
+  pages: readonly MenuPage[];
+}
+
+/** Something to do to the record on show. */
 export interface MoreChoice {
   label: string;
   act: () => void;
 }
 
-/**
- * A menu by the keys of one: the arrows, Home and End move in it, Escape closes it with the
- * keyboard back on More, and Tab leaves it. A press outside closes it.
- */
-export function MoreMenu({ choices, of }: { choices: readonly MoreChoice[]; of: string }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const box = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
+interface MoreMenuProps {
+  /** The pages of the menu bar's own menu. */
+  groups?: readonly PageGroup[];
+  /** The page on show, where it is one of the menu. */
+  current?: MenuPage | undefined;
+  /** What the menu of one record offers. With none, there is no button. */
+  choices?: readonly MoreChoice[];
+  /** The name of that record: the button says it to who cannot see where it stands. */
+  of?: string;
+}
 
+/**
+ * The button opens and closes the menu. An arrow opens it on the page on show, or on the first
+ * entry. Up, Down, Home and End move in it, and Left and Right go to the group beside. Escape
+ * and a choice close it with the keyboard back on the button, and the choice then takes the
+ * keyboard on. Tab out of it closes it, and so does a press anywhere else.
+ */
+export function MoreMenu({ groups = [], current, choices = [], of }: MoreMenuProps) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLUListElement>(null);
+  const id = useId();
+
+  const within = useCallback(
+    (node: EventTarget | null) =>
+      node instanceof Node && (button.current?.contains(node) || panel.current?.contains(node)),
+    [],
+  );
+
+  // A press anywhere else closes the menu, and the keyboard goes where the press puts it.
   useEffect(() => {
     if (!open) return;
-    // Where the menu would pass the left side of a narrow window, it opens to the right.
-    if ((menu.current?.getBoundingClientRect().left ?? 0) < 0) {
-      menu.current?.classList.add("t-menu-from-left");
-    }
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !box.current?.contains(event.target)) setOpen(false);
+    const pressed = (event: PointerEvent) => {
+      if (!within(event.target)) setOpen(false);
     };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    document.addEventListener("pointerdown", pressed);
+    return () => document.removeEventListener("pointerdown", pressed);
+  }, [open, within]);
+
+  // It ends beneath the end of its button. Where it would then pass the left side of a narrow
+  // window, it begins beneath the button instead.
+  useLayoutEffect(() => {
+    const menu = panel.current;
+    if (!open || !menu) return;
+    menu.classList.remove("more-from-left");
+    if (menu.getBoundingClientRect().left < 0) menu.classList.add("more-from-left");
   }, [open]);
 
-  function keys(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      setOpen(false);
-      button.current?.focus();
-      return;
-    }
-    if (event.key === "Tab") {
-      setOpen(false);
-      return;
-    }
-    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const to = {
-      ArrowDown: (at + 1) % items.length,
-      ArrowUp: (at - 1 + items.length) % items.length,
-      Home: 0,
-      End: items.length - 1,
-    }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    items[to]?.focus();
+  function close() {
+    setOpen(false);
+    button.current?.focus();
   }
 
-  if (choices.length === 0) return null;
+  function onKeyDown(event: KeyboardEvent) {
+    const entries = [...(panel.current?.querySelectorAll<HTMLElement>("a, button") ?? [])];
+    const at = entries.indexOf(document.activeElement as HTMLElement);
+    // The first entry of the group that is so many groups on from the one the keyboard is in.
+    const beside = (step: number) => {
+      const lists = [...(panel.current?.querySelectorAll("ul") ?? [])];
+      const list = lists.findIndex((one) => one.contains(document.activeElement));
+      const first = lists.at((list + step) % lists.length)?.querySelector<HTMLElement>("a");
+      return first ? entries.indexOf(first) : at;
+    };
+    let to: number;
+    if (event.key === "Escape" && open) {
+      close();
+      event.preventDefault();
+      return;
+    }
+    if (at < 0) {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      flushSync(() => setOpen(true));
+      to = Math.max(
+        entries.findIndex((entry) => entry.hasAttribute("aria-current")),
+        0,
+      );
+    } else if (event.key === "ArrowDown") to = (at + 1) % entries.length;
+    else if (event.key === "ArrowUp") to = at - 1;
+    else if (event.key === "ArrowRight") to = beside(1);
+    else if (event.key === "ArrowLeft") to = beside(-1);
+    else if (event.key === "Home") to = 0;
+    else if (event.key === "End") to = -1;
+    else return;
+    entries.at(to)?.focus();
+    event.preventDefault();
+  }
+
+  // Tab out of the menu closes it. A press on what takes no focus is told by `pressed`.
+  function onBlur(event: FocusEvent) {
+    if (event.relatedTarget !== null && !within(event.relatedTarget)) setOpen(false);
+  }
+
+  const ofRecord = groups.length === 0;
+  if (ofRecord && choices.length === 0) return null;
+  const look = current ? "more-button t-tab t-current" : "more-button t-tab";
   return (
-    <div className="more" ref={box}>
+    <div className="more">
       <button
         type="button"
         ref={button}
-        aria-haspopup="menu"
+        className={ofRecord ? undefined : look}
         aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => setOpen((was) => !was)}
+        aria-controls={id}
+        aria-current={current ? "true" : undefined}
+        onClick={() => setOpen(!open)}
+        onKeyDown={onKeyDown}
+        onBlur={onBlur}
       >
-        More <span aria-hidden="true">▾</span>
+        {current ? (
+          <>
+            <span className="visually-hidden">More: </span>
+            {current.name}
+          </>
+        ) : (
+          "More"
+        )}
+        {of && <span className="visually-hidden"> for {of}</span>}
+        <span aria-hidden="true"> ▾</span>
       </button>
-      {open && (
-        <div
-          id={id}
-          role="menu"
-          tabIndex={-1}
-          aria-label={`More for ${of}`}
-          className="t-popup t-menu"
-          ref={menu}
-          onKeyDown={keys}
-        >
-          {choices.map(({ label, act }) => (
+      <ul
+        className={ofRecord ? "more-pages more-acts t-popup" : "more-pages t-popup"}
+        id={id}
+        ref={panel}
+        hidden={!open}
+      >
+        {groups.map(({ title, pages }) => (
+          <li key={title}>
+            <span className="t-menu-title">{title}</span>
+            <ul>
+              {pages.map((page) => (
+                <li key={page.to}>
+                  <NavLink
+                    className={page === current ? "t-menu-item t-selected" : "t-menu-item"}
+                    to={page.to}
+                    onClick={close}
+                    onKeyDown={onKeyDown}
+                    onBlur={onBlur}
+                  >
+                    {page.name}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+        {choices.map(({ label, act }) => (
+          <li key={label}>
             <button
-              key={label}
               type="button"
-              role="menuitem"
-              tabIndex={-1}
               className="t-menu-item"
               onClick={() => {
-                setOpen(false);
+                close();
                 act();
               }}
+              onKeyDown={onKeyDown}
+              onBlur={onBlur}
             >
               {label}
             </button>
-          ))}
-        </div>
-      )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

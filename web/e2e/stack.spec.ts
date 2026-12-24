@@ -39,8 +39,8 @@ import { openDetails, openItemForm } from "./itemSteps";
 import {
   freshGrid,
   importFile,
-  main,
   memberRow,
+  openFromMenu,
   openGroup,
   openItem,
   pick,
@@ -142,7 +142,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   const [one = "", two = "", three = "", four = ""] = stackHosts;
 
   // A stack of four, made with its members by one request.
-  await main(page).getByRole("link", { name: "Groups" }).click();
+  await openFromMenu(page, "Groups");
   await expect(page.getByRole("heading", { level: 1, name: "Groups" })).toBeVisible();
   await page.getByRole("button", { name: "New group" }).click();
   const form = region(page, "New group");
@@ -599,7 +599,7 @@ test("S23: the same address under two networks, and twice under one", async ({ p
   const [first = "", other = "", third = ""] = stackHosts.slice(1);
 
   // Two networks, and one more to rename and remove.
-  await main(page).getByRole("link", { name: "Addresses" }).click();
+  await openFromMenu(page, "Addresses");
   await page
     .getByRole("navigation", { name: "Addresses" })
     .getByRole("link", { name: "Networks" })

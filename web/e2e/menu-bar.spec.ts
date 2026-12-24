@@ -13,20 +13,24 @@
 // past the menu bar: the owner saw it on Contacts and Operators, which this file gives a
 // row of its own each.
 //
+// And of the one line of the menu bar (P-398): the pages under More are links in groups, each
+// role is shown its own, the button says which of them is on show, and the menu works by the
+// keyboard. How much room the line takes is held by laptop.spec.ts.
+//
 // Until 0.9.1 focus moved to the content of a page by scrolling it to the top of the
 // window, past the menu bar and the renewal alert above it, on every page taller than
 // the window. The window here is shorter than each of those pages.
 //
 // How this file keeps to the rules of support.ts: it signs in as an Admin of its own,
-// makes one contact and one operator, under its mark, and changes nothing else, and
+// makes one contact, one operator and one account, under its mark, and changes nothing else, and
 // reads only where the window is and what has focus, never what is in a list.
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { session } from "./referenceSteps";
-import { main as menuBar } from "./structure";
-import { type Account, expectClean, mark, signIn, test, watch } from "./support";
+import { main as menuBar, menuLink, more, openFromMenu, UNDER_MORE } from "./structure";
+import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
-test.use({ viewport: { width: 1280, height: 700 } });
+test.use({ viewport: { width: 1280, height: 560 } });
 
 const HOME = /^Welcome, /;
 
@@ -73,7 +77,7 @@ test("a page opened from the menu bar begins at its top, with the menu bar in vi
     ["Contracts", "Contracts"],
     ["Home", HOME],
   ] as const) {
-    await menuBar(page).getByRole("link", { name: link, exact: true }).click();
+    await openFromMenu(page, link);
     await opensAtItsTop(page, heading);
   }
   await expectClean(page, seen);
@@ -161,16 +165,17 @@ test("every entry of the menu bar opens its page at the top, again after each li
   await signIn(page, account);
   await settled(page);
 
-  // Every entry of the menu bar, and the two pages beside it reached from the bar: the
-  // product name, Home, and the name of the person signed in, their Profile.
+  // Every entry of the menu bar, those under More too, and the two pages beside it reached
+  // from the bar: the product name, Home, and the name of the person signed in, their Profile.
+  await more(page).click();
   const entries = await menuBar(page).getByRole("link").allTextContents();
   expect(entries.length, "the menu bar has its entries").toBeGreaterThan(10);
-  const pressed = (entry: string) =>
+  const pressed = async (entry: string) =>
     entry === "(product name)"
       ? page.getByTestId("brand")
       : entry === "(profile)"
         ? page.locator(".who-name")
-        : menuBar(page).getByRole("link", { name: entry, exact: true });
+        : menuLink(page, entry);
   const every = [...entries, "(product name)", "(profile)"];
 
   for (const round of ["first", "after each list was left from far down"]) {
@@ -179,10 +184,10 @@ test("every entry of the menu bar opens its page at the top, again after each li
       // that the menu bar is.
       await page.evaluate(() => window.scrollTo(0, 0));
       // The page pressed for, and not the one left, is the one read: its address first.
-      const href = await pressed(entry).getAttribute("href");
+      const href = await (await pressed(entry)).getAttribute("href");
       expect(href, `${entry} is a link`).not.toBeNull();
       const target = new URL(href ?? "", page.url()).pathname;
-      await pressed(entry).click();
+      await (await pressed(entry)).click();
       // Admin goes on to the first of its own pages, beneath its address.
       const reached = (path: string) =>
         path === target || (!target.endsWith("/") && path.startsWith(`${target}/`));
@@ -217,4 +222,151 @@ test("every entry of the menu bar opens its page at the top, again after each li
     }
   }
   await expectClean(page, seen);
+});
+
+/** What the menu under More holds: the title of each group, and its pages. */
+function groupsOf(page: Page): Promise<string[][]> {
+  return menuBar(page)
+    .locator(".more-pages > li")
+    .evaluateAll((groups) =>
+      groups.map((group) => [
+        group.firstElementChild?.textContent ?? "",
+        ...[...group.querySelectorAll("a")].map((link) => link.textContent ?? ""),
+      ]),
+    );
+}
+
+test("P-398: More holds the other pages in groups, says which of them is on show, and closes", async ({
+  page,
+  account,
+}) => {
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await expect(more(page)).toHaveAccessibleName("More");
+  await expect(more(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(more(page)).not.toHaveAttribute("aria-current");
+  await expect(menuBar(page).getByRole("link")).toHaveText([
+    "Home",
+    "Items",
+    "Circuits",
+    "Geography",
+    "Contacts",
+    "Contracts",
+    "Capacity",
+    "Reports",
+  ]);
+  await more(page).click();
+  await expect(more(page)).toHaveAttribute("aria-expanded", "true");
+  expect(await groupsOf(page)).toEqual([
+    ["Records", "Groups", "Addresses", "Catalog", "Vendors", "Operators", "Owners"],
+    ["Buying", "Purchases"],
+    ["Tools", "External systems", "Import", "Audit"],
+    ["System", "Admin", "About"],
+  ]);
+
+  // The button closes what it opened, and so does a press anywhere else.
+  const groups = menuBar(page).getByRole("link", { name: "Groups", exact: true });
+  await expect(groups).toBeVisible();
+  await more(page).click();
+  await expect(groups).toHaveCount(0);
+  await more(page).click();
+  await expect(groups).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click({ position: { x: 5, y: 5 } });
+  await expect(groups).toHaveCount(0);
+
+  // On a page of the menu the button has its name and is marked, and its link too. A page
+  // beneath it, and Networks beneath Addresses, count as that page.
+  await openFromMenu(page, "Vendors");
+  await expect(page.getByRole("heading", { level: 1, name: "Vendors" })).toBeVisible();
+  await expect(groups).toHaveCount(0);
+  await expect(more(page)).toHaveAccessibleName("More: Vendors");
+  await expect(more(page)).toHaveAttribute("aria-current", "true");
+  await expect(await menuLink(page, "Vendors")).toHaveAttribute("aria-current", "page");
+  for (const [path, name] of [
+    ["admin/tags", "More: Admin"],
+    ["networks", "More: Addresses"],
+    ["systems", "More: External systems"],
+    ["circuit-groups", "More"],
+    ["profile", "More"],
+  ] as const) {
+    await page.goto(`./${path}`);
+    await expect(more(page), path).toHaveAccessibleName(name);
+  }
+  await expectClean(page, seen);
+});
+
+test("P-398: the menu under More works by the keyboard", async ({ page, account }) => {
+  await signIn(page, account);
+  const link = (name: string) => menuBar(page).getByRole("link", { name, exact: true });
+
+  // Tab comes to the button after Reports. An arrow opens the menu on its first page.
+  await link("Reports").focus();
+  await page.keyboard.press("Tab");
+  await expect(more(page)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(link("Groups")).toBeFocused();
+
+  // Up and Down go round, Home and End to the ends, Left and Right to the group beside.
+  await page.keyboard.press("ArrowUp");
+  await expect(link("About")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(link("Addresses")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(link("Purchases")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(link("External systems")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(link("Groups")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(link("Admin")).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(link("Groups")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(link("About")).toBeFocused();
+
+  // Escape closes it and puts the keyboard back on the button.
+  await page.keyboard.press("Escape");
+  await expect(link("About")).toHaveCount(0);
+  await expect(more(page)).toBeFocused();
+
+  // Enter opens the menu, Tab goes into it and, after its last page, out of it.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(link("Groups")).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("searchbox", { name: "Find an item" })).toBeFocused();
+  await expect(link("About")).toHaveCount(0);
+
+  // Enter on a page opens it, with the keyboard in its content, and the arrow then opens
+  // the menu on the page on show.
+  await more(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Addresses" })).toBeVisible();
+  await expect(page.locator("main")).toBeFocused();
+  await expect(link("Addresses")).toHaveCount(0);
+  await more(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(link("Addresses")).toBeFocused();
+  // The page on show, chosen again, leaves the keyboard on the button.
+  await page.keyboard.press("Enter");
+  await expect(more(page)).toBeFocused();
+});
+
+test("P-398: a person with View-only has every page", async ({ page, playwright }) => {
+  const api = await playwright.request.newContext({
+    baseURL: test.info().project.use.baseURL,
+    ignoreHTTPSErrors: true,
+  });
+  const viewer = await createAccount(api, `e2e-${mark("menu-bar")}-viewer`, "viewer");
+  await api.dispose();
+  await signIn(page, viewer);
+  await more(page).click();
+  const pages = (await groupsOf(page)).flatMap(([, ...names]) => names);
+  expect(pages).toEqual(UNDER_MORE);
+  await expect(menuBar(page).getByRole("link")).toHaveCount(8 + UNDER_MORE.length);
 });

@@ -33,7 +33,7 @@
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { type Headers, session } from "./referenceSteps";
-import { main as menuBar } from "./structure";
+import { openFromMenu } from "./structure";
 import { mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -220,7 +220,7 @@ test("past its ceiling a quiet server is said to be slow and a loaded one busy: 
 
   // About is opened: one request of the measure, slower than a millisecond. The next
   // answer the page gets says so, and the mark with it.
-  await menuBar(page).getByRole("link", { name: "About", exact: true }).click();
+  await openFromMenu(page, "About");
   await expect(healthMark).toHaveAttribute("data-health", "busy", { timeout: 8_000 });
   await expect(healthMark).toHaveAttribute("data-refusing", "nothing");
   // It says slow, in words, and not busy: nothing is refused.

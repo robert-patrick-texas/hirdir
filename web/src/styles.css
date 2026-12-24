@@ -85,23 +85,27 @@ p {
   top: 0.5rem;
 }
 
+/* The menu bar (P-398): one line where the window has room for it, as a laptop's has, and
+   otherwise as many as it takes, with nothing left out. The box of Find an item gives way
+   first. The rules of More and of that box are further down. */
 .top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.25rem;
-  padding: 0.5rem 1rem;
+  gap: 0.35rem 0.6rem;
+  padding: 0.35rem 1rem;
 }
 
+/* A long name of the product is cut: pointing at it shows it whole. */
 .brand {
+  max-width: 12rem;
+  overflow: hidden;
   font-weight: 700;
   font-size: 1.15rem;
   color: var(--ink);
   text-decoration: none;
-}
-
-.top nav {
-  flex: 1 1 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 nav ul {
@@ -125,6 +129,10 @@ main nav a {
   border-radius: var(--radius-small);
 }
 
+main nav.sub a {
+  padding-block: 0.2rem;
+}
+
 main nav a:hover {
   text-decoration: underline;
 }
@@ -135,26 +143,31 @@ main nav a.active {
   color: var(--on-brand);
 }
 
+/* The name over the role: two short lines, no taller than a button. */
 .who {
-  display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
+  max-width: 10rem;
   margin: 0;
+  font-size: 0.87rem;
+  line-height: 1.2;
+}
+
+.who > * {
+  display: block;
 }
 
 .who-name {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .who-role {
   color: var(--ink-secondary);
-  font-size: 0.9rem;
 }
 
 main {
   max-width: 78rem;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 0.5rem 1rem 1rem;
 }
 
 main:focus {
@@ -167,8 +180,8 @@ main.center {
 }
 
 .sub {
-  margin: 0 0 1rem;
-  padding-bottom: 0.5rem;
+  margin: 0 0 0.4rem;
+  padding-bottom: 0.25rem;
   border-bottom: 1px solid var(--border);
 }
 
@@ -179,6 +192,13 @@ main.center {
 
 .crumbs a::before {
   content: "‹ ";
+}
+
+/* Under a second row of links, the way back stands on the line of the title, so that the
+   title begins no lower than on a page without it (P-398). */
+.sub + .crumbs {
+  float: left;
+  margin: 0.5rem 0.75rem 0 0;
 }
 
 section {
@@ -1768,33 +1788,36 @@ td.rank {
 .renewal-alert {
   /* Over the soft edge of the content beneath it, which would lie on its foot. */
   position: relative;
-  /* As wide as the content of the page beneath it. */
-  margin: 0.75rem max(1rem, calc((100% - 76rem) / 2)) 0;
-  padding: 0.5rem 0.9rem;
+  /* One line, as wide as the menu bar above it, and more only in a narrow window (P-398). */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.9rem;
+  margin: 0.4rem 1rem 0;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.87rem;
 }
 
 .renewal-alert p {
-  margin: 0 0 0.35rem;
+  margin: 0;
 }
 
 .renewal-alert-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  margin: 0 0 0.35rem;
+  gap: 0.25rem 0.9rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.renewal-alert-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.75rem;
-}
-
 .renewal-alert .badge {
   margin-left: 0.35rem;
+}
+
+.renewal-alert > button {
+  margin-left: auto;
+  padding: 0.05rem 0.6rem;
 }
 
 /* A count of the worklist that leads to its rows: a button that looks like the number. */
@@ -2522,10 +2545,87 @@ fieldset.extension-list {
   }
 }
 
-/* --- 0.9.5, lane B: Find an item in the menu bar (P-187) --------------------------------- */
+/* --- the menu bar on one line, More and Find an item (P-398, P-187) ----------------------- */
 
-/* On the row of who is signed in, at its right, so that the menu bar is no taller. */
+.top > button,
+.find-item button {
+  padding: 0.2rem 0.6rem;
+  white-space: nowrap;
+}
+
+/* The menu under More is placed by the row of the pages, whose end More is. */
+.top nav {
+  position: relative;
+}
+
+.bar-pages {
+  gap: 0.1rem;
+}
+
+.top .t-tab {
+  padding: 0.25rem 0.4rem;
+  white-space: nowrap;
+}
+
+/* More, a button that looks as the links beside it do. */
+.more-button {
+  position: relative;
+  background: none;
+  border: 0;
+}
+
+.more-pages {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  width: max-content;
+  max-width: 100%;
+  padding: 0.5rem;
+}
+
+.more-pages[hidden] {
+  display: none;
+}
+
+.more-pages .t-menu-title {
+  display: block;
+}
+
+.more-pages ul {
+  flex-direction: column;
+  gap: 0;
+}
+
+/* The acts of one record: one column, and as wide as they are whatever the button is. */
+.more-acts {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+  max-width: none;
+  margin: 0;
+  list-style: none;
+}
+
+/* Set where the menu would pass the left side of a narrow window. */
+.more-from-left {
+  right: auto;
+  left: 0;
+}
+
+.more-pages .t-selected {
+  font-weight: 600;
+}
+
+/* After the pages, with who is signed in at its right (P-398): as wide as the line has room
+   for, up to 16rem, and on a line of its own only where it would be narrower than 8rem. */
 .find-item {
+  position: relative;
+  flex: 1 1 8rem;
+  max-width: 16rem;
   margin: 0 0 0 auto;
 }
 
@@ -2536,8 +2636,10 @@ fieldset.extension-list {
 }
 
 .find-item input[type="search"] {
-  width: 16rem;
-  max-width: 60vw;
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  padding-block: 0.2rem;
 }
 
 /* What Find an item could not read, under its box, as wide as the box and its button. */
@@ -2545,6 +2647,17 @@ fieldset.extension-list {
   max-width: 21rem;
   margin-top: 0.35rem;
   padding: 0.3rem 0.5rem;
+}
+
+/* On the one line it lies over the page, so that the line stays as tall as it is. */
+@media (min-width: 78rem) {
+  .find-item-error {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 30;
+    width: 21rem;
+  }
 }
 
 /* --- 0.9.5, lane B: Find a place, above the tree of Geography (P-188) -------------------- */
@@ -3779,7 +3892,8 @@ dialog.person-dialog {
   padding: 0.3rem 0.7rem;
 }
 
-.more {
+/* In the menu bar the menu is placed by the row of the pages, not by its button. */
+.item-actions .more {
   position: relative;
 }
 

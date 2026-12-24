@@ -116,11 +116,10 @@ test("after Save at the foot of an item's page, what the page answers is in the 
   await form.getByLabel("FQDN").fill(`${label("edge-sw").replace(/ /g, "-")}.example.net`);
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(saved).toBeVisible();
-  // The page was scrolled to the form, far below the message's place; the message is
-  // in the window all the same, at its top.
-  expect(await page.evaluate(() => window.scrollY), "the window is down the page").toBeGreaterThan(
-    800,
-  );
+  // The page was scrolled to the foot of the form, below the message's place, which is over
+  // the facts; the message is in the window all the same, at its top.
+  const facts = await page.getByTestId("item-facts").boundingBox();
+  expect(facts?.y ?? 0, "the window is down the page").toBeLessThan(0);
   await expect(saved).toBeInViewport();
 
   // The page reads the item again after a save and the form takes what was read, keeping

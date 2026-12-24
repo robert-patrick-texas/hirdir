@@ -10,7 +10,7 @@ import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
 import { openUser, putAway } from "./retiredSteps";
 import { hold } from "./slow";
-import { region } from "./structure";
+import { openFromMenu, region } from "./structure";
 import { createAccount, expectClean, mark, test, titled } from "./support";
 
 const suffix = mark("faults-people");
@@ -353,7 +353,7 @@ test("Audit, Users and Files: the boxes say what the list shows after Back, and 
   await page.goForward();
   await expect(action).toHaveValue("sign_in");
   await expect(kind).toHaveValue("person");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Audit" }).click();
+  await openFromMenu(page, "Audit");
   await expect(action).toHaveValue("");
 
   await page.goto("./admin/users");

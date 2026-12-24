@@ -9,6 +9,40 @@ export function main(page: Page): Locator {
   return page.getByRole("navigation", { name: "Main" });
 }
 
+/** The pages that the menu bar has under More (P-398); the others are on the bar itself. */
+export const UNDER_MORE = [
+  "Groups",
+  "Addresses",
+  "Catalog",
+  "Vendors",
+  "Operators",
+  "Owners",
+  "Purchases",
+  "External systems",
+  "Import",
+  "Audit",
+  "Admin",
+  "About",
+];
+
+/** The button at the end of the pages of the menu bar, which has the name of a page of its own. */
+export function more(page: Page): Locator {
+  return main(page).getByRole("button", { name: /^More/ });
+}
+
+/** The link of a page in the menu bar, with the menu of More open where it is there. */
+export async function menuLink(page: Page, name: string): Promise<Locator> {
+  if (UNDER_MORE.includes(name) && (await more(page).getAttribute("aria-expanded")) !== "true") {
+    await more(page).click();
+  }
+  return main(page).getByRole("link", { name, exact: true });
+}
+
+/** Open a page from the menu bar. */
+export async function openFromMenu(page: Page, name: string): Promise<void> {
+  await (await menuLink(page, name)).click();
+}
+
 export function region(page: Page, name: string): Locator {
   return page.getByRole("region", { name, exact: true });
 }
@@ -131,6 +165,32 @@ export async function pick(within: Locator, label: string, typed: string, name: 
 export function memberRow(page: Page, hostname: string): Locator {
   return page.getByTestId("members").locator("tbody tr", { hasText: hostname });
 }
+
+/**
+ * Every page is shown the renewal alert, with contracts and agreements on each of its lists. The
+ * alert is of the whole inventory, so a file that measures a page beneath it writes the answer
+ * that brings it, for its own pages alone.
+ */
+export async function withAlert(page: Page): Promise<void> {
+  await page.route("**/api/v1/renewals/alert", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({
+      response: answer,
+      json: {
+        ...(await answer.json()),
+        show: true,
+        within_days: 90,
+        lapsed: { section: "lapsed", count: 3, new: 2 },
+        renewal_pending: { section: "renewal_pending", count: 12, new: 3 },
+        overdue: 4,
+        ending: { section: "ending", count: 28, new: 14 },
+        agreements: { lapsed: 1, renewal_pending: 1, ending: 2 },
+      },
+    });
+  });
+}
+
+export const alert = (page: Page): Locator => page.getByTestId("renewal-alert");
 
 /**
  * The page scrolls nowhere sideways: it is no wider than its window. Where it is wider, the

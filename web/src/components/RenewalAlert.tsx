@@ -1,5 +1,5 @@
-// The renewal alert: a banner under the header of every page, after signing in, while
-// the server says to show it. It says how many contracts have lapsed, have a renewal
+// The renewal alert: a banner of one line under the header of every page (P-398), after
+// signing in, while the server says to show it. It says how many contracts have lapsed, have a renewal
 // pending, of which overdue, and end within the warning period, each leading to its
 // list of the worklist, and beside them how many agreements are on the same lists. It is shown while the server says so, which is once a day to each
 // person: dismissed, it is not shown again that day, and what was dismissed is kept on
@@ -90,8 +90,7 @@ export function RenewalAlert() {
       data-version={shown.version}
     >
       <p className="renewal-alert-lead">
-        <strong>Renewals to act on</strong>
-        <span className="muted"> · as of {shown.as_of}</span>
+        <strong>Renewals</strong> <span className="muted">{shown.as_of}</span>
       </p>
       <ul className="renewal-alert-counts">
         {lines.map((line) => (
@@ -101,7 +100,11 @@ export function RenewalAlert() {
             data-count={line.count}
             data-new={line.fresh}
           >
-            {line.text && <Link to={renewalsPath({ section: line.section })}>{line.text}</Link>}
+            {line.text && (
+              <Link to={renewalsPath({ section: line.section })} aria-label={line.text}>
+                {line.brief}
+              </Link>
+            )}
             {line.overdue && (
               <>
                 {", "}
@@ -121,25 +124,25 @@ export function RenewalAlert() {
             )}
             {line.agreements && (
               <>
-                {line.text ? " · " : ""}
+                {line.text ? ", " : ""}
                 <Link
                   to={AGREEMENTS_PATH}
+                  aria-label={line.agreements.text}
                   data-agreements={line.agreements.count}
                   data-testid={`alert-agreements-${line.section}`}
                 >
-                  {line.agreements.text}
+                  {line.agreements.brief}
                 </Link>
               </>
-            )}
+            )}{" "}
+            {line.state}
           </li>
         ))}
       </ul>
-      <p className="renewal-alert-actions">
-        <button type="button" onClick={dismiss} disabled={busy}>
-          Dismiss
-        </button>
-        <span className="hint">Dismissed, it is not shown again today.</span>
-      </p>
+      {/* Dismissed, it is not shown again that day: the button says so. */}
+      <button type="button" onClick={dismiss} disabled={busy}>
+        Dismiss for today
+      </button>
     </section>
   );
 }
