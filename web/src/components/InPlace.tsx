@@ -132,8 +132,8 @@ interface Undo {
 type InPlace = ReturnType<typeof useInPlace>;
 
 /**
- * Hear that the box is left: not where the keyboard stays in it, nor where another window is
- * gone to. Left by a pointer, it is heard once the press is over: the box that closes moves
+ * Hear that the box is left: not where the keyboard stays in it, or goes to a button that
+ * belongs to it, as Reload, nor where another window is gone to. Left by a pointer, it is heard once the press is over: the box that closes moves
  * what is beneath it, and the press would be lost.
  */
 function useLeft(leave: () => void): (event: FocusEvent<HTMLElement>) => void {
@@ -211,11 +211,14 @@ function Closed({
 function Around({
   at,
   name,
+  left,
   reload,
   children,
 }: {
   at: InPlace;
   name: string;
+  /** The keyboard has left the box, and Reload and the other buttons beside it. */
+  left: (event: FocusEvent<HTMLElement>) => void;
   /** Reload was pressed: what was typed is dropped. */
   reload: () => void;
   children: ReactNode;
@@ -223,7 +226,8 @@ function Around({
   const { said, action, putBack } = at;
   const undo = said?.undo;
   return (
-    <>
+    // biome-ignore lint/a11y/noStaticElementInteractions: it hears the box within it.
+    <div onBlur={(event) => at.open && left(event)}>
       {children}
       <span className="in-place-said" role="status" aria-live="polite">
         {said && !at.open && (
@@ -242,7 +246,7 @@ function Around({
       </span>
       <Problem error={action.error} shown={at.open ? [name] : []} onReload={reload} />
       <PageWaits asked={asked(at)} />
-    </>
+    </div>
   );
 }
 
@@ -316,12 +320,21 @@ function saidOf(error: ApiError | null, name: string): string {
   return fieldErrors(error, [name]).shown[name] ?? "";
 }
 
-/** Drop what was typed, and read the record again, as Reload does in every form. */
-function dropped(action: Action, text: Typed, reload: () => void) {
+/**
+ * Drop what was typed, and read the record again, as Reload does in every form. The keyboard
+ * goes back to the box, as Reload goes.
+ */
+function dropped(
+  action: Action,
+  text: Typed,
+  reload: () => void,
+  box: RefObject<HTMLElement | null>,
+) {
   text.undo();
   text.refused.current = null;
   action.clear();
   reload();
+  box.current?.focus({ preventScroll: true });
 }
 
 interface TextInPlaceProps extends InPlaceProps {
@@ -397,11 +410,9 @@ export function TextInPlace(props: TextInPlaceProps) {
     ref: box,
   };
   return (
-    <Around at={at} name={name} reload={() => dropped(action, text, reload)}>
+    <Around at={at} name={name} left={left} reload={() => dropped(action, text, reload, box)}>
       {at.open ? (
-        // The box and its words: the keyboard leaves them together.
-        // biome-ignore lint/a11y/noStaticElementInteractions: it hears the box within it.
-        <div className="in-place-box" onBlur={left}>
+        <div className="in-place-box">
           {lines ? (
             <textarea
               {...given}
@@ -544,14 +555,15 @@ export function ListInPlace(props: ListInPlaceProps) {
     <Around
       at={at}
       name={name}
+      left={left}
       reload={() => {
         reset();
-        dropped(action, text, reload);
+        dropped(action, text, reload, box);
+        setListed(false);
       }}
     >
       {at.open ? (
-        // biome-ignore lint/a11y/noStaticElementInteractions: it hears the box within it.
-        <div className="in-place-box" onBlur={left}>
+        <div className="in-place-box">
           <input
             type="text"
             role="combobox"

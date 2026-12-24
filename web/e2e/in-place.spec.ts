@@ -160,6 +160,8 @@ test("a refusal stays at the box with what was typed, and a record that somebody
   await part.getByRole("button", { name: "Reload" }).click();
   expect((await reread).status()).toBe(200);
   await expect(notes.box).toHaveValue("Theirs");
+  // Reload belongs to the box: it stays open, with the keyboard in it.
+  await expect(notes.box).toBeFocused();
   await expect(part.locator(".alert")).toHaveCount(0);
   await notes.box.fill("Mine");
   await page.keyboard.press("Enter");
