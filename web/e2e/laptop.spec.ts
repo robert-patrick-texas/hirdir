@@ -362,3 +362,31 @@ test("the notice of a new version is a line as the alert is, and the title begin
     expect((await top(page)).title, "where the title begins").toBeLessThanOrEqual(TITLE_AT);
   }
 });
+
+test("the menu under More opens at its button where the menu bar wraps", async ({
+  page,
+  account,
+}) => {
+  await signIn(page, account);
+  await named(page, LONG_NAME);
+  await open(page, "./systems");
+  await expect(page.getByTestId("brand")).toHaveText(LONG_NAME);
+  const menu = page.locator(".more-pages");
+  for (const theme of ["military", "light"] as const) {
+    await page.evaluate((id) => window.theme.choose(id), theme);
+    for (const width of [1351, 900, 675, 360]) {
+      await page.setViewportSize({ width, height: HEIGHT });
+      await more(page).click();
+      const [button, box] = [await more(page).boundingBox(), await menu.boundingBox()];
+      if (!button || !box) throw new Error("the menu is not drawn");
+      const where = `${theme}, ${width} pixels wide`;
+      const middle = button.x + button.width / 2;
+      expect(box.x, `${where}: the menu begins before the button`).toBeLessThan(middle);
+      expect(box.x + box.width, `${where}: and ends after it`).toBeGreaterThan(middle);
+      expect(box.x, `${where}: in the window`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${where}: in the window`).toBeLessThanOrEqual(width);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+    }
+  }
+});

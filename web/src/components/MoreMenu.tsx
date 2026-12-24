@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -50,6 +51,20 @@ export function MoreMenu({
     setOpen(false);
     button.current?.focus();
   }, []);
+
+  // The menu ends where its button ends, or begins where the pages do, so that it is at its
+  // button and in the window wherever the row of the pages wraps.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const [by, menu] = [button.current, panel.current];
+      if (!by || !menu) return;
+      menu.style.left = `${Math.max(by.offsetLeft + by.offsetWidth - menu.offsetWidth, 0)}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
 
   // A press anywhere else closes the menu, and the keyboard goes where the press puts it.
   // Escape closes it wherever the keyboard is, as after a press on the title of a group.
