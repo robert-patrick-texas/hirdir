@@ -163,7 +163,9 @@ test("The carrier's circuit ID and its desk are in the first window, in every th
     "1 more at the A side",
   ]);
   // The technical contact, though the dock is listed before.
-  await expect(box(page, "a", "contact")).toHaveText(`${dana} · +1 555 0100 · Technical`);
+  await expect(box(page, "a", "contact")).toHaveText(
+    `${dana} · +1 555 0100 · Technical, from the site ${name("S")}`,
+  );
   await expect(box(page, "z", "note")).toHaveText("cloud on-ramp");
   await expect(box(page, "z", "contact")).toHaveText("None on record");
   for (const [which, of, dial] of [
@@ -313,7 +315,9 @@ test("The forms open by the keyboard from More and Edit, and Close asks before i
   await cost.getByLabel("Line (required)").fill("Port");
   await close.click();
   const ask = page.getByRole("dialog");
-  await expect(ask).toContainText("What you changed under “Add a cost line” is not saved.");
+  await expect(ask).toContainText(
+    "What is typed or chosen in Add a cost line, and not saved, is dropped.",
+  );
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(close).toBeFocused();
   await expect(cost.getByLabel("Line (required)")).toHaveValue("Port");

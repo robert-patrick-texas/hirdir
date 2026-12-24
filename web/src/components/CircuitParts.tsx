@@ -55,6 +55,7 @@ import { fieldErrors } from "../lib/problems";
 import { dateValue, decimalValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
 import { saved } from "../lib/words";
+import { Closable, CloseButton, useUnsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { SelectField, TextAreaField, TextField } from "./Field";
 import { OpenedForm, OpensForms } from "./ItemForms";
@@ -66,7 +67,6 @@ import { FormRow, useOpeners } from "./RowForm";
 import { findGroups, SearchPicker } from "./SearchPicker";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
-import { Closable, useUnsaved } from "./Unsaved";
 
 type Choice = Schemas["ChoiceOut"];
 type CostLine = Schemas["CircuitCostOut"];
@@ -90,6 +90,23 @@ function Fact({
       <dt>{label}</dt>
       <dd {...(testId ? { "data-testid": testId } : {})}>{children || <Dash />}</dd>
     </>
+  );
+}
+
+/**
+ * A form that a button of a table opens, beneath its row or beneath the table: its heading, and
+ * the Close that the form draws, which asks first where something is not saved (P-402).
+ */
+function FormOfRow(props: { id: string; title: string; onClose: () => void; children: ReactNode }) {
+  const { id, title, onClose, children } = props;
+  const section = useRef<HTMLElement>(null);
+  return (
+    <section aria-labelledby={id} className="panel t-panel" ref={section}>
+      <h3 id={id}>{title}</h3>
+      <Closable title={title} within={section} onClose={onClose}>
+        {children}
+      </Closable>
+    </section>
   );
 }
 
@@ -599,7 +616,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
             close(ADD, true);
             onChanged(`Segment ${segmentName(segment, choices)} added.`);
           }}
-          onCancel={() => close(ADD)}
+          onClose={() => close(ADD)}
         />
       )}
     </Part>
@@ -619,23 +636,30 @@ function AddSegment({
   circuit,
   choices,
   onAdded,
-  onCancel,
-}: SegmentProps & { onAdded: (segment: Segment) => void; onCancel: () => void }) {
+  onClose,
+}: SegmentProps & { onAdded: (segment: Segment) => void; onClose: () => void }) {
   const vendors = useVendorOptions();
+  const form = useRef<HTMLDivElement>(null);
   return (
-    <CreateForm<Schemas["CircuitCarrierAdd"], Segment>
-      title="Add a segment"
-      specs={segmentSpecs(circuit, { vendors: vendors.data ?? [], choices }, null)}
-      start={{ vendor_hid: circuit.carrier_hid ?? "" }}
-      create={(body) =>
-        api.request("post", "/api/v1/circuits/{hid}/carriers", { path: { hid: circuit.hid }, body })
-      }
-      onCreated={onAdded}
-      onCancel={onCancel}
-      submitLabel="Add the segment"
-    >
-      <Problem error={vendors.error} />
-    </CreateForm>
+    <div ref={form}>
+      <Closable title="Add a segment" within={form} onClose={onClose}>
+        <CreateForm<Schemas["CircuitCarrierAdd"], Segment>
+          title="Add a segment"
+          specs={segmentSpecs(circuit, { vendors: vendors.data ?? [], choices }, null)}
+          start={{ vendor_hid: circuit.carrier_hid ?? "" }}
+          create={(body) =>
+            api.request("post", "/api/v1/circuits/{hid}/carriers", {
+              path: { hid: circuit.hid },
+              body,
+            })
+          }
+          onCreated={onAdded}
+          submitLabel="Add the segment"
+        >
+          <Problem error={vendors.error} />
+        </CreateForm>
+      </Closable>
+    </div>
   );
 }
 
@@ -653,28 +677,29 @@ function ChangeSegment(props: ChangeSegmentProps) {
   const vendors = useVendorOptions();
   const offered = withCurrent(vendors.data, { value: segment.vendor_hid, label: segment.vendor });
   return (
-    <section className="panel t-panel" aria-labelledby="change-segment">
-      <h3 id="change-segment">Change the segment {segmentName(segment, choices)}</h3>
+    <FormOfRow
+      id="change-segment"
+      title={`Change the segment ${segmentName(segment, choices)}`}
+      onClose={onClose}
+    >
       <Problem error={vendors.error} />
-      <Closable title={`Change the segment ${segmentName(segment, choices)}`} onClose={onClose}>
-        {/* 0.9.27: keyed by its row alone, so that what is typed stays while the circuit is
+      {/* 0.9.27: keyed by its row alone, so that what is typed stays while the circuit is
             read again (P-386). */}
-        <EditForm<Segment, Schemas["CircuitCarrierPatch"]>
-          closes
-          specs={segmentSpecs(circuit, { vendors: offered, choices }, segment)}
-          record={segment}
-          save={(body) =>
-            api.request("patch", "/api/v1/circuits/{hid}/carriers/{link_hid}", {
-              path: { hid: circuit.hid, link_hid: segment.hid },
-              body,
-            })
-          }
-          onSaved={onSaved}
-          onReload={onReload}
-          onRemoved={onRemoved}
-        />
-      </Closable>
-    </section>
+      <EditForm<Segment, Schemas["CircuitCarrierPatch"]>
+        closes
+        specs={segmentSpecs(circuit, { vendors: offered, choices }, segment)}
+        record={segment}
+        save={(body) =>
+          api.request("patch", "/api/v1/circuits/{hid}/carriers/{link_hid}", {
+            path: { hid: circuit.hid, link_hid: segment.hid },
+            body,
+          })
+        }
+        onSaved={onSaved}
+        onReload={onReload}
+        onRemoved={onRemoved}
+      />
+    </FormOfRow>
   );
 }
 
@@ -855,32 +880,42 @@ export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
       {/* 0.9.27: each form is keyed by its line alone, and stays while the circuit is read
           again (P-386). */}
       {mayEdit && toEnd && (
-        <EndLine
+        <FormOfRow
           key={`end ${toEnd.hid}`}
-          circuit={circuit}
-          line={toEnd}
-          onDone={(text) => {
-            close(enderOf(toEnd), true);
-            onChanged(text);
-          }}
-          onCancel={() => close(enderOf(toEnd))}
-          onReload={read.reload}
-          onRemoved={removed.heard}
-        />
+          id={`end-line-${toEnd.hid}`}
+          title={`End the line ${toEnd.description}`}
+          onClose={() => close(enderOf(toEnd))}
+        >
+          <EndLine
+            circuit={circuit}
+            line={toEnd}
+            onDone={(text) => {
+              close(enderOf(toEnd), true);
+              onChanged(text);
+            }}
+            onReload={read.reload}
+            onRemoved={removed.heard}
+          />
+        </FormOfRow>
       )}
       {mayEdit && chosen && (
-        <CostForm
+        <FormOfRow
           key={chosen.hid}
-          circuit={circuit}
-          line={chosen}
-          onDone={(text) => {
-            close(chosen.hid, true);
-            onChanged(text);
-          }}
-          onCancel={() => close(chosen.hid)}
-          onReload={read.reload}
-          onRemoved={removed.heard}
-        />
+          id={`cost-form-${chosen.hid}`}
+          title={`Change the line ${chosen.description}`}
+          onClose={() => close(chosen.hid)}
+        >
+          <CostForm
+            circuit={circuit}
+            line={chosen}
+            onDone={(text) => {
+              close(chosen.hid, true);
+              onChanged(text);
+            }}
+            onReload={read.reload}
+            onRemoved={removed.heard}
+          />
+        </FormOfRow>
       )}
       {mayEdit && (
         <>
@@ -904,7 +939,6 @@ interface CostFormProps {
   /** The line to change, or null to add one. */
   line: CostLine | null;
   onDone: (text: string) => void;
-  onCancel?: () => void;
   /** Read the circuit again, as when someone else has changed the line. */
   onReload?: () => void;
   /** The line was removed meanwhile: its table says so. */
@@ -917,7 +951,7 @@ interface CostFormProps {
  * 0.9.27: each value of a line follows the line read again until it is typed in; one typed
  * over another's change says so. Reload drops what was typed, as every form does (P-386).
  */
-function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: CostFormProps) {
+function CostForm({ circuit, line, onDone, onReload, onRemoved }: CostFormProps) {
   const carriers = lineCarriers(circuit);
   const [description, setDescription, undoDescription, descriptionMeanwhile] = useHeld(
     line?.description ?? "",
@@ -950,8 +984,16 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
   const amount = readMoney(cost);
   const badAmount = "error" in amount ? amount.error : undefined;
   const ready = description.trim() !== "" && "value" in amount && amount.value !== null;
-  const id = `cost-form-${line?.hid ?? ""}`;
-  useUnsaved(line === null && [description, cost, starts, ends, notes].some((one) => one !== ""));
+  const typed: Array<[now: string, was: string | null | undefined]> = [
+    [description, line?.description],
+    [cost, line?.monthly_cost],
+    [starts, line?.starts_on],
+    [ends, line?.ends_on],
+    [notes, line?.notes],
+    // Kept for the next line that is added, the carrier alone is nothing to save.
+    ...(line ? [[vendor, line.vendor_hid] as [string, string | null]] : []),
+  ];
+  useUnsaved(action.busy || typed.some(([now, was]) => now !== (was ?? "")));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1000,7 +1042,7 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
     else refusedNow();
   }
 
-  const fields = (
+  return (
     <form onSubmit={submit} className="stack" noValidate ref={form}>
       <Problem
         error={action.error}
@@ -1111,21 +1153,9 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
         <button type="submit" className="t-primary" disabled={action.busy || !ready}>
           {line ? "Save the line" : "Add the line"}
         </button>
-        {onCancel && (
-          <button type="button" onClick={onCancel} disabled={action.busy}>
-            Cancel
-          </button>
-        )}
+        <CloseButton />
       </p>
     </form>
-  );
-  // The form that adds a line stands under the heading of what opens it.
-  if (line === null) return fields;
-  return (
-    <section aria-labelledby={id} className="panel t-panel">
-      <h3 id={id}>Change the line {line.description}</h3>
-      {fields}
-    </section>
   );
 }
 
@@ -1137,18 +1167,17 @@ function EndLine(props: {
   circuit: Circuit;
   line: CostLine;
   onDone: (text: string) => void;
-  onCancel: () => void;
   /** Read the circuit again, as when someone else has changed the line. */
   onReload: () => void;
   /** The line was removed meanwhile: its table says so. */
   onRemoved: Removed["heard"];
 }) {
-  const { circuit, line, onDone, onCancel, onReload, onRemoved } = props;
+  const { circuit, line, onDone, onReload, onRemoved } = props;
   const [day, setDay, undoDay, meanwhile] = useHeld(line.ends_on ?? today(), line.ends_on ?? "");
   const action = useAction(line.row_version, line.hid, onRemoved);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
   const [form, refusedNow] = useShownRefusal();
-  const id = `end-line-${line.hid}`;
+  useUnsaved(action.busy || day !== (line.ends_on ?? today()));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1164,41 +1193,36 @@ function EndLine(props: {
   }
 
   return (
-    <section aria-labelledby={id} className="panel t-panel">
-      <h3 id={id}>End the line {line.description}</h3>
-      <form onSubmit={submit} className="stack" noValidate ref={form}>
-        <Problem
-          error={action.error}
-          shown={["ends_on"]}
-          onReload={() => {
-            undoDay();
-            onReload();
-          }}
+    <form onSubmit={submit} className="stack" noValidate ref={form}>
+      <Problem
+        error={action.error}
+        shown={["ends_on"]}
+        onReload={() => {
+          undoDay();
+          onReload();
+        }}
+      />
+      <ChangedMeanwhile told={[["Last day billed", meanwhile]]} />
+      <div className="fields">
+        <TextField
+          label="Last day billed"
+          name="ends_on"
+          type="date"
+          value={day}
+          onChange={setDay}
+          required
+          disabled={action.busy}
+          error={refused.ends_on}
+          hint={meanwhile}
         />
-        <ChangedMeanwhile told={[["Last day billed", meanwhile]]} />
-        <div className="fields">
-          <TextField
-            label="Last day billed"
-            name="ends_on"
-            type="date"
-            value={day}
-            onChange={setDay}
-            required
-            disabled={action.busy}
-            error={refused.ends_on}
-            hint={meanwhile}
-          />
-        </div>
-        <p className="actions">
-          <button type="submit" className="t-primary" disabled={action.busy || day.trim() === ""}>
-            End the line
-          </button>
-          <button type="button" onClick={onCancel} disabled={action.busy}>
-            Cancel
-          </button>
-        </p>
-      </form>
-    </section>
+      </div>
+      <p className="actions">
+        <button type="submit" className="t-primary" disabled={action.busy || day.trim() === ""}>
+          End the line
+        </button>
+        <CloseButton />
+      </p>
+    </form>
   );
 }
 
@@ -1461,25 +1485,22 @@ interface ChangeDeviceProps {
 function ChangeDevice(props: ChangeDeviceProps) {
   const { circuit, device, onSaved, onClose, onReload, onRemoved } = props;
   return (
-    <section className="panel t-panel" aria-labelledby="change-device">
-      <h3 id="change-device">The connection of {device.name}</h3>
-      <Closable title={`The connection of ${device.name}`} onClose={onClose}>
-        <EditForm<Device, Schemas["CircuitDevicePatch"]>
-          closes
-          specs={DEVICE_SPECS}
-          record={device}
-          save={(body) =>
-            api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
-              path: { hid: circuit.hid, link_hid: device.hid },
-              body,
-            })
-          }
-          onSaved={onSaved}
-          onReload={onReload}
-          onRemoved={onRemoved}
-        />
-      </Closable>
-    </section>
+    <FormOfRow id="change-device" title={`The connection of ${device.name}`} onClose={onClose}>
+      <EditForm<Device, Schemas["CircuitDevicePatch"]>
+        closes
+        specs={DEVICE_SPECS}
+        record={device}
+        save={(body) =>
+          api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
+            path: { hid: circuit.hid, link_hid: device.hid },
+            body,
+          })
+        }
+        onSaved={onSaved}
+        onReload={onReload}
+        onRemoved={onRemoved}
+      />
+    </FormOfRow>
   );
 }
 
@@ -1494,7 +1515,7 @@ function ConnectDevices({
   const [side, setSide] = useState<Side>("a");
   const [pending, setPending] = useState<PendingDevice[]>([]);
   const action = useAction();
-  useUnsaved(pending.length > 0);
+  useUnsaved(action.busy || pending.length > 0);
   const taken = [...connectedHids(circuit.devices ?? []), ...pending.map((device) => device.hid)];
   const rows = useSorting(pending, {
     device: (device) => device.name,
@@ -1660,6 +1681,7 @@ function ConnectDevices({
                 ? "Connect 1 device"
                 : `Connect ${pending.length} devices`}
           </button>
+          <CloseButton />
         </p>
       </form>
     </>

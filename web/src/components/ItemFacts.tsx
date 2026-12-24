@@ -9,12 +9,15 @@ import { familyLabel, primaryAddresses } from "../lib/addresses";
 import { contractPath, RENEWAL_PENDING_NOTE, renewalPending } from "../lib/contracts";
 import { isFromAbove } from "../lib/descent";
 import { effectiveLabel } from "../lib/effective";
+import { today } from "../lib/format";
 import { CONDITION_LIST } from "../lib/health";
 import { type Loaded, useLoad } from "../lib/hooks";
 import {
+  coveredFrom,
   coveringToday,
   firstToCall,
   ON_CALL,
+  otherSystems,
   SITE_CONTACT,
   vendorsDesk,
   type Watcher,
@@ -23,15 +26,17 @@ import {
   withinSite,
 } from "../lib/itemPage";
 import { onlineText, standingOf } from "../lib/lifecycle";
+import { EVERY } from "../lib/lists";
 import { choiceLabel } from "../lib/options";
 import { type PlaceEffective, placePath } from "../lib/places";
 import { stackOf } from "../lib/stacks";
+import { NOT_REPORTED, type RecordSystem, systemPath } from "../lib/systems";
 import { HealthMark, ObservedText } from "./Health";
 import { ReviewMark } from "./HostFacts";
 import { ChangeLink } from "./ItemForms";
 import { readEffective } from "./PlaceInForce";
 import { Problem } from "./Problem";
-import { ContactReach, DialledText } from "./Reach";
+import { ContactReach, DialledText, RoleAndPlace } from "./Reach";
 import { Time } from "./Time";
 
 type Item = Schemas["ItemOut"];
@@ -55,47 +60,74 @@ function Inherited() {
   return <span className="muted"> · inherited</span>;
 }
 
+/** The primary management addresses, one to a line, with what stands after the last. */
+function PrimaryList(props: {
+  primaries: ReadonlyArray<Schemas["AddressRef"]>;
+  /** Of a stack: its networks are in All facts. */
+  after?: ReactNode;
+}) {
+  const { primaries, after } = props;
+  return (
+    <ul className="plain-list">
+      {primaries.map((primary, at) => (
+        <li key={primary.hid}>
+          <span className="mono">{primary.address}</span>
+          <span className="visually-hidden"> {familyLabel(primary.family)}</span>
+          {primary.network && !after && <span className="muted"> ({primary.network})</span>}
+          {at === primaries.length - 1 && after}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** What a fact read apart says until it is read, and where it could not be. */
 function late(of: Loaded<unknown>): ReactNode {
   return <span className="muted">{of.error ? "not read" : "…"}</span>;
 }
 
-/** Whom to call at the site, in the first of these roles that has a contact in force. */
-function OfSite(props: { site: Loaded<PlaceEffective | null>; roles: readonly string[] }) {
-  const { site, roles } = props;
-  if (site.data === undefined) return late(site);
-  const found = firstToCall(site.data?.contacts, roles);
+/**
+ * Whom to call, in the first of these roles that has a contact in force where the item is, and
+ * the place that the contact comes from: its location, or the nearest place above that has one.
+ */
+function ToCall(props: { place: Loaded<PlaceEffective | null>; roles: readonly string[] }) {
+  const { place, roles } = props;
+  if (place.data === undefined) return late(place);
+  const found = firstToCall(place.data, roles);
   if (!found) return <span className="muted">None on record</span>;
+  const { contact, otherRole, from } = found;
   return (
     <>
-      <ContactReach contact={{ ...found.contact, hid: found.contact.contact_hid }} />
-      {found.otherRole && <span className="muted"> · {found.otherRole}</span>}
+      <ContactReach contact={{ ...contact, hid: contact.contact_hid }} />
+      <RoleAndPlace role={otherRole} from={from} />
     </>
   );
 }
 
-/** One system that watches the item: its name, when the item was seen, or why it is not. */
+/**
+ * One system that watches the item: its name, the state that people set there where it is not
+ * Active, and when the system last confirmed it, or why it has it not. When the item was seen
+ * is said under Observed: the record does not hold which system saw it, or whether a person did.
+ */
 function WatchedBy({ by, item }: { by: Watcher; item: Item }) {
-  const note = watcherNote(by.status);
-  // What a person saw is not what a monitor reported.
-  const seen = note === "" && item.observed_status !== null && item.observed_status !== "present";
+  const note = [by.ownState, watcherNote(by.status)].filter(Boolean).join(", ");
   return (
     <li data-system={by.system.name}>
-      <Link to={`/systems/${encodeURIComponent(by.system.hid)}`}>{by.system.name}</Link>
+      <Link to={systemPath(by.system.hid)}>{by.system.name}</Link>
       {by.group && (
         <>
           {" through "}
-          <Link to={`/groups/${encodeURIComponent(by.group.hid)}`}>{by.group.name}</Link>
+          <Link to={groupPath(by.group.hid)}>{by.group.name}</Link>
         </>
       )}
-      {seen && (
+      {note && `: ${note}`}
+      {by.status === "registered" && by.confirmedAt && (
         <>
-          , seen <Time at={item.observed_at} />
+          , confirmed <Time at={by.confirmedAt} />
         </>
       )}
-      {note && <>: {note}</>}
       {item.watch === "ping" && <span className="muted"> · ping only</span>}
-      {by.status === "not_reported" && (
+      {by.status === NOT_REPORTED && (
         <>
           {" "}
           <ReviewMark />
@@ -105,14 +137,36 @@ function WatchedBy({ by, item }: { by: Watcher; item: Item }) {
   );
 }
 
+/** Systems by their names, each a link, after the words that say what they are to the item. */
+function Systems({ lead, systems }: { lead: string; systems: readonly Schemas["SystemRef"][] }) {
+  if (systems.length === 0) return null;
+  return (
+    <>
+      {lead}
+      {systems.map((system, at) => (
+        <span key={system.hid}>
+          {at > 0 && ", "}
+          <Link to={systemPath(system.hid)}>{system.name}</Link>
+        </span>
+      ))}
+    </>
+  );
+}
+
+function groupPath(hid: string): string {
+  return `/groups/${encodeURIComponent(hid)}`;
+}
+
 interface ItemFactsProps {
   item: Item;
+  /** The external systems that show on it, once they are read. */
+  systems: readonly RecordSystem[] | undefined;
   choices: readonly Schemas["ChoiceOut"][] | undefined;
   /** Whether the person may change the item: Change stands beside a fact then. */
   mayChange: boolean;
 }
 
-export function ItemFacts({ item, choices, mayChange }: ItemFactsProps) {
+export function ItemFacts({ item, systems, choices, mayChange }: ItemFactsProps) {
   const place = item.effective.location_hid;
   const planned = item.effective.planned_location_hid;
   const owner = item.effective.owner_hid;
@@ -122,9 +176,10 @@ export function ItemFacts({ item, choices, mayChange }: ItemFactsProps) {
   const watching = watchers(item);
   const covering = coveringToday(item);
   const first = covering[0]?.hid ?? "";
-  const siteHid = place.site_hid ?? "";
-  const site = useLoad(`site contacts ${siteHid}`, async (signal) =>
-    siteHid === "" ? null : readEffective("site", siteHid, signal),
+  const others = otherSystems(item, systems);
+  const placeHid = typeof place.value === "string" ? place.value : "";
+  const toCall = useLoad(`contacts in force at ${placeHid}`, async (signal) =>
+    placeHid === "" ? null : readEffective("location", placeHid, signal),
   );
   const contract = useLoad(`desk of the contract ${first}`, async (signal) =>
     first === ""
@@ -132,13 +187,29 @@ export function ItemFacts({ item, choices, mayChange }: ItemFactsProps) {
       : api.request("get", "/api/v1/contracts/{hid}", { path: { hid: first }, signal }),
   );
   const desk = vendorsDesk(contract.data);
-  // A member of a stack is reached by the stack's name and address, where it has none.
-  const ofStack = stack && (
-    <span className="muted">
-      the stack&apos;s:{" "}
-      <Link to={`/groups/${encodeURIComponent(stack.group_hid)}`}>{stack.name}</Link>
-    </span>
+  // Not covered today, but under a contract at some time: it may be covered from a day to come.
+  const mayCome = !item.covered && item.coverage.length > 0;
+  const coverage = useLoad(
+    `cover to come of ${mayCome ? `${item.hid} ${item.row_version}` : ""}`,
+    async (signal) =>
+      mayCome
+        ? api.request("get", "/api/v1/contract-coverage", {
+            query: { filter: `item_hid:eq:${item.hid}`, limit: EVERY },
+            signal,
+          })
+        : null,
   );
+  const from = coveredFrom(coverage.data?.items ?? [], today());
+  // A member of a stack is reached by the stack's name and address, where it has none.
+  const stackHid = stack && (primaries.length === 0 || !item.fqdn) ? stack.group_hid : "";
+  const ofIt = useLoad(`reached by the stack ${stackHid}`, async (signal) =>
+    stackHid === ""
+      ? null
+      : api.request("get", "/api/v1/device-groups/{hid}", { path: { hid: stackHid }, signal }),
+  );
+  // The line under the name says which stack, with a link to it.
+  const ofStack = stack && <span className="muted"> · the stack&apos;s</span>;
+  const stacks = primaryAddresses(ofIt.data?.addresses);
   return (
     <section aria-label="Facts" className="item-facts" data-testid="item-facts">
       <div className="fact-columns">
@@ -170,7 +241,13 @@ export function ItemFacts({ item, choices, mayChange }: ItemFactsProps) {
             <ObservedText status={item.observed_status} at={item.observed_at} />
           </Fact>
           <Fact of="fqdn" label="FQDN">
-            {item.fqdn || ofStack}
+            {item.fqdn ||
+              (stack && (
+                <>
+                  {ofIt.data ? ofIt.data.fqdn || <Dash /> : late(ofIt)}
+                  {ofStack}
+                </>
+              ))}
           </Fact>
         </dl>
         <dl className="facts">
@@ -219,26 +296,29 @@ export function ItemFacts({ item, choices, mayChange }: ItemFactsProps) {
             {mayChange && <ChangeLink field="owner_hid" label="Owner" />}
           </Fact>
           <Fact of="site-contact" label="Site contact">
-            {siteHid && <OfSite site={site} roles={SITE_CONTACT} />}
+            {placeHid && <ToCall place={toCall} roles={SITE_CONTACT} />}
           </Fact>
           <Fact of="on-call" label="On call">
-            {siteHid && <OfSite site={site} roles={ON_CALL} />}
+            {placeHid && <ToCall place={toCall} roles={ON_CALL} />}
           </Fact>
         </dl>
         <dl className="facts">
           <Fact of="management" label="Management">
             {primaries.length > 0 ? (
-              <ul className="plain-list">
-                {primaries.map((primary) => (
-                  <li key={primary.hid}>
-                    <span className="mono">{primary.address}</span>
-                    <span className="visually-hidden"> {familyLabel(primary.family)}</span>
-                    {primary.network && <span className="muted"> ({primary.network})</span>}
-                  </li>
-                ))}
-              </ul>
+              <PrimaryList primaries={primaries} />
             ) : (
-              ofStack
+              stack && (
+                <>
+                  {ofIt.data === undefined ? (
+                    late(ofIt)
+                  ) : stacks.length > 0 ? (
+                    <PrimaryList primaries={stacks} after={ofStack} />
+                  ) : (
+                    <Dash />
+                  )}
+                  {stacks.length === 0 && ofStack}
+                </>
+              )
             )}
           </Fact>
           <Fact of="watched-by" label="Watched by">
@@ -249,18 +329,29 @@ export function ItemFacts({ item, choices, mayChange }: ItemFactsProps) {
                 ))}
               </ul>
             ) : (
-              <span className="muted">No monitor watches it</span>
+              <span className="muted">
+                Registered with no monitoring system
+                <Systems lead="; registered with " systems={others.registered} />
+                <Systems lead="; linked to " systems={others.linked} />
+              </span>
             )}
           </Fact>
           <Fact of="covered-until" label="Covered until">
-            {item.covered_until ??
-              (renewalPending(item.coverage) ? (
-                <span className="muted">Unknown</span>
-              ) : (
+            {item.covered ? (
+              (item.covered_until ?? (
                 <span className="muted">
-                  {item.covered ? "No end date" : "No contract covers it today"}
+                  {renewalPending(item.coverage) ? "Unknown" : "No end date"}
                 </span>
-              ))}
+              ))
+            ) : (
+              <span className="muted">
+                {from
+                  ? `Not covered today; covered from ${from}`
+                  : coverage.data === undefined
+                    ? "Not covered today"
+                    : "No contract covers it today"}
+              </span>
+            )}
             {renewalPending(item.coverage) && (
               <span className="badge t-badge t-attention">{RENEWAL_PENDING_NOTE}</span>
             )}
@@ -290,7 +381,7 @@ export function ItemFacts({ item, choices, mayChange }: ItemFactsProps) {
           </Fact>
         </dl>
       </div>
-      <Problem error={site.error ?? contract.error} />
+      <Problem error={toCall.error ?? contract.error ?? coverage.error ?? ofIt.error} />
     </section>
   );
 }

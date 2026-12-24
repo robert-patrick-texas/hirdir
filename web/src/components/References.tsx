@@ -48,7 +48,7 @@ import {
 } from "../lib/references";
 import { LOADING } from "../lib/words";
 import { TextAreaField, TextField } from "./Field";
-import { Part } from "./Part";
+import { Part, unreadText } from "./Part";
 import { PictureViewer } from "./PictureViewer";
 import { Notice, Problem } from "./Problem";
 import {
@@ -249,6 +249,7 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
       id={id}
       title="Files and links"
       level={level}
+      unread={unreadText(listed)}
       value={listed.data && (all.length === 0 ? "none" : countText(all.length))}
       className="references"
       data-testid="files-and-links"

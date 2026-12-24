@@ -12,7 +12,7 @@ import { useServerSort } from "../lib/useServerSort";
 import { LOADING } from "../lib/words";
 import { Actor } from "./Actor";
 import { Pager } from "./Pager";
-import { Part } from "./Part";
+import { Part, unreadText } from "./Part";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
@@ -58,7 +58,12 @@ export function History({ of, hid, version, children }: HistoryProps) {
   const holdsAll = history.data !== undefined && history.data.total <= events.length;
 
   return (
-    <Part id="history" title="History" value={history.data && plural(history.data.total, "event")}>
+    <Part
+      id="history"
+      title="History"
+      unread={unreadText(history)}
+      value={history.data && plural(history.data.total, "event")}
+    >
       {children}
       <Problem error={history.error} />
       {history.loading && !history.data && <UnderWay words={LOADING} />}

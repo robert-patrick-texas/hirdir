@@ -5,11 +5,10 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
-import { devicesAt, placeName, roomOf, sideContact, supportDesk } from "../lib/circuitPage";
+import { devicesAt, roomOf, sideContact, supportDesk } from "../lib/circuitPage";
 import {
   CIRCUIT_TYPE_LIST,
   type Circuit,
-  CONTACT_ROLE_LIST,
   circuitGroupPath,
   dateInForce,
   devicePath,
@@ -27,10 +26,11 @@ import { useLoad } from "../lib/hooks";
 import { useMoney } from "../lib/lists";
 import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
 import { openPart } from "../lib/parts";
-import { placePath } from "../lib/places";
+import { nameOf, placePath } from "../lib/places";
 import { useForms } from "./ItemForms";
 import { type MoreChoice, MoreMenu } from "./MoreMenu";
-import { ContactReach } from "./Reach";
+import { readEffective } from "./PlaceInForce";
+import { ContactReach, RoleAndPlace } from "./Reach";
 
 type Choice = Schemas["ChoiceOut"];
 
@@ -119,7 +119,14 @@ function SideBox({
   const { at, network, note } = sideOf(circuit, side);
   const devices = devicesAt(circuit, side);
   const shown = devices.slice(0, DEVICES_SHOWN);
-  const call = sideContact(circuit, side);
+  // The circuit gives the HID of the place that a contact comes from. One further up than the
+  // region of the site is named by what the location has in force.
+  const said = sideContact(circuit, side, choices);
+  const unnamed = said?.from && !said.from.name && at ? at.location_hid : "";
+  const place = useLoad(`contacts in force at ${unnamed}`, async (signal) =>
+    unnamed === "" ? null : readEffective("location", unnamed, signal),
+  );
+  const call = unnamed ? sideContact(circuit, side, choices, place.data) : said;
   const id = `band-${side}`;
   return (
     <section aria-labelledby={id} data-testid={id}>
@@ -128,7 +135,7 @@ function SideBox({
         {at && (
           <>
             <Line of="site" label="Site">
-              <Link to={placePath("site", at.site_hid)}>{placeName(at.site_path)}</Link>
+              <Link to={placePath("site", at.site_hid)}>{nameOf(at.site_path)}</Link>
             </Line>
             <Line of="room" label="Room">
               <Link to={placePath("location", at.location_hid)}>{roomOf(at)}</Link>
@@ -182,10 +189,11 @@ function SideBox({
         <Line of="contact" label="Contact">
           {call ? (
             <>
-              <ContactReach contact={call.contact} />{" "}
-              <span className="muted nowrap">
-                · {choiceLabel(choices, CONTACT_ROLE_LIST, call.role)}
-              </span>
+              <ContactReach contact={{ ...call.contact, hid: call.contact.contact_hid }} />
+              <RoleAndPlace
+                role={call.from ? call.role : `${call.role}, named here`}
+                from={call.from}
+              />
             </>
           ) : (
             NONE_ON_RECORD

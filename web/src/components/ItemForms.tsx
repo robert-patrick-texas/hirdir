@@ -13,9 +13,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { openPart } from "../lib/parts";
+import { keyboardLost } from "../lib/keyboard";
+import { followHeading, openPart, PART_WAIT, useAddressedPart } from "../lib/parts";
+import { Closable, CloseButton } from "./Closing";
 import { bringIntoView } from "./RecordForm";
-import { Closable } from "./Unsaved";
 
 export type FormName =
   | "details"
@@ -79,9 +80,14 @@ export const CIRCUIT_FORM_AT: Readonly<Record<string, FormName>> = {
 export function ItemForms({ children }: { children: ReactNode }) {
   const [asked, setAsked] = useState<Forms["asked"]>({});
   const [closed, setClosed] = useState<{ name: FormName } | null>(null);
+  // How often any form was asked for. It never goes back, so that a form closed and opened
+  // again is told from the one that has the keyboard already.
+  const turns = useRef(0);
   const open = useCallback((name: FormName, field = "") => {
     openPart(PART_OF[name]);
-    setAsked((was) => ({ ...was, [name]: { field, turn: (was[name]?.turn ?? 0) + 1 } }));
+    turns.current += 1;
+    const turn = turns.current;
+    setAsked((was) => ({ ...was, [name]: { field, turn } }));
   }, []);
   const close = useCallback((name: FormName) => {
     setAsked(({ [name]: _, ...rest }) => rest);
@@ -96,6 +102,23 @@ export function ItemForms({ children }: { children: ReactNode }) {
   }, [closed]);
   const forms = useMemo(() => ({ asked, open, close }), [asked, open, close]);
   return <FormsOfPage.Provider value={forms}>{children}</FormsOfPage.Provider>;
+}
+
+/**
+ * Open the part, or the form for a person who may use it, that the address names after its #.
+ * The window goes to the part, and again as what is in it is read, until the person moves it.
+ */
+export function useAddressed(forms: Readonly<Record<string, FormName>>, mayUse: boolean): void {
+  const { open } = useForms();
+  useAddressedPart((id) => {
+    const form = forms[id];
+    if (form && mayUse) {
+      open(form);
+      return () => {};
+    }
+    const heading = openPart(id);
+    return heading && followHeading(heading, PART_WAIT);
+  });
 }
 
 /** The buttons of a part that open its forms: each goes while its form is open. */
@@ -126,24 +149,32 @@ interface OpenedFormProps {
 }
 
 /**
- * A form that was asked for, under its heading, with Close. The window goes to it at once, and
- * the keyboard to the field asked for, or to the first, as soon as the fields are there.
+ * A form that was asked for, under its heading. The window goes to it at once, and the keyboard
+ * to the field asked for, or to the first, as soon as the fields are there. The form draws Close
+ * among its own buttons (`CloseButton`); Escape in it does the same. What it holds is of the
+ * form alone: once closed, nothing of it is left, neither what was typed nor a refusal.
  */
 export function OpenedForm(props: OpenedFormProps) {
   const { name, id, title, level = 3, ready = true, children } = props;
   const { asked, close } = useForms();
   const section = useRef<HTMLElement>(null);
   const reached = useRef(0);
+  const from = useRef<Element | null>(null);
   const now = asked[name];
   useEffect(() => {
     const form = section.current;
     // Lists read again quietly later do not take the keyboard from where it is.
     if (!form || !now || reached.current === now.turn) return;
     if (!ready) {
+      from.current = document.activeElement;
       form.scrollIntoView({ block: "start" });
       return;
     }
     reached.current = now.turn;
+    // Whoever has put the keyboard elsewhere while the form was made ready keeps it there.
+    const was = from.current;
+    from.current = null;
+    if (was && document.activeElement !== was && !keyboardLost()) return;
     const field =
       now.field === "" ? null : form.querySelector<HTMLElement>(`[name="${now.field}"]`);
     if (field) {
@@ -156,8 +187,13 @@ export function OpenedForm(props: OpenedFormProps) {
   return (
     <section aria-labelledby={id} className="panel t-panel" ref={section}>
       <Heading id={id}>{title}</Heading>
-      <Closable title={title} onClose={() => close(name)}>
+      <Closable title={title} within={section} onClose={() => close(name)}>
         {children}
+        {!ready && (
+          <p className="actions">
+            <CloseButton />
+          </p>
+        )}
       </Closable>
     </section>
   );

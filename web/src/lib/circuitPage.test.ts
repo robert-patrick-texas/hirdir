@@ -7,13 +7,13 @@ import {
   datesText,
   devicesAt,
   devicesText,
-  placeName,
   roomOf,
   segmentsText,
   sideContact,
   supportDesk,
 } from "./circuitPage";
 import type { Circuit } from "./circuits";
+import { nameOf, type PlaceEffective } from "./places";
 
 type Named = Schemas["NamedContact"];
 
@@ -83,24 +83,43 @@ describe("whom to call", () => {
     expect(supportDesk(circuit())).toBeNull();
   });
 
+  const role = (name: string, value: Named[], source = "site", source_hid = "site") => ({
+    role: name,
+    source,
+    source_hid,
+    value,
+  });
+  const shipping = role("shipping", [named("Dock", { phone: "+1 555 0110" })]);
+  const technical = role("technical", [named("Dana", { phone: "+1 555 0100" })]);
+  const side = (...a: object[]) => circuit({}, { site_contacts: { a, z: [] } });
+
   it("at a side is the technical contact before the others, where it has a number", () => {
-    const role = (name: string, value: Named[]) => ({
-      role: name,
-      source: "site",
-      source_hid: "site",
-      value,
-    });
-    const shipping = role("shipping", [named("Dock", { phone: "+1 555 0110" })]);
-    const technical = role("technical", [named("Dana", { phone: "+1 555 0100" })]);
     const silent = role("technical", [named("Dana", { email: "dana@example.net" })]);
-    const side = (...a: object[]) => circuit({}, { site_contacts: { a, z: [] } });
-    expect(sideContact(side(shipping, technical), "a")?.contact.name).toBe("Dana");
-    expect(sideContact(side(shipping, silent), "a")).toMatchObject({
+    expect(sideContact(side(shipping, technical), "a", [])?.contact.name).toBe("Dana");
+    expect(sideContact(side(shipping, silent), "a", [])).toMatchObject({
       role: "shipping",
       contact: { name: "Dock" },
     });
-    expect(sideContact(side(silent), "a")?.contact.name).toBe("Dana");
-    expect(sideContact(side(shipping), "z")).toBeNull();
+    expect(sideContact(side(silent), "a", [])?.contact.name).toBe("Dana");
+    expect(sideContact(side(shipping), "z", [])).toBeNull();
+  });
+
+  it("at a side says which place the contact comes from, and none for one named here", () => {
+    const from = (source: string, hid: string, place?: object) =>
+      sideContact(
+        side(role("technical", [named("Dana", { phone: "+1 555 0100" })], source, hid)),
+        "a",
+        [],
+        place as PlaceEffective | undefined,
+      )?.from;
+    expect(from("site", "site")).toEqual({ level: "site", hid: "site", name: "Site-2" });
+    expect(from("region", "region")).toEqual({ level: "region", hid: "region", name: "Central" });
+    expect(from("location", "room")).toMatchObject({ name: "Room 102" });
+    expect(from("own", "circuit")).toBeNull();
+    // A place further up has its name from what the location has in force, once that is read.
+    expect(from("region", "top")).toEqual({ level: "region", hid: "top", name: "" });
+    const read = { contacts: [{ source_hid: "top", source_path: "Americas" }] };
+    expect(from("region", "top", read)).toMatchObject({ name: "Americas" });
   });
 });
 
@@ -144,7 +163,7 @@ describe("the one table of contacts", () => {
 
 describe("where a side is", () => {
   it("is the site by its name, and the room within the site", () => {
-    expect(placeName(at.site_path)).toBe("Site-2");
+    expect(nameOf(at.site_path)).toBe("Site-2");
     expect(roomOf(at)).toBe("Building 1 > Room 102");
     expect(roomOf({ path: "East > Site-1 > Comms Room", site_path: "East > Site-1" })).toBe(
       "Comms Room",

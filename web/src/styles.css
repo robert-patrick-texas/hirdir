@@ -4078,10 +4078,6 @@ dialog.person-dialog {
   padding: 0.5rem 0.25rem 1rem 1.1rem;
 }
 
-.form-close {
-  margin: 0.5rem 0 0;
-}
-
 /* --- one circuit: whom to call, first (P-402) --------------------------------------- */
 
 /* The link back stands on the line of the title, before it. */

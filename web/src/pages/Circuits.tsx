@@ -19,7 +19,13 @@ import { CircuitsGrid } from "../components/CircuitsGrid";
 import { CircuitBand, CircuitFigures, CircuitHead } from "../components/CircuitTop";
 import { History } from "../components/History";
 import { InOtherSystems } from "../components/InOtherSystems";
-import { CIRCUIT_FORM_AT, ItemForms, OpenedForm, useForms } from "../components/ItemForms";
+import {
+  CIRCUIT_FORM_AT,
+  ItemForms,
+  OpenedForm,
+  useAddressed,
+  useForms,
+} from "../components/ItemForms";
 import type { MoreChoice } from "../components/MoreMenu";
 import { PartLines } from "../components/Part";
 import { Notice, Problem } from "../components/Problem";
@@ -58,7 +64,7 @@ import {
 } from "../lib/lists";
 import { choiceOptions, SETTABLE_STATUSES } from "../lib/options";
 import { ownerOption } from "../lib/owners";
-import { goToButton, openPart, useAddressedPart } from "../lib/parts";
+import { goToButton } from "../lib/parts";
 import type { FieldSpec, FormValues, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { LOADING, saved, TAG_HINT } from "../lib/words";
@@ -564,16 +570,7 @@ function CircuitPage({ circuit, read, choices, said, onChanged }: CircuitPagePro
     ...(inventory && retired ? [{ label: "Bring back", act: () => goToButton("retire") }] : []),
   ];
 
-  useAddressedPart((id) => {
-    const form = CIRCUIT_FORM_AT[id];
-    if (form && mayEdit) {
-      open(form);
-      return true;
-    }
-    const heading = openPart(id);
-    heading?.scrollIntoView({ block: "start" });
-    return heading !== null;
-  });
+  useAddressed(CIRCUIT_FORM_AT, mayEdit);
 
   return (
     <>

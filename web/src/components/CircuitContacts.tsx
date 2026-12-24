@@ -29,6 +29,7 @@ import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
 import { NO_CONTACT_CHOSEN, removeFrom, WHOLE_NUMBER } from "../lib/words";
 import { Dash } from "./CircuitParts";
+import { CloseButton, useUnsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { SelectField, TextField } from "./Field";
@@ -37,7 +38,6 @@ import { PriorityForm } from "./PriorityForm";
 import { Problem } from "./Problem";
 import { Mail, Numbers } from "./Reach";
 import { SortTh } from "./SortTh";
-import { useUnsaved } from "./Unsaved";
 
 type Choice = Schemas["ChoiceOut"];
 type Naming = Schemas["CircuitContactOut"];
@@ -345,7 +345,8 @@ function NameCircuitContact(props: {
     setPriority("");
   }
 
-  useUnsaved(contact !== "" || priority.trim() !== "");
+  // Kept for the next one, the role and the side alone are nothing to save.
+  useUnsaved(action.busy || contact !== "" || priority.trim() !== "");
 
   return (
     <form onSubmit={submit} className="stack" noValidate>
@@ -412,6 +413,7 @@ function NameCircuitContact(props: {
         <button type="submit" className="t-primary" disabled={action.busy || !ready}>
           Name the contact
         </button>
+        <CloseButton />
       </p>
     </form>
   );

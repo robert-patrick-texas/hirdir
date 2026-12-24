@@ -108,7 +108,7 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   const form = await adding(page);
   const chosen = form.getByLabel("Carrier (required)");
   await expect(chosen.locator("option:checked")).toHaveText(`${telecom} (primary)`);
-  await form.getByRole("button", { name: "Cancel" }).click();
+  await form.getByRole("button", { name: "Close" }).click();
   await expect(segments(page).getByRole("button", { name: "Add a segment" })).toBeFocused();
 
   // The local carrier at the A side, and once more at the Z side; then the data center.

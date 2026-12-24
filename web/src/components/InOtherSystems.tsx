@@ -16,7 +16,7 @@ import { fieldErrors } from "../lib/problems";
 import { linked, RECORD_TYPE, type RecordSystem, type SystemsOf, systemPath } from "../lib/systems";
 import { ConfirmButton } from "./ConfirmButton";
 import { TextField } from "./Field";
-import { Part } from "./Part";
+import { Part, unreadText } from "./Part";
 import { Notice, Problem } from "./Problem";
 import { ChangedMeanwhile, useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
@@ -82,7 +82,8 @@ export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOther
       id="external-systems"
       title="External systems"
       level={level}
-      value={`${rows.length}`}
+      unread={unreadText(found)}
+      value={found.data && `${rows.length}`}
       headingRef={openers.opener("heading")}
       data-testid="in-other-systems"
     >

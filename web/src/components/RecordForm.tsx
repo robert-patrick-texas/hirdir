@@ -35,10 +35,10 @@ import {
   withNote,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
+import { CloseButton, useUnsaved } from "./Closing";
 import { FormFields } from "./FormFields";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
-import { useUnsaved } from "./Unsaved";
 
 /**
  * Bring a refusal to the reader. A form can be longer than the window, with its button at
@@ -166,7 +166,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
   useHeldInView(form);
-  useUnsaved(holdsChange(built));
+  // Where the form can be closed: also while a save is out, which may yet be refused.
+  useUnsaved(saving !== null || holdsChange(built));
 
   // The page read the record again: what was typed since the form took it stays. 0.9.23:
   // one that comes while a save is under way waits for the answer, which says whether a
@@ -298,6 +299,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         <button type="button" disabled={saving !== null || !holdsChange(built)} onClick={undo}>
           Undo changes
         </button>
+        <CloseButton />
         {saving !== null && <UnderWay words="Saving…" inline />}
       </p>
     </form>
@@ -417,7 +419,8 @@ interface CreateFormProps<B, R> {
   start?: FormValues;
   create: (body: B) => Promise<R>;
   onCreated: (record: R) => void;
-  onCancel: () => void;
+  /** Left out where the form stands in a `Closable`: it then has Close, which asks first. */
+  onCancel?: () => void;
   submitLabel: string;
   /** What to call a field of the request that the form has no input for, in a refusal. */
   labels?: Readonly<Record<string, string>>;
@@ -447,6 +450,8 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
   const { title, specs, start, create, onCreated, onCancel, submitLabel, labels, children } = props;
   const { another } = props;
   const [values, setValues] = useState<FormValues>(() => ({ ...formOf(specs), ...start }));
+  // What it began with, to tell what a person typed or chose since.
+  const [first] = useState(values);
   // How many were made by the second button: each puts the keyboard in its field.
   const [again, setAgain] = useState(0);
   const [found, setFound] = useState<Record<string, string>>({});
@@ -454,6 +459,7 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
   const sent = sentNames(specs);
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
+  useUnsaved(action.busy || touched(specs, first, values).length > 0);
   const headingId = `new-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const section = useRef<HTMLElement>(null);
 
@@ -529,9 +535,13 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
               {another.label}
             </button>
           )}
-          <button type="button" onClick={onCancel} disabled={action.busy}>
-            Cancel
-          </button>
+          {onCancel ? (
+            <button type="button" onClick={onCancel} disabled={action.busy}>
+              Cancel
+            </button>
+          ) : (
+            <CloseButton />
+          )}
         </p>
         {another && again > 0 && (
           <p className="hint" data-testid="enter-as-another">

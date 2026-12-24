@@ -252,7 +252,7 @@ test("on a circuit's page, a cost line, its end and a segment keep what is typed
 
 // A form beneath a row gives the keyboard back to the button that opened it as it closes. The
 // forms of a cost line stand beneath the table, and left it to the page (P-386 (5)).
-test("a cost line changed, or ended, by Enter leaves the keyboard on the button that opened its form, and so does Cancel", async ({
+test("a cost line changed, or ended, by Enter leaves the keyboard on the button that opened its form, and so does Close", async ({
   page,
   account,
   request,
@@ -279,7 +279,7 @@ test("a cost line changed, or ended, by Enter leaves the keyboard on the button 
     await expect(page.locator(form)).toHaveCount(0);
     await expectKeyboardOn(page, settled, button);
     await press(button);
-    await press(page.locator(form).getByRole("button", { name: "Cancel" }));
+    await press(page.locator(form).getByRole("button", { name: "Close" }));
     await expect(page.locator(form)).toHaveCount(0);
     await expectKeyboardOn(page, settled, button);
   }
@@ -798,7 +798,7 @@ test("pressed by the keyboard and refused over another's change, a button of a r
     expect((await lineRead).status()).toBe(200);
     await expect(refusal(form)).toHaveCount(0);
     await expectKeyboardOn(page, settled, form.getByLabel(first));
-    await form.getByRole("button", { name: "Cancel" }).click();
+    await form.getByRole("button", { name: "Close" }).click();
   }
   await expectClean(page, seen, Array(7).fill("409 PATCH"));
 });

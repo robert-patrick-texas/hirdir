@@ -11,12 +11,18 @@ import {
   useEffect,
   useState,
 } from "react";
+import type { Loaded } from "../lib/hooks";
 import { openEveryPart } from "../lib/parts";
 
-const AsLines = createContext(false);
+/** Which parts are open, by the ids of their headings: null where parts are no lines. */
+const Lines = createContext<Map<string, boolean> | null>(null);
 
-/** The parts within are lines that open. A print shows every one of them open. */
+/**
+ * The parts within are lines that open. A print shows every one of them open. A part that goes
+ * and comes back, as the record is read again, is open or closed as the person left it.
+ */
 export function PartLines({ children }: { children: ReactNode }) {
+  const [open] = useState(() => new Map<string, boolean>());
   useEffect(() => {
     let close = () => {};
     const before = () => {
@@ -31,10 +37,19 @@ export function PartLines({ children }: { children: ReactNode }) {
     };
   }, []);
   return (
-    <AsLines.Provider value={true}>
+    <Lines.Provider value={open}>
       <div className="part-lines">{children}</div>
-    </AsLines.Provider>
+    </Lines.Provider>
   );
+}
+
+/** What the line of a part says where what is in it could not be read, or not read again. */
+export function unreadText(
+  read: Pick<Loaded<unknown>, "data" | "error">,
+  what = "",
+): string | undefined {
+  if (read.error === null) return undefined;
+  return [what, read.data === undefined ? "not read" : "not read again"].filter(Boolean).join(" ");
 }
 
 interface PartProps extends Omit<ComponentPropsWithoutRef<"section">, "id" | "title"> {
@@ -43,6 +58,8 @@ interface PartProps extends Omit<ComponentPropsWithoutRef<"section">, "id" | "ti
   title: ReactNode;
   /** What its line says of it while it is closed: its count or its value. */
   value?: ReactNode;
+  /** What its line says where something in it could not be read (`unreadText`). */
+  unread?: string | undefined;
   /** Open from the start, or as soon as it says so. It is then left as the person has it. */
   shown?: boolean;
   level?: 2 | 3;
@@ -52,10 +69,15 @@ interface PartProps extends Omit<ComponentPropsWithoutRef<"section">, "id" | "ti
 }
 
 export function Part(props: PartProps) {
-  const { id, title, value, shown = false, level = 2, headingRef, children, ...section } = props;
-  const lines = useContext(AsLines);
-  const [opened, setOpened] = useState(shown);
-  if (shown && !opened) setOpened(true);
+  const { id, title, value, unread, shown = false, level = 2, headingRef, ...rest } = props;
+  const { children, ...section } = rest;
+  const lines = useContext(Lines);
+  const [opened, setOpened] = useState(() => lines?.get(id) ?? shown);
+  const [wasShown, setWasShown] = useState(shown);
+  if (shown !== wasShown) {
+    setWasShown(shown);
+    if (shown) setOpened(true);
+  }
   const Heading = `h${level}` as const;
   const heading = (
     <Heading id={id} {...(headingRef ? { ref: headingRef, tabIndex: -1 } : {})}>
@@ -76,10 +98,23 @@ export function Part(props: PartProps) {
       {...section}
       className={["part", section.className].filter(Boolean).join(" ")}
     >
-      <details open={opened}>
+      <details
+        open={opened}
+        onToggle={(event) => {
+          const now = event.currentTarget.open;
+          lines.set(id, now);
+          setOpened(now);
+        }}
+      >
         <summary>
           {heading}
-          {value !== undefined && <span className="part-value">{value}</span>}
+          {(value !== undefined || unread) && (
+            <span className="part-value">
+              {value}
+              {value !== undefined && unread && ", "}
+              {unread && <span className="warn-words">{unread}</span>}
+            </span>
+          )}
         </summary>
         <div className="part-body">{children}</div>
       </details>

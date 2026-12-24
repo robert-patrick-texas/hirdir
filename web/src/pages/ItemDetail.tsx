@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { Addresses, ManagementAddresses } from "../components/Addresses";
 import { BringBackElsewhere, refusedForItsPlace } from "../components/BringBack";
 import { ConnectedCircuits } from "../components/CircuitConnections";
+import { CloseButton, useUnsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { ItemCoverage } from "../components/Coverage";
 import { FromAbove, InheritedFrom, OwnerNote, PlaceNote } from "../components/Descent";
@@ -21,6 +22,7 @@ import {
   ItemForms,
   OpenedForm,
   OpensForms,
+  useAddressed,
   useForms,
 } from "../components/ItemForms";
 import { Memberships, MinorItems, Place, Replacement } from "../components/ItemStructure";
@@ -42,7 +44,6 @@ import { SortTh } from "../components/SortTh";
 import { StackFacts } from "../components/StackMember";
 import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
-import { useUnsaved } from "../components/Unsaved";
 // 0.8.0: a default and a minimum of the support weight of a major item (P-155).
 import { Raised } from "../components/Weight";
 import { WhyEachValue } from "../components/WhyEachValue";
@@ -84,7 +85,14 @@ import {
   WATCHES,
   watchLabel,
 } from "../lib/lifecycle";
-import { useChoices, useOwnerOptions, useRules, useTags, withCurrent } from "../lib/lists";
+import {
+  useChoices,
+  useOwnerOptions,
+  useRules,
+  useSystemsOf,
+  useTags,
+  withCurrent,
+} from "../lib/lists";
 import { operatorOptionLabel } from "../lib/operators";
 import {
   CATALOG_KINDS,
@@ -94,7 +102,7 @@ import {
   SETTABLE_STATUSES,
 } from "../lib/options";
 import { ownerOption } from "../lib/owners";
-import { goToButton, openPart, useAddressedPart } from "../lib/parts";
+import { goToButton, openPart } from "../lib/parts";
 import type { FieldSpec, FormValues } from "../lib/patch";
 import { entryLabel, entrySeen, pickLabel } from "../lib/pick";
 import { itemsWithin, placePath } from "../lib/places";
@@ -246,6 +254,8 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
   const mayEdit = inventory && !retired;
   const states = useMemo(() => stateNames(rules), [rules]);
   const onReload = read.reload;
+  // The external systems that show on it: their links at the top, and what may watch it.
+  const systems = useSystemsOf("items", item.hid);
   // 0.9.20: the form that replaces the item is opened from its own section, and from what
   // was seen of its hardware (P-336). 0.9.33: it stays while the item is read again, as every
   // form of the page does, and goes once the item is replaced (P-397).
@@ -268,24 +278,15 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
     ...(admin ? [{ label: "Delete", act: () => goToButton("delete-record") }] : []),
   ];
 
-  useAddressedPart((id) => {
-    const form = FORM_AT[id];
-    if (form && mayEdit) {
-      open(form);
-      return true;
-    }
-    const heading = openPart(id);
-    heading?.scrollIntoView({ block: "start" });
-    return heading !== null;
-  });
+  useAddressed(FORM_AT, mayEdit);
 
   return (
     <>
-      <ItemTop item={item} mayEdit={mayEdit} more={more} />
+      <ItemTop item={item} systems={systems} mayEdit={mayEdit} more={more} />
       {/* 0.9.6: what a minor item is and where, under its heading (P-216). */}
       <MinorLine item={item} choices={choices} />
       {said}
-      <ItemFacts item={item} choices={choices} mayChange={mayEdit} />
+      <ItemFacts item={item} systems={systems.data} choices={choices} mayChange={mayEdit} />
       {mayEdit && asked.details && (
         <Details
           item={item}
@@ -729,7 +730,6 @@ interface DoingProps {
  * Lifecycle. The health is what the server makes of the three, with its reasons.
  */
 function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
-  const seeing = useAction(item.row_version, item.hid);
   const intent = item.effective.expected_online.value;
   // 0.9.25: the condition is a form of details, as every record's (P-374 (1)).
   const conditionSpecs: FieldSpec[] = [
@@ -807,27 +807,39 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
             />
           </OpenedForm>
           <OpenedForm name="observed" id="set-observed" title="Record what is seen">
-            <Observation
-              whose={itemName(item)}
-              status={item.observed_status}
-              busy={seeing.busy}
-              error={seeing.error}
-              onReload={onReload}
-              onChange={async (patch, done) => {
-                const result = await seeing.run(() =>
-                  api.request("patch", "/api/v1/items/{hid}", {
-                    path: { hid: item.hid },
-                    body: { row_version: item.row_version, ...patch },
-                  }),
-                );
-                if (result.ok) onChanged(done);
-                return result.ok;
-              }}
-            />
+            <WhatIsSeen item={item} onChanged={onChanged} onReload={onReload} />
           </OpenedForm>
         </>
       )}
     </Part>
+  );
+}
+
+/** The form of what is seen, with its own refusal, which goes with it when it is closed. */
+function WhatIsSeen({
+  item,
+  onChanged,
+  onReload,
+}: Pick<DoingProps, "item" | "onChanged" | "onReload">) {
+  const seeing = useAction(item.row_version, item.hid);
+  return (
+    <Observation
+      whose={itemName(item)}
+      status={item.observed_status}
+      busy={seeing.busy}
+      error={seeing.error}
+      onReload={onReload}
+      onChange={async (patch, done) => {
+        const result = await seeing.run(() =>
+          api.request("patch", "/api/v1/items/{hid}", {
+            path: { hid: item.hid },
+            body: { row_version: item.row_version, ...patch },
+          }),
+        );
+        if (result.ok) onChanged(done);
+        return result.ok;
+      }}
+    />
   );
 }
 
@@ -1029,7 +1041,11 @@ function Lifecycle(props: LifecycleProps) {
           ]}
         />
       )}
-      {mayEdit && <Transition {...props} />}
+      {mayEdit && (
+        <OpenedForm name="move" id="move" title="Move to another state">
+          <Transition {...props} />
+        </OpenedForm>
+      )}
       {mayEdit && item.lifecycle_state && (
         <OpenedForm
           name="standing"
@@ -1170,13 +1186,13 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   const form = useRef<HTMLFormElement>(null);
   useHeldInView(form);
   const action = useAction(item.row_version, item.hid);
-  useUnsaved([to, reason, disposition, online].some((one) => one !== ""));
   const targets = nextStates(rules, item.lifecycle_state, force);
   const target = targets.includes(to) ? to : "";
   const reasons = choiceOptions(choices, "state_reason");
   const dispositions = dispositionsIn(rules, target, item.disposition);
   const known = ["to", "reason", "disposition", "expected_online", "force"];
   const refused = fieldErrors(action.error, known).shown;
+  useUnsaved(action.busy || force || [to, reason, disposition, online].some((one) => one !== ""));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1206,7 +1222,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   }
 
   return (
-    <OpenedForm name="move" id="move" title="Move to another state">
+    <>
       {targets.length === 0 ? (
         <p>
           An item in {item.lifecycle_state} does not move on.
@@ -1307,9 +1323,10 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
           <button type="submit" className="t-primary" disabled={action.busy || target === ""}>
             Move
           </button>
+          <CloseButton />
         </p>
       </form>
-    </OpenedForm>
+    </>
   );
 }
 

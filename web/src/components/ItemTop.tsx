@@ -7,14 +7,15 @@ import { Link } from "react-router";
 import type { Schemas } from "../api";
 import { itemName } from "../lib/format";
 import { observedLabel, observedWhen } from "../lib/health";
+import type { Loaded } from "../lib/hooks";
 import { hostPath, hostWhat, reviewsText } from "../lib/hosting";
 import { MONITORING, withinSite } from "../lib/itemPage";
 import { standingOf } from "../lib/lifecycle";
 import { isWebAddress } from "../lib/links";
-import { useSystemsOf } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { placePath } from "../lib/places";
 import { stackOf } from "../lib/stacks";
+import type { RecordSystem } from "../lib/systems";
 import { HealthMark } from "./Health";
 import { ReviewMark, showsHost } from "./HostFacts";
 import { useForms } from "./ItemForms";
@@ -67,10 +68,19 @@ function PathOfItem({ item }: { item: Item }) {
   );
 }
 
-/** The links of the item into the external systems, each opening in a new tab. */
-function IntoSystems({ item }: { item: Item }) {
-  const systems = useSystemsOf("items", item.hid);
+/**
+ * The links of the item into the external systems, each opening in a new tab. Where the systems
+ * could not be read it says so: no button is not the same as no link.
+ */
+function IntoSystems({ item, systems }: { item: Item; systems: Loaded<RecordSystem[]> }) {
   const name = itemName(item);
+  if (systems.error && !systems.data) {
+    return (
+      <span className="warn-words" data-testid="systems-not-read">
+        Links not read
+      </span>
+    );
+  }
   return (systems.data ?? []).flatMap(({ system, links }) =>
     links
       .filter(({ url }) => isWebAddress(url))
@@ -107,23 +117,25 @@ function Said({ label, children }: { label: string; children: ReactNode }) {
 
 interface ItemTopProps {
   item: Item;
+  /** The external systems that show on it. */
+  systems: Loaded<RecordSystem[]>;
   /** Whether Edit is offered: the person may change the item, and it is not retired. */
   mayEdit: boolean;
   more: readonly MoreChoice[];
 }
 
-export function ItemTop({ item, mayEdit, more }: ItemTopProps) {
+export function ItemTop({ item, systems, mayEdit, more }: ItemTopProps) {
   const { open } = useForms();
   const { catalog, host } = item;
   const standing = standingOf(item);
   const stack = stackOf(item.groups);
-  const serial = item.effective.serial_number.value;
+  const { value: serial, source } = item.effective.serial_number;
   return (
     <div className="item-top">
       <div className="item-way">
         <PathOfItem item={item} />
         <div className="actions item-actions">
-          <IntoSystems item={item} />
+          <IntoSystems item={item} systems={systems} />
           {mayEdit && (
             <button
               type="button"
@@ -172,7 +184,12 @@ export function ItemTop({ item, mayEdit, more }: ItemTopProps) {
           <span className="muted">No model</span>
         )}
         <Said label="Serial number">
-          {typeof serial === "string" && serial && <span className="mono">{serial}</span>}
+          {typeof serial === "string" && serial && (
+            <>
+              <span className="mono">{serial}</span>
+              {source === "host" && <span className="muted">, its host&apos;s</span>}
+            </>
+          )}
         </Said>
         <Said label="Asset tag">{item.asset_tag}</Said>
         <Said label="In service since">{item.in_service_on}</Said>

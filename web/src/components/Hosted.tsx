@@ -12,7 +12,7 @@ import { itemName, plural } from "../lib/format";
 import { useLoad } from "../lib/hooks";
 import { hostedListPath, hostedRows } from "../lib/hosting";
 import { CATALOG_KINDS, optionLabel } from "../lib/options";
-import { Part } from "./Part";
+import { Part, unreadText } from "./Part";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
 
@@ -40,6 +40,7 @@ export function WhatRunsOnIt({ of, hid, count, version }: WhatRunsOnItProps) {
       id="hosted"
       title={`What runs on it (${count.toLocaleString("en-US")})`}
       value={beneath > 0 ? `and ${plural(beneath, "more")} on those` : undefined}
+      unread={unreadText(hosted)}
       data-testid="hosted"
     >
       {/* There from the start: the list to tick them in and give them another host. */}

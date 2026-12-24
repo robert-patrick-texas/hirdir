@@ -4,7 +4,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { Schemas } from "../api";
-import { withNumbers } from "../lib/itemPage";
+import { type Reach, withNumbers } from "../lib/itemPage";
+import { placePath } from "../lib/places";
 import { mailtoHref, telHref } from "../lib/product";
 
 /** A telephone number, whole on one line. One with nothing to dial stays text. */
@@ -79,6 +80,28 @@ export function ContactReach({ contact, mail = false }: { contact: Reached; mail
           </span>
         </>
       )}
+    </>
+  );
+}
+
+/** After a contact, its role and the place that it comes from: each where there is one to say. */
+export function RoleAndPlace({ role, from }: { role: string; from: Reach["from"] }) {
+  if (!role && !from) return null;
+  return (
+    <>
+      {" "}
+      <span className="muted">
+        · {role}
+        {from && (
+          <>
+            {role && ", "}
+            {from.name ? `from the ${from.level} ` : ""}
+            <Link className="value-link" to={placePath(from.level, from.hid)}>
+              {from.name || `from a ${from.level} above`}
+            </Link>
+          </>
+        )}
+      </span>
     </>
   );
 }

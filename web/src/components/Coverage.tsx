@@ -37,7 +37,7 @@ import {
   useReloadOn,
   useRemoved,
 } from "../lib/hooks";
-import { coveredText } from "../lib/itemPage";
+import { coveredFrom, coveredText } from "../lib/itemPage";
 import { EVERY, useSettings } from "../lib/lists";
 import { NOTICE } from "../lib/notice";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
@@ -55,7 +55,7 @@ import { TextField } from "./Field";
 import type { GridColumn } from "./grid/columns";
 import { DataGrid } from "./grid/DataGrid";
 import { ItemPicker } from "./ItemPicker";
-import { Part } from "./Part";
+import { Part, unreadText } from "./Part";
 import { Notice, Problem } from "./Problem";
 import { useShownRefusal } from "./RecordForm";
 import { SortTh } from "./SortTh";
@@ -352,9 +352,10 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
     <Part
       id="coverage"
       title="Coverage"
+      unread={unreadText(found, "contracts")}
       value={
         <>
-          {coveredText(item)}
+          {coveredText(item, coveredFrom(rows, day))}
           {pending && <span className="badge t-badge t-attention">Renewal pending</span>}
           {counting.length > 0 && (
             <span className="badge t-badge t-attention">Still counted by its contract</span>

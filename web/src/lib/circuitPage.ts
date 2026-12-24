@@ -19,18 +19,20 @@ import {
   vendorPath,
 } from "./circuits";
 import { plural } from "./format";
-import { ON_CALL, SITE_CONTACT, withinSite } from "./itemPage";
+import {
+  firstToCall,
+  type InForceAt,
+  ON_CALL,
+  type Reach,
+  SITE_CONTACT,
+  withinSite,
+} from "./itemPage";
 import { choiceLabel } from "./options";
-import { PATH_SEPARATOR } from "./places";
+import { nameOf, PATH_SEPARATOR, type PlaceEffective } from "./places";
 
 type Contact = Schemas["ContactRef"];
 type Device = Schemas["CircuitDeviceOut"];
 type Choice = Schemas["ChoiceOut"];
-
-/** The last part of a path, which is the name of the place itself: "Site-1". */
-export function placeName(path: string): string {
-  return path.split(PATH_SEPARATOR).at(-1) ?? path;
-}
 
 /** The place of a side within its site: "Building 1 > Room 102". */
 export function roomOf(at: Pick<Schemas["CircuitSide"], "path" | "site_path">): string {
@@ -38,7 +40,7 @@ export function roomOf(at: Pick<Schemas["CircuitSide"], "path" | "site_path">): 
   return withinSite(at.path, above.at(-1) ?? null, above.at(-2) ?? null);
 }
 
-function hasNumber(contact: Contact): boolean {
+function hasNumber(contact: Pick<Contact, "phone" | "phone2">): boolean {
   return Boolean(contact.phone || contact.phone2);
 }
 
@@ -55,25 +57,69 @@ export function supportDesk(circuit: Pick<Circuit, "effective">): Contact | null
   return firstToReach(circuit.effective.support_contacts?.value ?? []);
 }
 
+/** Whom to call at a side: the contact, its role, and where it comes from. */
+export interface SideReach {
+  contact: Schemas["EffectiveContact"];
+  role: string;
+  /** The place it comes from, its name blank where the circuit does not say it; null for one
+      that the circuit names itself. */
+  from: Reach["from"];
+}
+
 /**
- * Whom to call at a side: the first site contact in force that has a telephone number, by role
- * as on the page of an item, technical, operational and escalation, and then the other roles as
- * the server lists them. With no number at all, the first contact.
+ * Whom to call at a side, found as on the page of an item (`firstToCall`): the first site contact
+ * in force that has a telephone number, in the role technical, operational or escalation, and
+ * then in the others as the server lists them. With no number at all, the first contact.
+ *
+ * The circuit says from which level a contact comes, by its HID. `place` is what the location of
+ * the side has in force, where it was read, for the name of a place that the side does not say.
  */
 export function sideContact(
-  circuit: Pick<Circuit, "effective">,
+  circuit: Pick<Circuit, "effective" | "a_side" | "a_note" | "z_side" | "z_note" | "z_group">,
   side: Side,
-): { contact: Contact; role: string } | null {
-  const wanted = [...SITE_CONTACT, ...ON_CALL];
-  const rank = (role: string) => (wanted.includes(role) ? wanted.indexOf(role) : wanted.length);
-  const roles = [...(circuit.effective.site_contacts?.[side] ?? [])].sort(
-    (one, other) => rank(one.role) - rank(other.role),
-  );
-  const found = roles.flatMap(({ role, value }) => {
-    const contact = firstToReach(value);
-    return contact ? [{ role, contact }] : [];
-  });
-  return found.find(({ contact }) => hasNumber(contact)) ?? found[0] ?? null;
+  choices: readonly Choice[] | undefined,
+  place?: PlaceEffective | null,
+): SideReach | null {
+  const { at } = sideOf(circuit, side);
+  const paths = new Map<string | null, string | null>([
+    ...(place?.contacts ?? []).map((one) => [one.source_hid, one.source_path] as const),
+    ...(at
+      ? ([
+          [at.region_hid, at.site_path.split(PATH_SEPARATOR).slice(0, -1).join(PATH_SEPARATOR)],
+          [at.site_hid, at.site_path],
+          [at.location_hid, at.path],
+        ] as const)
+      : []),
+  ]);
+  const entries = circuit.effective.site_contacts?.[side] ?? [];
+  const inForce: InForceAt = {
+    hid: at?.location_hid ?? "",
+    level: "location",
+    path: at?.path ?? "",
+    contacts: entries.map(({ role, source, source_hid, value }) => ({
+      role,
+      label: contactRole(side, role, choices),
+      // One that the circuit names itself comes from no place.
+      source: source === "own" ? "none" : source,
+      source_hid,
+      source_path: paths.get(source_hid) ?? null,
+      contacts: value.map(({ hid, contact, priority }) => ({
+        ...contact,
+        contact_hid: contact.hid,
+        assignment_hid: hid,
+        priority,
+      })),
+    })),
+  };
+  const first = [...SITE_CONTACT, ...ON_CALL];
+  const roles = [
+    ...first,
+    ...entries.map(({ role }) => role).filter((one) => !first.includes(one)),
+  ];
+  const found = firstToCall(inForce, roles, hasNumber) ?? firstToCall(inForce, roles);
+  if (!found) return null;
+  const { contact, otherRole, from } = found;
+  return { contact, role: otherRole || contactRole(side, roles[0] ?? "", choices), from };
 }
 
 /** The devices of a side, one that is retired after the others. */
@@ -234,7 +280,7 @@ export function countsText(
 ): string {
   const side = countingSide(circuit);
   const { at } = sideOf(circuit, side);
-  return at ? `${sideLabel(side)}, ${placeName(at.site_path)}` : `${sideLabel(side)}, at no site`;
+  return at ? `${sideLabel(side)}, ${nameOf(at.site_path)}` : `${sideLabel(side)}, at no site`;
 }
 
 /** "1,250.00 a month, 2 lines". */
