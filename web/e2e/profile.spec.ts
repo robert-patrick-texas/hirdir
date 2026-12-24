@@ -131,10 +131,11 @@ test("P-289: the name in the menu bar leads to the profile by the keyboard, and 
   // The name is a link, and reads as one: by its role, its name and where it leads.
   const link = page.getByRole("banner").getByRole("link", { name: clerk.username, exact: true });
   await expect(link).toHaveAttribute("href", /\/profile$/);
-  await expect(link).toHaveAttribute("title", "Your profile");
+  await expect(link).toHaveAttribute("title", `${clerk.username}: your profile`);
   await expect(who(page)).toHaveText(clerk.username);
 
-  // By the keyboard: Tab comes to it after the menu and the mark of health, and Enter opens it.
+  // By the keyboard: Tab comes to it after the menu, Find an item, its button and the mark of
+  // health, and Enter opens it.
   await (await menuLink(page, "About")).focus();
   for (let press = 0; press < 4; press += 1) {
     await page.keyboard.press("Tab");
@@ -281,7 +282,10 @@ test("P-294, P-295: a View-only person changes their details, their operator and
 
   const seen = await watch(page.context());
   await signIn(page, viewer);
-  await expect(who(page)).toHaveAttribute("title", `${kim.name}: your profile`);
+  await expect(who(page)).toHaveAttribute(
+    "title",
+    `${kim.name} (${viewer.username}): your profile`,
+  );
   await openProfile(page);
 
   const facts = page.getByTestId("profile-facts");
@@ -324,7 +328,10 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   await expect(phone2).toHaveValue("+1 555 0113");
   await expect(organization).toHaveValue("Example Networks");
   // Nothing was changed: the menu bar says the name as it was.
-  await expect(who(page)).toHaveAttribute("title", `${kim.name}: your profile`);
+  await expect(who(page)).toHaveAttribute(
+    "title",
+    `${kim.name} (${viewer.username}): your profile`,
+  );
 
   // A name left blank is refused at its field, and the rest stays as typed. 0.9.24: in the
   // page, before anything is sent, as in a new record (P-366).
@@ -344,7 +351,7 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   await email.fill(mail);
   await saveDetails.click();
   await expect(details.locator(".alert-ok")).toHaveText("Your details saved.");
-  await expect(who(page)).toHaveAttribute("title", `${renamed}: your profile`);
+  await expect(who(page)).toHaveAttribute("title", `${renamed} (${viewer.username}): your profile`);
   await expect(who(page)).toHaveText(viewer.username);
   await expect(saveDetails).toBeDisabled();
   // The first page welcomes the person by it, with nothing read again.

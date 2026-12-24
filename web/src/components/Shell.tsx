@@ -168,7 +168,7 @@ export function Shell() {
       <header className="top t-header">
         {/* 0.9.2: the name the site gives the product (P-168). */}
         <Link className="brand t-heading" to="/" title={productName} data-testid="brand">
-          {productName}
+          <span>{productName}</span>
         </Link>
         <nav aria-label="Main">
           <ul className="bar-pages">
@@ -196,7 +196,11 @@ export function Shell() {
           <NavLink
             className="who-name"
             to="/profile"
-            title={user.display_name ? `${user.display_name}: your profile` : "Your profile"}
+            title={
+              user.display_name
+                ? `${user.display_name} (${user.username}): your profile`
+                : `${user.username}: your profile`
+            }
           >
             {user.username}
           </NavLink>
