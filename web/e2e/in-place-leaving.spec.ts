@@ -228,6 +228,9 @@ test("a press on something beneath an open box is not lost as the box closes", a
     await page.mouse.move(box.x + 10, box.y + box.height / 2);
     await page.mouse.down();
     await page.waitForTimeout(90);
+    // Nothing has moved beneath the pointer, and the box is there until the release.
+    await expect(at.notes.box).toHaveCount(1);
+    expect((await button.boundingBox())?.y).toBe(box.y);
     await page.mouse.up();
   };
   const path = `/locations/${hid}`;

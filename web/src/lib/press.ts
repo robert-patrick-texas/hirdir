@@ -21,9 +21,11 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   const heard = { capture: true, passive: true } as const;
   window.addEventListener("mousedown", () => (down = true), heard);
   // A release is not always told: a text dragged, a menu of the browser, another window.
-  for (const what of ["mouseup", "dragend", "contextmenu", "pointercancel", "keydown", "blur"]) {
+  for (const what of ["mouseup", "dragend", "contextmenu", "pointercancel", "keydown"]) {
     window.addEventListener(what, over, heard);
   }
+  // The window's own: that of a box within it, which a press begins with, is heard here too.
+  window.addEventListener("blur", (event) => event.target === window && over(), heard);
   window.addEventListener("mousemove", (event) => event.buttons === 0 && over(), heard);
 }
 
