@@ -5872,7 +5872,7 @@ change on the page. Refused, the rows stand as they stood, and the refusal is sa
 table: "Record changed.", with Reload, where someone else changed the list, added to it or
 removed a row of it. While a header
 sorts the table the control is off, and Back to its own order turns it on again. A contact's
-number stays on show in Priority. A second move made before the page has read the first is
+number stays on show in Priority, and is typed only where a contact is named. A second move made before the page has read the first is
 sent with the versions that the first was answered with. On Choices, a value's label and Offered
 read as text until Edit is pressed on the row. Save or Cancel closes it.
 
