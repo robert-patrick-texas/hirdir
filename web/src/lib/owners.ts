@@ -51,13 +51,15 @@ export function ownerOptions(owners: readonly Named[]): Option[] {
   return owners.map(ownerOption);
 }
 
-/** The people of an owner as a page lists them: the primary first, then by priority and name. */
+/**
+ * The people of an owner as a page lists them: the primary first, then by priority. Those that
+ * share one stay by name, as the server lists them (P-400).
+ */
 export function membersInOrder(members: readonly OwnerMember[]): OwnerMember[] {
   return [...members].sort(
     (one, other) =>
       Number(other.role === "primary") - Number(one.role === "primary") ||
-      one.priority - other.priority ||
-      one.contact.name.localeCompare(other.contact.name),
+      one.priority - other.priority,
   );
 }
 

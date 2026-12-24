@@ -9,17 +9,18 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
+import { byPriority } from "../lib/arrange";
 import { agreementPath } from "../lib/contracts";
 import { useAction, useRemoved } from "../lib/hooks";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
 import { NO_CONTACT_CHOSEN, WHOLE_NUMBER } from "../lib/words";
+import { useArrange } from "./Arrange";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { Dash } from "./ContractParts";
 import { SelectField, TextField } from "./Field";
-import { PriorityForm } from "./PriorityForm";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
 
@@ -72,9 +73,30 @@ export function ContractContacts(props: ContractContactsProps) {
     account_manager: record.effective.account_managers,
     support_contact: record.effective.support_contacts,
   };
-  const rows: Row[] = CONTACT_ROLES.flatMap(({ value }) =>
-    lists[value].value.map((naming) => ({ role: value, naming, source: lists[value].source })),
-  );
+  // 0.9.34: those of its own are put in order here, those of its agreement there (P-400).
+  const arrange = useArrange<Naming>({
+    lists: CONTACT_ROLES.map(({ value }) => ({
+      key: value,
+      rows: lists[value].source === "own" ? lists[value].value : [],
+    })),
+    name: (naming) => `${naming.contact.name} as ${roleOne(naming.role)}`,
+    number: (naming) => naming.priority,
+    send: (key, order) => {
+      const path = { hid: record.hid };
+      const role = key === "account_manager" ? "account_manager" : "support_contact";
+      const body = { role, rows: order.map(byPriority) } as const;
+      return of === "agreement"
+        ? api.request("post", "/api/v1/agreements/{hid}/contacts/order", { path, body })
+        : api.request("post", "/api/v1/contracts/{hid}/contacts/order", { path, body });
+    },
+    reload: onReload,
+  });
+  const rows: Row[] = CONTACT_ROLES.flatMap(({ value }) => {
+    const { source } = lists[value];
+    const namings =
+      source === "own" ? arrange.rows.filter((one) => one.role === value) : lists[value].value;
+    return namings.map((naming) => ({ role: value, naming, source }));
+  });
   // By role and priority at first, as the server lists them, until a header is pressed.
   const sorting = useSorting(rows, {
     role: (row) => roleOne(row.role),
@@ -86,6 +108,7 @@ export function ContractContacts(props: ContractContactsProps) {
     source: (row) => row.source,
   });
   const open = mayEdit && record.record_status !== "retired";
+  const sorted = sorting.state !== null;
 
   async function remove(naming: Naming) {
     const who = naming.contact.name;
@@ -99,14 +122,6 @@ export function ContractContacts(props: ContractContactsProps) {
           }),
     );
     if (result.ok) onChanged(`${who} is no longer ${roleOne(naming.role)} of ${name}.`);
-  }
-
-  function setPriority(link: string, version: number, priority: number) {
-    const body = { row_version: version, priority };
-    const path = { hid: record.hid, link_hid: link };
-    return of === "agreement"
-      ? api.request("patch", "/api/v1/agreements/{hid}/contacts/{link_hid}", { path, body })
-      : api.request("patch", "/api/v1/contracts/{hid}/contacts/{link_hid}", { path, body });
   }
 
   return (
@@ -128,6 +143,7 @@ export function ContractContacts(props: ContractContactsProps) {
       </ul>
       <Problem error={removing.error} />
       <Problem error={removed.error} />
+      {open && arrange.notice(sorting)}
       {rows.length > 0 && (
         <div className="scroll">
           <table data-testid="contacts-in-force">
@@ -137,6 +153,7 @@ export function ContractContacts(props: ContractContactsProps) {
             </caption>
             <thead>
               <tr>
+                {open && <th scope="col">Order</th>}
                 <SortTh sort={sorting} column="role">
                   Role
                 </SortTh>
@@ -171,8 +188,9 @@ export function ContractContacts(props: ContractContactsProps) {
                     data-role={role}
                     data-contact={contact.name}
                     data-source={source}
-                    className={inherited ? "inherited" : undefined}
+                    className={inherited ? "inherited" : arrange.className(naming)}
                   >
+                    {open && <td>{!inherited && arrange.control(naming, sorted)}</td>}
                     <td>{roleOne(role)}</td>
                     <th scope="row">
                       <Link
@@ -220,32 +238,20 @@ export function ContractContacts(props: ContractContactsProps) {
                         {inherited ? (
                           <span className="muted">Changed on the agreement</span>
                         ) : (
-                          <>
-                            <PriorityForm
-                              what={`${contact.name} as ${roleOne(role)}`}
-                              naming={naming}
-                              save={(priority, version) =>
-                                setPriority(naming.hid, version, priority)
-                              }
-                              onChanged={onChanged}
-                              onReload={onReload}
-                              onRemoved={removed.heard}
-                            />
-                            <ConfirmButton
-                              label="Remove"
-                              title={`Remove ${contact.name} as ${roleOne(role)} of ${name}?`}
-                              confirmLabel="Remove the naming"
-                              onConfirm={() => remove(naming)}
-                              disabled={removing.busy}
-                            >
-                              <p>
-                                The contact record itself stays.
-                                {of === "contract" && agreement
-                                  ? ` If ${name} names nobody else in this role, it takes those of ${agreement.name} again.`
-                                  : ""}
-                              </p>
-                            </ConfirmButton>
-                          </>
+                          <ConfirmButton
+                            label="Remove"
+                            title={`Remove ${contact.name} as ${roleOne(role)} of ${name}?`}
+                            confirmLabel="Remove the naming"
+                            onConfirm={() => remove(naming)}
+                            disabled={removing.busy}
+                          >
+                            <p>
+                              The contact record itself stays.
+                              {of === "contract" && agreement
+                                ? ` If ${name} names nobody else in this role, it takes those of ${agreement.name} again.`
+                                : ""}
+                            </p>
+                          </ConfirmButton>
                         )}
                       </td>
                     )}

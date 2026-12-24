@@ -16,6 +16,7 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
+import { byPriority } from "../lib/arrange";
 import { plural } from "../lib/format";
 import { useAction, useHeld, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
 import {
@@ -61,10 +62,12 @@ import { fieldErrors } from "../lib/problems";
 import type { SortColumns } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
 import { LOADING, retireWhat, saved, WHOLE_NUMBER } from "../lib/words";
+import { useArrange } from "./Arrange";
 import { CircuitsHere } from "./CircuitConnections";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckField, SelectField, TextField } from "./Field";
 import { InOtherSystems } from "./InOtherSystems";
+import { ListInPlace, TextInPlace } from "./InPlace";
 import { Links } from "./Links";
 import {
   InForce,
@@ -75,7 +78,6 @@ import {
   type To,
 } from "./PlaceInForce";
 import { MakeActive, PlannedHere, usePlanned } from "./PlacePlanned";
-import { PriorityForm } from "./PriorityForm";
 import { Notice, Problem } from "./Problem";
 import { ChangedMeanwhile, CreateForm, EditForm } from "./RecordForm";
 import { References } from "./References";
@@ -359,7 +361,16 @@ export function PlaceDetail(props: PlaceDetailProps) {
                   </button>
                 ))}
             </p>
-            <PlaceFacts place={record} choices={choices} to={to} />
+            <PlaceFacts
+              level={level}
+              place={record}
+              choices={choices}
+              kinds={lists.kinds}
+              mayEdit={editable}
+              to={to}
+              reload={reload}
+              onTreeChanged={onTreeChanged}
+            />
             {/*
               0.9.5: what is in force here, its contacts first, before its files and links,
               so that whom to call stands above them, not under the files and their form
@@ -418,6 +429,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
               mayEdit={editable}
               turn={turn}
               onChanged={(text) => changed(text, false)}
+              onReload={reload}
             />
             <PlannedHere level={level} place={record} planned={planned} />
             {/* 0.8.0: the circuits that have a side here, or within (P-147). */}
@@ -498,9 +510,26 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** What the place itself holds: what it is in, its own fields and its tags. */
-function PlaceFacts(props: { place: Place; choices: readonly Choice[] | undefined; to: To }) {
-  const { place, choices, to } = props;
+/**
+ * What the place itself holds: what it is in, its own fields and its tags. 0.9.34: its notes
+ * and the kind of a location are changed where they stand (P-401).
+ */
+function PlaceFacts(props: {
+  level: Level;
+  place: Place;
+  choices: readonly Choice[] | undefined;
+  /** The kinds a location may be, as its form offers them. */
+  kinds: readonly Option[];
+  mayEdit: boolean;
+  to: To;
+  /** Read the place again. */
+  reload: () => void;
+  /** The tree shows the kind of a location too. */
+  onTreeChanged: () => void;
+}) {
+  const { level, place, choices, kinds, mayEdit, to, reload, onTreeChanged } = props;
+  const change = (field: string) => (value: string | null, version: number) =>
+    patchPlace(level, place.hid, { row_version: version, [field]: value });
   const street = isRegion(place) ? [] : addressLines(addressOf(place));
   const coordinates = !isRegion(place) && place.latitude && place.longitude;
   return (
@@ -531,7 +560,25 @@ function PlaceFacts(props: { place: Place; choices: readonly Choice[] | undefine
               <span className="muted">None: directly in the site</span>
             )}
           </Fact>
-          <Fact label="Kind">{choiceLabel(choices, LOCATION_KIND_LIST, place.kind)}</Fact>
+          <Fact label="Kind">
+            {mayEdit ? (
+              <ListInPlace
+                key={place.hid}
+                label={`Kind of ${place.name}`}
+                name="kind"
+                value={place.kind ?? ""}
+                options={[{ value: "", label: "Not said" }, ...kinds]}
+                record={place}
+                save={change("kind")}
+                reload={() => {
+                  reload();
+                  onTreeChanged();
+                }}
+              />
+            ) : (
+              choiceLabel(choices, LOCATION_KIND_LIST, place.kind)
+            )}
+          </Fact>
         </>
       )}
       <Fact label="Code">{place.code}</Fact>
@@ -586,7 +633,23 @@ function PlaceFacts(props: { place: Place; choices: readonly Choice[] | undefine
           )}
         </Fact>
       )}
-      <Fact label="Notes">{place.notes}</Fact>
+      <Fact label="Notes">
+        {mayEdit ? (
+          <TextInPlace
+            key={place.hid}
+            label={`Notes of ${place.name}`}
+            name="notes"
+            value={place.notes ?? ""}
+            record={place}
+            save={change("notes")}
+            reload={reload}
+            maxLength={10000}
+            lines
+          />
+        ) : (
+          place.notes && <span className="in-place-text">{place.notes}</span>
+        )}
+      </Fact>
       <Fact label="Tags">
         <span data-testid="place-tags">{place.tags.join(", ")}</span>
       </Fact>
@@ -632,6 +695,8 @@ interface AssignedHereProps {
   mayEdit: boolean;
   turn: number;
   onChanged: (text: string) => void;
+  /** Read the place again, with what it has in force, after its contacts are put in order. */
+  onReload: () => void;
 }
 
 /**
@@ -646,11 +711,18 @@ interface OwnRow {
   stop: boolean;
 }
 
-function ownRows(roles: readonly OwnRole[]): OwnRow[] {
+/** The rows by role, those of a role in the order they are arranged in. */
+function ownRows(roles: readonly OwnRole[], arranged: readonly Assignment[]): OwnRow[] {
   return roles.flatMap((role) => [
-    ...role.assigned.map((assignment) => ({ role, assignment, stop: false })),
+    ...arranged
+      .filter((assignment) => assignment.role === role.role)
+      .map((assignment) => ({ role, assignment, stop: false })),
     ...(role.stop ? [{ role, assignment: role.stop, stop: true }] : []),
   ]);
+}
+
+function roleName(roles: readonly OwnRole[], role: string): string {
+  return roles.find((one) => one.role === role)?.label ?? role;
 }
 
 // A role with nobody in it has no contact and no priority to sort by: it comes last.
@@ -661,11 +733,12 @@ const OWN_COLUMNS: SortColumns<OwnRow> = {
 };
 
 /**
- * The contacts assigned to the place itself, by role: add one, change its priority,
- * remove it, or say that the place has nobody in a role and that nothing further up is
+ * The contacts assigned to the place itself, by role: add one, put them in order (P-400),
+ * remove one, or say that the place has nobody in a role and that nothing further up is
  * to be looked at.
  */
-function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: AssignedHereProps) {
+function AssignedHere(props: AssignedHereProps) {
+  const { level, place, choices, mayEdit, turn, onChanged, onReload } = props;
   const field = ASSIGNED_TO[level];
   const assignments = useLoad(`assignments ${level} ${place.hid}`, (signal) =>
     api.request("get", "/api/v1/contact-assignments", {
@@ -680,8 +753,20 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
   const removing = useAction(undefined, undefined, removed.heard);
   const roles = ownRoles(assignments.data?.items ?? [], choices);
   const any = roles.some((role) => role.assigned.length > 0 || role.stop !== null);
+  const arrange = useArrange<Assignment>({
+    lists: roles.map((role) => ({ key: role.role, rows: role.assigned })),
+    name: (assignment) =>
+      `${assignment.contact?.name ?? "The contact"} as ${roleName(roles, assignment.role)}`,
+    number: (assignment) => assignment.priority,
+    send: (role, rows) =>
+      api.request("post", "/api/v1/contact-assignments/order", {
+        body: { [field]: place.hid, role, rows: rows.map(byPriority) },
+      }),
+    reload: onReload,
+  });
   // By role and priority at first, as they come, until a header is pressed.
-  const sorting = useSorting(ownRows(roles), OWN_COLUMNS);
+  const sorting = useSorting(ownRows(roles, arrange.rows), OWN_COLUMNS);
+  const sorted = sorting.state !== null;
 
   async function remove(assignment: Assignment, done: string) {
     const result = await removing.run(() =>
@@ -700,6 +785,7 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
       <Problem error={assignments.error} />
       <Problem error={removing.error} />
       <Problem error={removed.error} />
+      {mayEdit && arrange.notice(sorting)}
       {assignments.loading && !assignments.data && <UnderWay words={LOADING} />}
       {assignments.data && !any && <p className="muted">No contact assigned here.</p>}
       {any && (
@@ -710,6 +796,7 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
             </caption>
             <thead>
               <tr>
+                {mayEdit && <th scope="col">Order</th>}
                 <SortTh sort={sorting} column="role">
                   Role
                 </SortTh>
@@ -727,6 +814,7 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                 if (stop) {
                   return (
                     <tr key={assignment.hid} data-role={role.role} data-stop="true">
+                      {mayEdit && <td />}
                       <th scope="row">{role.label}</th>
                       <td colSpan={2}>None here, and nothing further up is looked at</td>
                       {mayEdit && (
@@ -751,7 +839,13 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                 }
                 const name = assignment.contact?.name ?? "the contact";
                 return (
-                  <tr key={assignment.hid} data-role={role.role} data-assignment={assignment.hid}>
+                  <tr
+                    key={assignment.hid}
+                    data-role={role.role}
+                    data-assignment={assignment.hid}
+                    className={arrange.className(assignment)}
+                  >
+                    {mayEdit && <td>{arrange.control(assignment, sorted)}</td>}
                     <th scope="row">{role.label}</th>
                     <td>
                       {assignment.contact ? (
@@ -775,19 +869,6 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                     <td data-testid="priority">{assignment.priority}</td>
                     {mayEdit && (
                       <td className="row-actions">
-                        <PriorityForm
-                          what={`${name} as ${role.label}`}
-                          naming={assignment}
-                          save={(priority, version) =>
-                            api.request("patch", "/api/v1/contact-assignments/{hid}", {
-                              path: { hid: assignment.hid },
-                              body: { row_version: version, priority },
-                            })
-                          }
-                          onChanged={onChanged}
-                          onReload={assignments.reload}
-                          onRemoved={removed.heard}
-                        />
                         <ConfirmButton
                           label="Remove"
                           title={`Remove ${name} as ${role.label} contact of ${place.name}?`}

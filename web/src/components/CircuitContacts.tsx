@@ -10,6 +10,7 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
+import { byPriority } from "../lib/arrange";
 import {
   CARRIER_CONTACT_ROLES,
   type CarrierContacts,
@@ -33,11 +34,11 @@ import { choiceLabel, choiceOptions, optionLabel, RECORD_STATUSES } from "../lib
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
 import { NO_CONTACT_CHOSEN, removeFrom, WHOLE_NUMBER } from "../lib/words";
+import { type OrderedList, useArrange } from "./Arrange";
 import { Dash } from "./CircuitParts";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { SelectField, TextField } from "./Field";
-import { PriorityForm } from "./PriorityForm";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
 
@@ -349,6 +350,16 @@ function namingRole(
     : choiceLabel(choices, CONTACT_ROLE_LIST, naming.role);
 }
 
+/** The namings by role, and by side, each list in the order the server has it. */
+function byRole<T>(namings: readonly T[], keyOf: (naming: T) => string): OrderedList<T>[] {
+  const lists = new Map<string, T[]>();
+  for (const naming of namings) {
+    const key = keyOf(naming);
+    lists.set(key, [...(lists.get(key) ?? []), naming]);
+  }
+  return [...lists].map(([key, rows]) => ({ key, rows }));
+}
+
 /** Where a naming stands: with the carrier's, or among the site contacts of a side. */
 function namingWhere(side: Side | null): string {
   return side === null ? "The carrier's" : `Site, ${sideLabel(side)}`;
@@ -361,7 +372,27 @@ function OwnNamings(props: CircuitContactsProps) {
   // the circuit is read again, so that the row goes (P-386).
   const removed = useRemoved(onReload);
   const removing = useAction(undefined, undefined, removed.heard);
-  const namings = circuit.contacts ?? [];
+  const arrange = useArrange<Naming>({
+    lists: byRole(circuit.contacts ?? [], (naming) => `${naming.side ?? ""} ${naming.role}`),
+    name: (naming) => {
+      const as = `${naming.contact.name} as ${namingRole(naming, choices).toLowerCase()}`;
+      return naming.side === null ? as : `${as}, ${sideLabel(naming.side)}`;
+    },
+    number: (naming) => naming.priority,
+    send: (key, rows) => {
+      const [side, role = ""] = key.split(" ");
+      return api.request("post", "/api/v1/circuits/{hid}/contacts/order", {
+        path: { hid: circuit.hid },
+        body: {
+          side: side === "a" || side === "z" ? side : null,
+          role,
+          rows: rows.map(byPriority),
+        },
+      });
+    },
+    reload: onReload,
+  });
+  const namings = arrange.rows;
   const sorting = useSorting(namings, {
     where: (naming) => namingWhere(naming.side),
     role: (naming) => namingRole(naming, choices),
@@ -392,6 +423,7 @@ function OwnNamings(props: CircuitContactsProps) {
       </p>
       <Problem error={removing.error} />
       <Problem error={removed.error} />
+      {mayEdit && arrange.notice(sorting)}
       {namings.length === 0 ? (
         <p className="muted">It names nobody of its own.</p>
       ) : (
@@ -402,6 +434,7 @@ function OwnNamings(props: CircuitContactsProps) {
             </caption>
             <thead>
               <tr>
+                {mayEdit && <th scope="col">Order</th>}
                 <SortTh sort={sorting} column="where">
                   For
                 </SortTh>
@@ -424,7 +457,9 @@ function OwnNamings(props: CircuitContactsProps) {
                   data-contact={naming.contact.name}
                   data-side={naming.side ?? ""}
                   data-role={naming.role}
+                  className={arrange.className(naming)}
                 >
+                  {mayEdit && <td>{arrange.control(naming, sorting.state !== null)}</td>}
                   <td>{namingWhere(naming.side)}</td>
                   <td>{namingRole(naming, choices)}</td>
                   <th scope="row">
@@ -440,19 +475,6 @@ function OwnNamings(props: CircuitContactsProps) {
                   <td className="number">{naming.priority}</td>
                   {mayEdit && (
                     <td className="row-actions">
-                      <PriorityForm
-                        what={`${naming.contact.name} as ${namingRole(naming, choices).toLowerCase()}`}
-                        naming={naming}
-                        save={(priority, version) =>
-                          api.request("patch", "/api/v1/circuits/{hid}/contacts/{link_hid}", {
-                            path: { hid: circuit.hid, link_hid: naming.hid },
-                            body: { row_version: version, priority },
-                          })
-                        }
-                        onChanged={onChanged}
-                        onReload={onReload}
-                        onRemoved={removed.heard}
-                      />
                       <ConfirmButton
                         label="Remove"
                         title={removeFrom(naming.contact.name, circuit.name)}
@@ -619,7 +641,21 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
   // the vendor is read again, so that the row goes (P-386).
   const removed = useRemoved(onReload);
   const removing = useAction(undefined, undefined, removed.heard);
-  const sorting = useSorting(vendor.contacts, {
+  const arrange = useArrange<VendorNaming>({
+    lists: byRole(vendor.contacts, (naming) => naming.role),
+    name: (naming) => `${naming.contact.name} as ${carrierRoleOne(naming.role)}`,
+    number: (naming) => naming.priority,
+    send: (key, rows) =>
+      api.request("post", "/api/v1/vendors/{hid}/contacts/order", {
+        path: { hid: vendor.hid },
+        body: {
+          role: key === "account_manager" ? "account_manager" : "support_contact",
+          rows: rows.map(byPriority),
+        },
+      }),
+    reload: onReload,
+  });
+  const sorting = useSorting(arrange.rows, {
     role: (naming) => carrierRoleOne(naming.role),
     contact: (naming) => naming.contact.name,
     organization: (naming) => naming.contact.organization,
@@ -651,6 +687,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
       </p>
       <Problem error={removing.error} />
       <Problem error={removed.error} />
+      {mayEdit && arrange.notice(sorting)}
       {vendor.contacts.length === 0 ? (
         <p className="muted">Nobody named.</p>
       ) : (
@@ -659,6 +696,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
             <caption className="visually-hidden">The contacts {vendor.name} names</caption>
             <thead>
               <tr>
+                {mayEdit && <th scope="col">Order</th>}
                 <SortTh sort={sorting} column="role">
                   Role
                 </SortTh>
@@ -682,25 +720,18 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
             </thead>
             <tbody>
               {sorting.rows.map((naming) => (
-                <tr key={naming.hid} data-role={naming.role} data-contact={naming.contact.name}>
+                <tr
+                  key={naming.hid}
+                  data-role={naming.role}
+                  data-contact={naming.contact.name}
+                  className={arrange.className(naming)}
+                >
+                  {mayEdit && <td>{arrange.control(naming, sorting.state !== null)}</td>}
                   <td>{carrierRoleOne(naming.role)}</td>
                   <ContactCells contact={naming.contact} inherited={false} />
                   <td className="number">{naming.priority}</td>
                   {mayEdit && (
                     <td className="row-actions">
-                      <PriorityForm
-                        what={`${naming.contact.name} as ${carrierRoleOne(naming.role)}`}
-                        naming={naming}
-                        save={(priority, version) =>
-                          api.request("patch", "/api/v1/vendors/{hid}/contacts/{link_hid}", {
-                            path: { hid: vendor.hid, link_hid: naming.hid },
-                            body: { row_version: version, priority },
-                          })
-                        }
-                        onChanged={onChanged}
-                        onReload={onReload}
-                        onRemoved={removed.heard}
-                      />
                       <ConfirmButton
                         label="Remove"
                         title={`Remove ${naming.contact.name} as ${carrierRoleOne(naming.role)} of ${vendor.name}?`}

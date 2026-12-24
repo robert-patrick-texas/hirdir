@@ -836,6 +836,134 @@ table.wrap-heads thead th {
   overflow-wrap: anywhere;
 }
 
+/* --- a list that people put in order (0.9.34, P-400) --------------------------------- */
+
+.arrange {
+  display: inline-flex;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.arrange button {
+  width: 1.9rem;
+  height: 1.8rem;
+  padding: 0;
+  line-height: 1;
+}
+
+/* A finger that drags the handle moves the row, and does not scroll the page. */
+.arrange .arrange-handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.arrange .arrange-handle:disabled {
+  cursor: not-allowed;
+}
+
+tr.arrange-lifted {
+  outline: 2px solid var(--action);
+  outline-offset: -2px;
+}
+
+/* Where the row that is dragged goes: a line over the row, or under it. */
+tr.arrange-above > * {
+  box-shadow: inset 0 3px 0 var(--action);
+}
+
+tr.arrange-below > * {
+  box-shadow: inset 0 -3px 0 var(--action);
+}
+
+.arrange-place {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-start;
+}
+
+.arrange-place .field {
+  flex: 0 0 auto;
+  max-width: 9rem;
+}
+
+.arrange-place input {
+  width: 5rem;
+}
+
+/* --- a value changed where it stands (0.9.34, P-401) ---------------------------------- */
+
+/* It reads as its text, with a pencil after it that says that it can be changed. */
+.in-place {
+  max-width: 100%;
+  padding: 0 0.15rem;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.in-place::after {
+  content: "✎" / "";
+  margin-left: 0.4rem;
+  color: var(--ink-muted);
+}
+
+.in-place:hover,
+.in-place:focus-visible {
+  border-bottom-color: var(--edge-control);
+  background: none;
+}
+
+/* Notes keep the lines they were typed in. */
+.in-place-text {
+  white-space: pre-line;
+}
+
+.in-place-box {
+  position: relative;
+  max-width: 34rem;
+}
+
+.in-place-box :is(input, textarea) {
+  width: 100%;
+}
+
+.in-place-box .hint {
+  margin: 0.15rem 0 0;
+}
+
+.in-place-list {
+  position: absolute;
+  z-index: 5;
+  top: 2.2rem;
+  left: 0;
+  min-width: 100%;
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: 0.25rem;
+}
+
+.in-place-list[hidden] {
+  display: none;
+}
+
+.in-place-list [role="option"] {
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.in-place-list [role="option"]:is([aria-selected="true"], :hover) {
+  background: var(--fill-selected);
+}
+
+.in-place-said:not(:empty) {
+  margin-left: 0.5rem;
+  color: var(--ink-good);
+}
+
 .cell-form {
   display: flex;
   gap: 0.5rem;

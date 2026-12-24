@@ -1,8 +1,9 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import type { ApiError } from "../api/client";
 import { useAuth } from "../auth";
+import { useArrange } from "../components/Arrange";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { CheckField, SelectField, TextField } from "../components/Field";
 import { Notice, Problem } from "../components/Problem";
@@ -10,18 +11,11 @@ import { ChangedMeanwhile } from "../components/RecordForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
-import {
-  sendFor,
-  toApiError,
-  useAction,
-  useHeld,
-  useLoad,
-  useRemoved,
-  useTitle,
-} from "../lib/hooks";
+import { bySort } from "../lib/arrange";
+import { useAction, useHeld, useLoad, useRemoved, useTitle } from "../lib/hooks";
+import { keyboardLost } from "../lib/keyboard";
 import { CHOICE_LISTS, optionLabel } from "../lib/options";
 import type { Option } from "../lib/patch";
-import { reordered } from "../lib/reorder";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
 import { LOADING, saved } from "../lib/words";
@@ -118,71 +112,25 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
   // 0.9.27: a value that someone else removed meanwhile is said above the table, and the
   // list is read again, so that its row goes (P-386).
   const removed = useRemoved(choices.reload);
-  // 0.9.27: one action for the rows, which takes the version of the value pressed: its stale
-  // refusal stands in its row (P-386 (2)).
-  const action = useAction(
-    (hid) => rows.find((one) => one.hid === hid)?.row_version,
-    undefined,
-    removed.heard,
-  );
-  const sorting = useSorting(rows, {
+  const action = useAction(undefined, undefined, removed.heard);
+  // 0.9.34: the list is put in order whole, in one request (P-400).
+  const arrange = useArrange<Choice>({
+    lists: [{ key: list, rows }],
+    name: (choice) => choice.value,
+    number: (choice) => choice.sort,
+    send: (_, order) =>
+      api.request("post", "/api/v1/choices/order", { body: { list, rows: order.map(bySort) } }),
+    reload: choices.reload,
+  });
+  const sorting = useSorting(arrange.rows, {
     value: (choice) => choice.value,
     label: (choice) => choice.label,
     offered: (choice) => choice.active,
   });
-  // The list has an order of its own, and Up and Down move a value in that order: the
-  // place of a value is its place in the list, not in the table as a header has sorted it.
-  const places = new Map(rows.map((choice, place) => [choice.hid, place]));
-  const sorted = sorting.state !== null;
 
   function changed(text: string) {
     setDone(text);
     choices.reload();
-  }
-
-  /** Move one value a place up or down, by giving the list an order with room in it. */
-  async function move(choice: Choice, by: -1 | 1) {
-    // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
-    // it keeps it when refused; a press meanwhile is not sent, and says so (P-386 (5)).
-    setDone("");
-    const changes = reordered(rows, choice.hid, by).map(({ hid, row_version, sort }) => ({
-      row: { version: row_version, hid },
-      sort,
-    }));
-    const gone: string[] = [];
-    const result = await action.run(
-      async () => {
-        // Each value is named as it is sent: a stale refusal is of that value, which may not
-        // be the value moved, as that keeps its place number where it has the new one already.
-        for (const { row, sort } of changes) {
-          try {
-            await sendFor(row, () =>
-              api.request("patch", "/api/v1/choices/{hid}", {
-                path: { hid: row.hid },
-                body: { row_version: row.version, sort },
-              }),
-            );
-          } catch (thrown) {
-            // 0.9.33: another value that someone else removed needs no place: the value moves
-            // without it, and is not said to be removed itself (P-397).
-            if (row.hid === choice.hid || toApiError(thrown).status !== 404) throw thrown;
-            gone.push(rows.find((one) => one.hid === row.hid)?.value ?? "");
-          }
-        }
-      },
-      { version: choice.row_version, hid: choice.hid },
-      changes.map((change) => change.row),
-    );
-    if (!result.ok) return;
-    // 0.9.27: read again once the value has moved. A refusal stays to be read, as of any
-    // other button: a stale one offers Reload, and the list read at once would take it away
-    // (P-386 (2)).
-    choices.reload();
-    setDone(
-      [`${choice.value} moved.`, ...gone.map((value) => `Someone else removed ${value}.`)].join(
-        " ",
-      ),
-    );
   }
 
   async function remove(choice: Choice) {
@@ -205,18 +153,11 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
       )}
 
       <Problem error={choices.error} />
-      {/* A removal's refusal: it sends no version. */}
-      <Problem error={action.refusal(null)} />
+      <Problem error={action.error} />
       <Problem error={removed.error} />
       <Notice text={done} />
       {choices.loading && !choices.data && <UnderWay words={LOADING} />}
-      {choices.data && sorted && (
-        <p className="actions">
-          <button type="button" onClick={sorting.reset}>
-            Back to their own order
-          </button>
-        </p>
-      )}
+      {mayEdit && arrange.notice(sorting)}
       {choices.data && (
         <div className="scroll">
           <table>
@@ -225,6 +166,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
             </caption>
             <thead>
               <tr>
+                {mayEdit && <th scope="col">Order</th>}
                 <SortTh sort={sorting} column="value">
                   Value
                 </SortTh>
@@ -242,63 +184,43 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
               </tr>
             </thead>
             <tbody>
-              {sorting.rows.map((choice) => (
-                <tr key={choice.hid} className={choice.active ? undefined : "dim"}>
-                  <th scope="row" className="mono">
-                    {choice.value}
-                  </th>
-                  {mayEdit ? (
-                    <ChoiceRow
-                      key={choice.hid}
-                      choice={choice}
-                      onChanged={changed}
-                      onReload={choices.reload}
-                      onRemoved={removed.heard}
-                    />
-                  ) : (
-                    <>
-                      <td>{choice.label}</td>
-                      <td>{choice.active ? "Yes" : "No"}</td>
-                    </>
-                  )}
-                  {mayEdit && (
-                    <td className="row-actions">
-                      <button
-                        type="button"
-                        disabled={sorted || places.get(choice.hid) === 0}
-                        onClick={() => move(choice, -1)}
-                        aria-label={`Move ${choice.value} up`}
-                      >
-                        Up
-                      </button>
-                      <button
-                        type="button"
-                        disabled={sorted || places.get(choice.hid) === rows.length - 1}
-                        onClick={() => move(choice, 1)}
-                        aria-label={`Move ${choice.value} down`}
-                      >
-                        Down
-                      </button>
-                      <ConfirmButton
-                        label="Remove"
-                        title={`Remove ${choice.value}?`}
-                        confirmLabel="Remove value"
-                        onConfirm={() => remove(choice)}
-                        disabled={action.busy}
-                      >
-                        <p>
-                          The server refuses to remove a value that a record still holds. Stop
-                          offering it instead.
-                        </p>
-                      </ConfirmButton>
-                      <Problem error={action.refusal(choice.hid)} onReload={choices.reload} />
-                    </td>
-                  )}
-                </tr>
-              ))}
+              {sorting.rows.map((choice) =>
+                mayEdit ? (
+                  <ChoiceRow
+                    key={choice.hid}
+                    choice={choice}
+                    className={arrange.className(choice)}
+                    order={arrange.control(choice, sorting.state !== null)}
+                    onChanged={changed}
+                    onReload={choices.reload}
+                    onRemoved={removed.heard}
+                  >
+                    <ConfirmButton
+                      label="Remove"
+                      title={`Remove ${choice.value}?`}
+                      confirmLabel="Remove value"
+                      onConfirm={() => remove(choice)}
+                      disabled={action.busy}
+                    >
+                      <p>
+                        The server refuses to remove a value that a record still holds. Stop
+                        offering it instead.
+                      </p>
+                    </ConfirmButton>
+                  </ChoiceRow>
+                ) : (
+                  <tr key={choice.hid} className={choice.active ? undefined : "dim"}>
+                    <th scope="row" className="mono">
+                      {choice.value}
+                    </th>
+                    <td>{choice.label}</td>
+                    <td>{choice.active ? "Yes" : "No"}</td>
+                  </tr>
+                ),
+              )}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={mayEdit ? 4 : 3} className="muted">
+                  <td colSpan={mayEdit ? 5 : 3} className="muted">
                     No value in this list.
                   </td>
                 </tr>
@@ -321,30 +243,62 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
 
 interface ChoiceRowProps {
   choice: Choice;
+  className: string;
+  /** The control that moves the value in its list. */
+  order: ReactNode;
   onChanged: (text: string) => void;
   onReload: () => void;
   /** The value was removed meanwhile: its table says so. */
   onRemoved: (error: ApiError) => void;
+  /** The buttons after Edit. */
+  children: ReactNode;
 }
 
 /**
- * The cells of one value that can be changed: its label, and whether it is offered.
+ * One value of a list: its label, and whether it is offered. 0.9.34: they read as text until
+ * Edit is pressed, and Save or Cancel closes the boxes (P-400).
  *
  * 0.9.27: keyed by the value alone, the row keeps what was typed while the list is read
- * again, and is sent with the value's version. What is typed or ticked follows the value
+ * again, and is sent with the value's version. What is typed or selected follows the value
  * read again until it is changed here, and says so where somebody else changed it
  * meanwhile. Reload drops it (P-386).
  */
-function ChoiceRow({ choice, onChanged, onReload, onRemoved }: ChoiceRowProps) {
+function ChoiceRow(props: ChoiceRowProps) {
+  const { choice, className, order, onChanged, onReload, onRemoved, children } = props;
   const [label, setLabel, undoLabel, labelMeanwhile] = useHeld(choice.label, choice.label);
   const [active, setActive, undoActive, activeMeanwhile] = useHeld(
     choice.active,
     choice.active ? "Yes" : "No",
   );
+  const [editing, setEditing] = useState(false);
   const action = useAction(choice.row_version, choice.hid, onRemoved);
   const dirty = label.trim() !== choice.label || active !== choice.active;
+  const box = useRef<HTMLInputElement>(null);
+  const edit = useRef<HTMLButtonElement>(null);
+  // The keyboard goes into the box as Edit opens it, and back to Edit as it closes.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (editing) box.current?.focus();
+    else if (opened.current && keyboardLost()) edit.current?.focus({ preventScroll: true });
+    opened.current = editing;
+  }, [editing]);
+
+  function undo() {
+    undoLabel();
+    undoActive();
+  }
+
+  function close() {
+    undo();
+    action.clear();
+    setEditing(false);
+  }
 
   async function save() {
+    if (!dirty) {
+      close();
+      return;
+    }
     // Only what changed is sent, with the version this row was read at.
     const body: Schemas["ChoicePatch"] = { row_version: choice.row_version };
     if (label.trim() !== choice.label) body.label = label.trim();
@@ -353,57 +307,91 @@ function ChoiceRow({ choice, onChanged, onReload, onRemoved }: ChoiceRowProps) {
       api.request("patch", "/api/v1/choices/{hid}", { path: { hid: choice.hid }, body }),
     );
     if (!result.ok) return;
-    // The label is held as it was sent, which the value read again has: no change made
-    // meanwhile by somebody else.
-    setLabel(label.trim());
+    close();
     onChanged(saved(choice.value));
   }
 
+  const reads = [choice.active ? "" : "dim", className].filter(Boolean).join(" ");
   return (
-    <>
-      <td>
-        <Problem
-          error={action.error}
-          shown={["label", "active"]}
-          onReload={() => {
-            undoLabel();
-            undoActive();
-            onReload();
-          }}
-        />
-        <ChangedMeanwhile
-          told={[
-            [`Label of ${choice.value}`, labelMeanwhile],
-            [`Offer ${choice.value}`, activeMeanwhile],
-          ]}
-        />
-        <div className="cell-form">
-          <TextField
-            label={`Label of ${choice.value}`}
-            name={`label-${choice.hid}`}
-            value={label}
-            onChange={setLabel}
-            maxLength={100}
-            autoComplete="off"
-            error={action.error?.fields.label}
-            hint={labelMeanwhile}
-          />
-          <button type="button" onClick={save} disabled={action.busy || !dirty}>
-            Save
+    <tr className={reads || undefined}>
+      <td>{order}</td>
+      <th scope="row" className="mono">
+        {choice.value}
+      </th>
+      {editing ? (
+        <>
+          <td>
+            <Problem
+              error={action.error}
+              shown={["label", "active"]}
+              onReload={() => {
+                undo();
+                onReload();
+              }}
+            />
+            <ChangedMeanwhile
+              told={[
+                [`Label of ${choice.value}`, labelMeanwhile],
+                [`Offer ${choice.value}`, activeMeanwhile],
+              ]}
+            />
+            <TextField
+              label={`Label of ${choice.value}`}
+              name={`label-${choice.hid}`}
+              value={label}
+              onChange={setLabel}
+              maxLength={100}
+              autoComplete="off"
+              inputRef={box}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Enter") void save();
+                if (event.key === "Escape") close();
+              }}
+              error={action.error?.fields.label}
+              hint={labelMeanwhile}
+            />
+          </td>
+          <td>
+            <CheckField
+              label={`Offer ${choice.value}`}
+              name={`active-${choice.hid}`}
+              checked={active}
+              onChange={setActive}
+              error={action.error?.fields.active}
+              hint={activeMeanwhile}
+            />
+          </td>
+        </>
+      ) : (
+        <>
+          <td>{choice.label}</td>
+          <td>{choice.active ? "Yes" : "No"}</td>
+        </>
+      )}
+      <td className="row-actions">
+        {editing ? (
+          <>
+            <button type="button" onClick={save} disabled={!dirty}>
+              Save
+            </button>
+            <button type="button" onClick={close}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            ref={edit}
+            onClick={() => setEditing(true)}
+            aria-label={`Edit ${choice.value}`}
+          >
+            Edit
           </button>
-        </div>
+        )}
+        {children}
       </td>
-      <td>
-        <CheckField
-          label={`Offer ${choice.value}`}
-          name={`active-${choice.hid}`}
-          checked={active}
-          onChange={setActive}
-          error={action.error?.fields.active}
-          hint={activeMeanwhile}
-        />
-      </td>
-    </>
+    </tr>
   );
 }
 

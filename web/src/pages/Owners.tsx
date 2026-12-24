@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
+import { useArrange } from "../components/Arrange";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { SelectField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
@@ -11,6 +12,7 @@ import { CreateForm, EditForm } from "../components/RecordForm";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
+import { byPriority } from "../lib/arrange";
 import { itemsPath } from "../lib/filter";
 import { formatTime } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
@@ -399,7 +401,23 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
     undefined,
     removed.heard,
   );
-  const members = membersInOrder(owner.members);
+  // 0.9.34: the primary stands first, and the alternates are put in order (P-400).
+  const people = membersInOrder(owner.members);
+  const arrange = useArrange<OwnerMember>({
+    lists: [
+      { key: "primary", rows: people.filter((member) => member.role === "primary") },
+      { key: "alternate", rows: people.filter((member) => member.role !== "primary") },
+    ],
+    name: (member) => member.contact.name,
+    number: (member) => member.priority,
+    send: (_, rows) =>
+      api.request("post", "/api/v1/owners/{hid}/members/order", {
+        path: { hid: owner.hid },
+        body: { rows: rows.map(byPriority) },
+      }),
+    reload: onReload,
+  });
+  const members = arrange.rows;
   // The people come whole with the owner. At first they are in that order, the primary first.
   const sorting = useSorting(members, {
     name: (member) => member.contact.name,
@@ -424,6 +442,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
       {/* A removal's refusal: it sends no version. */}
       <Problem error={action.refusal(null)} />
       <Problem error={removed.error} />
+      {mayEdit && arrange.notice(sorting)}
       {members.length === 0 ? (
         <p className="muted">No people yet. The first one added is the primary.</p>
       ) : (
@@ -434,6 +453,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
             </caption>
             <thead>
               <tr>
+                {mayEdit && <th scope="col">Order</th>}
                 <SortTh sort={sorting} column="name">
                   Name
                 </SortTh>
@@ -448,7 +468,13 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
             </thead>
             <tbody>
               {sorting.rows.map((member) => (
-                <tr key={member.hid} data-role={member.role} data-member={member.hid}>
+                <tr
+                  key={member.hid}
+                  data-role={member.role}
+                  data-member={member.hid}
+                  className={arrange.className(member)}
+                >
+                  {mayEdit && <td>{arrange.control(member, sorting.state !== null)}</td>}
                   <th scope="row">
                     <Link to={`/contacts/${encodeURIComponent(member.contact.hid)}`}>
                       {member.contact.name}

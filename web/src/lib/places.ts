@@ -396,11 +396,9 @@ export function ownRoles(
     else entry.assigned.push(assignment);
   }
   for (const entry of roles.values()) {
-    entry.assigned.sort(
-      (one, other) =>
-        one.priority - other.priority ||
-        (one.contact?.name ?? "").localeCompare(other.contact?.name ?? ""),
-    );
+    // Those that share a priority stay by name, as the server lists them: an order that is
+    // sent back is then the one it has (P-400).
+    entry.assigned.sort((one, other) => one.priority - other.priority);
   }
   return [...roles.values()];
 }
