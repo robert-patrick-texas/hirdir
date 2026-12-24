@@ -14,6 +14,7 @@ import { Actor } from "../components/Actor";
 import { Addresses, ManagementAddresses } from "../components/Addresses";
 import { BringBackElsewhere, refusedForItsPlace } from "../components/BringBack";
 import { ConnectedCircuits } from "../components/CircuitConnections";
+import { CloseButton, useUnsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { ItemCoverage } from "../components/Coverage";
 import { FromAbove, InheritedFrom, OwnerNote, PlaceNote } from "../components/Descent";
@@ -40,7 +41,7 @@ import { OPERATOR_HINT, PLAN_HINT } from "../components/NewItem";
 import { ObservedHardware } from "../components/ObservedHardware";
 import { Operator, OperatorNote } from "../components/Operator";
 import { Pager } from "../components/Pager";
-import { Part, PartLines } from "../components/Part";
+import { Part, PartLines, unreadText } from "../components/Part";
 import { Notice, Problem } from "../components/Problem";
 import { ItemPurchaseLine } from "../components/PurchaseLine";
 import { EditForm } from "../components/RecordForm";
@@ -92,7 +93,14 @@ import {
   WATCHES,
   watchLabel,
 } from "../lib/lifecycle";
-import { useChoices, useOwnerOptions, useRules, useTags, withCurrent } from "../lib/lists";
+import {
+  useChoices,
+  useOwnerOptions,
+  useRules,
+  useSystemsOf,
+  useTags,
+  withCurrent,
+} from "../lib/lists";
 import { operatorOptionLabel } from "../lib/operators";
 import {
   CATALOG_KINDS,
@@ -102,7 +110,7 @@ import {
   SETTABLE_STATUSES,
 } from "../lib/options";
 import { ownerOption } from "../lib/owners";
-import { openPart, partOfAddress } from "../lib/parts";
+import { followHeading, openPart, partOfAddress } from "../lib/parts";
 import type { FieldSpec, FormValues } from "../lib/patch";
 import { entryLabel, entrySeen, pickLabel } from "../lib/pick";
 import { itemsWithin, placePath } from "../lib/places";
@@ -271,6 +279,8 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
   const mayEdit = inventory && !retired;
   const states = useMemo(() => stateNames(rules), [rules]);
   const onReload = read.reload;
+  // The external systems that show on it: their links at the top, and what may watch it.
+  const systems = useSystemsOf("items", item.hid);
   // 0.9.20: the form that replaces the item is opened from its own section, and from what
   // was seen of its hardware (P-336). 0.9.33: it stays while the item is read again, as every
   // form of the page does, and goes once the item is replaced (P-397).
@@ -297,20 +307,19 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
     const form = FORM_AT[id];
     if (form && mayEdit) {
       open(form);
-      return true;
+      return () => {};
     }
     const heading = openPart(id);
-    heading?.scrollIntoView({ block: "start" });
-    return heading !== null;
+    return heading && followHeading(heading, PART_WAIT);
   });
 
   return (
     <>
-      <ItemTop item={item} mayEdit={mayEdit} more={more} />
+      <ItemTop item={item} systems={systems} mayEdit={mayEdit} more={more} />
       {/* 0.9.6: what a minor item is and where, under its heading (P-216). */}
       <MinorLine item={item} choices={choices} />
       {said}
-      <ItemFacts item={item} choices={choices} mayChange={mayEdit} />
+      <ItemFacts item={item} systems={systems.data} choices={choices} mayChange={mayEdit} />
       {mayEdit && asked.details && (
         <Details
           item={item}
@@ -414,15 +423,19 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
 
 /**
  * Open the part, or the form, that the address names after its #: as the page is opened, as
- * the address changes, and as a link to it is pressed again. `go` answers whether it is there.
+ * the address changes, and as a link to it is pressed again. `go` answers how to let the window
+ * go, or null where the part is not on the page yet.
  */
-function useAddressedPart(go: (id: string) => boolean): void {
+function useAddressedPart(go: (id: string) => (() => void) | null): void {
   const reach = useEffectEvent(go);
   useEffect(() => {
     let waiting = 0;
+    let letGo: (() => void) | null = null;
     function seek(id: string, until: number) {
       window.clearTimeout(waiting);
-      if (id === "" || reach(id) || performance.now() > until) return;
+      letGo?.();
+      letGo = id === "" ? null : reach(id);
+      if (id === "" || letGo || performance.now() > until) return;
       waiting = window.setTimeout(() => seek(id, until), 100);
     }
     const named = () => seek(partOfAddress(window.location.hash), performance.now() + PART_WAIT);
@@ -437,6 +450,7 @@ function useAddressedPart(go: (id: string) => boolean): void {
     document.addEventListener("click", pressed);
     return () => {
       window.clearTimeout(waiting);
+      letGo?.();
       window.removeEventListener("hashchange", named);
       document.removeEventListener("click", pressed);
     };
@@ -785,7 +799,6 @@ interface DoingProps {
  * Lifecycle. The health is what the server makes of the three, with its reasons.
  */
 function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
-  const seeing = useAction(item.row_version, item.hid);
   const intent = item.effective.expected_online.value;
   // 0.9.25: the condition is a form of details, as every record's (P-374 (1)).
   const conditionSpecs: FieldSpec[] = [
@@ -863,27 +876,39 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
             />
           </OpenedForm>
           <OpenedForm name="observed" id="set-observed" title="Record what is seen">
-            <Observation
-              whose={itemName(item)}
-              status={item.observed_status}
-              busy={seeing.busy}
-              error={seeing.error}
-              onReload={onReload}
-              onChange={async (patch, done) => {
-                const result = await seeing.run(() =>
-                  api.request("patch", "/api/v1/items/{hid}", {
-                    path: { hid: item.hid },
-                    body: { row_version: item.row_version, ...patch },
-                  }),
-                );
-                if (result.ok) onChanged(done);
-                return result.ok;
-              }}
-            />
+            <WhatIsSeen item={item} onChanged={onChanged} onReload={onReload} />
           </OpenedForm>
         </>
       )}
     </Part>
+  );
+}
+
+/** The form of what is seen, with its own refusal, which goes with it when it is closed. */
+function WhatIsSeen({
+  item,
+  onChanged,
+  onReload,
+}: Pick<DoingProps, "item" | "onChanged" | "onReload">) {
+  const seeing = useAction(item.row_version, item.hid);
+  return (
+    <Observation
+      whose={itemName(item)}
+      status={item.observed_status}
+      busy={seeing.busy}
+      error={seeing.error}
+      onReload={onReload}
+      onChange={async (patch, done) => {
+        const result = await seeing.run(() =>
+          api.request("patch", "/api/v1/items/{hid}", {
+            path: { hid: item.hid },
+            body: { row_version: item.row_version, ...patch },
+          }),
+        );
+        if (result.ok) onChanged(done);
+        return result.ok;
+      }}
+    />
   );
 }
 
@@ -1085,7 +1110,11 @@ function Lifecycle(props: LifecycleProps) {
           ]}
         />
       )}
-      {mayEdit && <Transition {...props} />}
+      {mayEdit && (
+        <OpenedForm name="move" id="move" title="Move to another state">
+          <Transition {...props} />
+        </OpenedForm>
+      )}
       {mayEdit && item.lifecycle_state && (
         <OpenedForm
           name="standing"
@@ -1232,6 +1261,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   const dispositions = dispositionsIn(rules, target, item.disposition);
   const known = ["to", "reason", "disposition", "expected_online", "force"];
   const refused = fieldErrors(action.error, known).shown;
+  useUnsaved(action.busy || force || [to, reason, disposition, online].some((one) => one !== ""));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1261,7 +1291,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   }
 
   return (
-    <OpenedForm name="move" id="move" title="Move to another state">
+    <>
       {targets.length === 0 ? (
         <p>
           An item in {item.lifecycle_state} does not move on.
@@ -1362,9 +1392,10 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
           <button type="submit" className="t-primary" disabled={action.busy || target === ""}>
             Move
           </button>
+          <CloseButton />
         </p>
       </form>
-    </OpenedForm>
+    </>
   );
 }
 
@@ -1780,7 +1811,12 @@ function History({ item }: { item: Item }) {
   const holdsAll = history.data !== undefined && history.data.total <= events.length;
 
   return (
-    <Part id="history" title="History" value={history.data && plural(history.data.total, "event")}>
+    <Part
+      id="history"
+      title="History"
+      unread={unreadText(history)}
+      value={history.data && plural(history.data.total, "event")}
+    >
       <Problem error={history.error} />
       {history.loading && !history.data && <UnderWay words={LOADING} />}
       {history.data && (

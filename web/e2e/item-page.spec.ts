@@ -5,23 +5,26 @@
 //   At 1351 by 640 the state, the health, the location, the management address and how long
 //   the item is covered start no lower than 340 pixels; the page with its parts closed is at
 //   most 1,500 pixels tall, and scrolls nowhere sideways, there or at 1265.
-//   The contacts are those in force at the item's site, and a telephone number dials.
-//   Watched by names the monitor, or says that there is none.
+//   The contacts are those in force where the item is, each with the level it comes from, and
+//   a telephone number dials. Watched by names the monitor, or says that there is none.
 //   Edit opens the form of details and Close gives the keyboard back; Change beside a fact
 //   opens the form at its field; More, by the keyboard alone, reaches each of its acts.
 //   An address with # opens the part, or the form, that it names. A print has all of them open.
 //   A retired item shows how it is brought back; a person who only reads is offered no form.
 //
+// item-closed.spec.ts has what the review of the page found, on the closed page too.
+//
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark is
 // in every name it gives a record, made through the API as that Admin. It changes no setting,
 // no list of choices, no lifecycle rule and no account but its own.
 
-import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { openPart, part } from "./itemSteps";
+import { fact, isOpen, lineOf, openPart, part } from "./itemSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { noSidewaysScroll } from "./structure";
 import { createAccount, expectClean, mark, signIn, test, titled, watch } from "./support";
+import { retireSystems } from "./systemSteps";
 
 const id = mark("item-page");
 const random = id.slice(-6).toUpperCase();
@@ -31,6 +34,13 @@ const contract = `CON-${random}`;
 const person = titled(name("Dana Example"));
 const desk = titled(name("Operations Desk"));
 const monitor = name("M");
+
+const systems: string[] = [];
+
+// A registered system shows a box on every item, of every file: it is retired at the end.
+test.afterAll(async ({ request, accounts }) => {
+  await retireSystems(request, await accounts.of("item-page"), systems);
+});
 
 /** The records of the file, made once: a router with all that its page says first. */
 let made: { item: string; alone: string; retired: string } | undefined;
@@ -82,6 +92,7 @@ async function records(request: APIRequestContext, headers: Headers) {
     integration: "registered",
     link_template: "https://monitor.example.net/node/{external_id}",
   });
+  systems.push(system);
   await add("/registrations", {
     system_hid: system,
     item_hid: item,
@@ -108,14 +119,6 @@ async function open(page: Page, hid: string, hostname: string, hash = "") {
   await expect(part(page, "History")).toContainText(/\d event/);
   await expect(part(page, "Files and links")).toContainText("none");
 }
-
-const fact = (page: Page, of: string): Locator =>
-  page.getByTestId("item-facts").locator(`[data-fact="${of}"]`);
-
-const isOpen = (page: Page, title: string) =>
-  part(page, title)
-    .locator("> details")
-    .evaluate((line) => (line as HTMLDetailsElement).open);
 
 test("What a person comes for is in the first window, and each other part is one line (P-399)", async ({
   page,
@@ -167,8 +170,9 @@ test("What a person comes for is in the first window, and each other part is one
   );
 
   // Whom to call, each by a number that dials: on call falls to the role that has somebody.
-  await expect(fact(page, "site-contact")).toHaveText(`${person} · +1 555 0100`);
-  await expect(fact(page, "on-call")).toHaveText(`${desk} · +1 555 0199 · Escalation`);
+  const site = `from the site ${name("S")}`;
+  await expect(fact(page, "site-contact")).toHaveText(`${person} · +1 555 0100 · ${site}`);
+  await expect(fact(page, "on-call")).toHaveText(`${desk} · +1 555 0199 · Escalation, ${site}`);
   for (const [of, dial] of [
     ["site-contact", "tel:+15550100"],
     ["on-call", "tel:+15550199"],
@@ -176,7 +180,8 @@ test("What a person comes for is in the first window, and each other part is one
   ] as const) {
     await expect(fact(page, of).locator('a[href^="tel:"]')).toHaveAttribute("href", dial);
   }
-  await expect(fact(page, "watched-by")).toContainText(`${monitor}, seen `);
+  // The record holds no time that the monitor confirmed it, so none is said.
+  await expect(fact(page, "watched-by")).toHaveText(monitor);
   await expect(fact(page, "covered-until")).toHaveText("2035-12-31");
   await expect(fact(page, "contract")).toContainText(contract);
 
@@ -199,7 +204,7 @@ test("What a person comes for is in the first window, and each other part is one
     ["Delete", "only for a mistake"],
   ] as const) {
     expect(await isOpen(page, title), `${title} is closed`).toBe(false);
-    await expect(part(page, title).locator("> details > summary .part-value")).toContainText(says);
+    await expect(lineOf(page, title)).toContainText(says);
   }
   // A line opens by the keyboard, and what was in the part is there.
   await part(page, "Coverage").locator("> details > summary").focus();
@@ -340,7 +345,7 @@ test("An item with nothing on record says so in words, a retired one shows how i
   const seen = await watch(page.context());
   await signIn(page, account, "hirdir", "closed");
   await open(page, alone, `${id}-alone`);
-  await expect(fact(page, "watched-by")).toHaveText("No monitor watches it");
+  await expect(fact(page, "watched-by")).toHaveText("Registered with no monitoring system");
   await expect(fact(page, "covered-until")).toHaveText("No contract covers it today");
   await expect(fact(page, "condition")).toContainText("Nobody has said");
   await expect(fact(page, "observed")).toHaveText("Nobody has looked");

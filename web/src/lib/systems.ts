@@ -174,9 +174,14 @@ export function withOwnState<R extends Pick<RegistrationRef, "own_admin_state" |
     .sort((one, other) => (key(one) < key(other) ? -1 : 1));
 }
 
+/** That state in the words of the tool; "" where the system gives none. */
+export function ownStateLabel(state: RegistrationRef["own_admin_state"]): string {
+  return optionLabel(OWN_STATES, state);
+}
+
 /** The state of one registration, named with its system: "Example Monitor: Maintenance". */
 export function ownStateText(one: Pick<RegistrationRef, "own_admin_state" | "system">): string {
-  return `${one.system.name}: ${optionLabel(OWN_STATES, one.own_admin_state)}`;
+  return `${one.system.name}: ${ownStateLabel(one.own_admin_state)}`;
 }
 
 /** The states of a record in every system that gave one, each once, as a cell shows them. */

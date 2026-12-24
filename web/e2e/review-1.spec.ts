@@ -118,9 +118,10 @@ test("after Save at the foot of an item's page, what the page answers is in the 
   await expect(saved).toBeVisible();
   // The page was scrolled to the form, far below the message's place; the message is
   // in the window all the same, at its top.
-  expect(await page.evaluate(() => window.scrollY), "the window is down the page").toBeGreaterThan(
-    800,
-  );
+  await expect(
+    page.getByRole("heading", { level: 1 }),
+    "the window is past the head of the page, where the message has its place",
+  ).not.toBeInViewport();
   await expect(saved).toBeInViewport();
 
   // The page reads the item again after a save and the form takes what was read, keeping

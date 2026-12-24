@@ -47,7 +47,7 @@ import { AskFirst } from "./AskFirst";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckGroupField, SelectField, TextField } from "./Field";
 import { LinkedSystems, SystemLinks } from "./InOtherSystems";
-import { Part } from "./Part";
+import { Part, unreadText } from "./Part";
 import { Problem } from "./Problem";
 import { ChangedMeanwhile, useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
@@ -198,16 +198,19 @@ export function Registrations(props: RegistrationsProps) {
       id="registrations"
       title="External systems"
       headingRef={openers.opener(HEADING)}
+      unread={unreadText(found)}
       value={
-        <>
-          {found.data && systemsText(rows, throughGroups, links.length)}
-          {rows.some((row) => row.status === NOT_REPORTED && unreported.has(row.system_hid)) && (
-            <>
-              {" "}
-              <span className="badge t-badge registration-review">To be looked at</span>
-            </>
-          )}
-        </>
+        found.data && (
+          <>
+            {systemsText(rows, throughGroups, links.length)}
+            {rows.some((row) => row.status === NOT_REPORTED && unreported.has(row.system_hid)) && (
+              <>
+                {" "}
+                <span className="badge t-badge registration-review">To be looked at</span>
+              </>
+            )}
+          </>
+        )
       }
     >
       {note && (registers || throughGroups.length > 0) && <p className="hint">{note}</p>}

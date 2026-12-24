@@ -7,12 +7,12 @@
 // every name. Its system is registered, so it shows a box on every item and group of every file:
 // it is retired at the end.
 
-import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { open } from "./keyboardSteps";
-import { type Headers, make, session } from "./referenceSteps";
+import { make, session } from "./referenceSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
-import { retireSystems } from "./systemSteps";
+import { report, retireSystems } from "./systemSteps";
 
 const id = mark("tool-states");
 const monitor = `Example Monitor ${id}`;
@@ -23,39 +23,6 @@ const systems: string[] = [];
 test.afterAll(async ({ request, accounts }) => {
   await retireSystems(request, await accounts.of("tool-states"), systems);
 });
-
-/** A file that the monitor sends of what it has, applied through the API. */
-async function report(
-  request: APIRequestContext,
-  headers: Headers,
-  entity: "items" | "device_groups",
-  rows: string[],
-): Promise<void> {
-  const query = new URLSearchParams({
-    entity,
-    mode: "update",
-    system: monitor,
-    file_name: `${entity}-${id}.csv`,
-  });
-  const previewed = await request.post(`./api/v1/imports/preview?${query.toString()}`, {
-    headers: { ...headers, "Content-Type": "text/csv" },
-    data: Buffer.from(
-      `${["hid,external_id,observed_status,own_admin_state", ...rows].join("\n")}\n`,
-      "utf8",
-    ),
-  });
-  expect(previewed.status(), await previewed.text()).toBe(201);
-  const { job } = (await previewed.json()) as { job: { hid: string; rejected: number } };
-  expect(job.rejected, await previewed.text()).toBe(0);
-  const applied = await request.post(`./api/v1/imports/${job.hid}/apply`, { headers });
-  expect(applied.status(), await applied.text()).toBeLessThan(300);
-  await expect
-    .poll(async () => {
-      const now = await request.get(`./api/v1/imports/${job.hid}`, { headers });
-      return ((await now.json()) as { status: string }).status;
-    })
-    .toBe("applied");
-}
 
 /** No part of the state is in the colour of a warning or of an error. */
 async function plain(page: Page): Promise<void> {
@@ -99,7 +66,7 @@ test("the state that people set in a monitor stands beside what it saw of an ite
   await make(request, headers, `/device-groups/${stack}/members`, {
     members: [{ item_hid: member, position: 1 }],
   });
-  await report(request, headers, "items", [
+  await report(request, headers, "items", monitor, `items-${id}.csv`, [
     `${alone},node-1,online,maintenance`,
     `${silent},node-2,online,`,
   ]);
@@ -110,7 +77,7 @@ test("the state that people set in a monitor stands beside what it saw of an ite
       name: host("domain"),
     })
   ).hid;
-  await report(request, headers, "device_groups", [
+  await report(request, headers, "device_groups", monitor, `device_groups-${id}.csv`, [
     `${stack},node-3,online,enabled`,
     `${domain},node-4,,ping`,
   ]);

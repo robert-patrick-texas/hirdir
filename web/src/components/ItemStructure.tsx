@@ -26,7 +26,7 @@ import { TextField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
 import { NewItem } from "./NewItem";
 import { Pager } from "./Pager";
-import { Part } from "./Part";
+import { Part, unreadText } from "./Part";
 import { Problem } from "./Problem";
 import { ChangedMeanwhile, useOpenedIntoView } from "./RecordForm";
 import { ReplaceItem } from "./ReplaceItem";
@@ -280,6 +280,7 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
     <Part
       id="minor-items"
       title="Minor items"
+      unread={unreadText(children)}
       value={children.data && (children.data.total === 0 ? "none" : countText(children.data.total))}
     >
       <Problem error={children.error} />

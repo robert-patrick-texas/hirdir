@@ -35,6 +35,7 @@ import {
   withNote,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
+import { CloseButton, useUnsaved } from "./Closing";
 import { FormFields } from "./FormFields";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
@@ -165,6 +166,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
   useHeldInView(form);
+  // Where the form can be closed: also while a save is out, which may yet be refused.
+  useUnsaved(saving !== null || holdsChange(built));
 
   // The page read the record again: what was typed since the form took it stays. 0.9.23:
   // one that comes while a save is under way waits for the answer, which says whether a
@@ -296,6 +299,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         <button type="button" disabled={saving !== null || !holdsChange(built)} onClick={undo}>
           Undo changes
         </button>
+        <CloseButton />
         {saving !== null && <UnderWay words="Saving…" inline />}
       </p>
     </form>

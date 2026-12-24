@@ -27,6 +27,29 @@ export function openEveryPart(): () => void {
   };
 }
 
+// What a person does to move the window, or to work on the page: each lets the window go.
+const MOVES = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+
+/**
+ * Bring a heading to the top of the window, and again each time that the page grows or shrinks,
+ * as what is in a part is read after the window has moved to it. It ends after so many
+ * milliseconds, or as soon as the person scrolls, presses or types. Answers how to end it.
+ */
+export function followHeading(heading: HTMLElement, most: number): () => void {
+  const move = () => heading.scrollIntoView({ block: "start" });
+  const watcher = new ResizeObserver(move);
+  const end = () => {
+    watcher.disconnect();
+    window.clearTimeout(timer);
+    for (const kind of MOVES) window.removeEventListener(kind, end, true);
+  };
+  const timer = window.setTimeout(end, most);
+  for (const kind of MOVES) window.addEventListener(kind, end, { capture: true, passive: true });
+  move();
+  watcher.observe(heading.closest("main") ?? document.body);
+  return end;
+}
+
 /** The part of the page that an address names after its #, or "" where it names none. */
 export function partOfAddress(hash: string): string {
   try {
