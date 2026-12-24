@@ -8,7 +8,7 @@
 
 import { randomBytes } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { importFile, main, pick, region } from "./structure";
+import { importFile, openFromMenu, pick, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 const random = randomBytes(3).toString("hex");
@@ -70,7 +70,7 @@ test("a stack is made of a switch of this file's own", async ({ page, account })
     ["vendor", "pid", "serial_number", "hostname", "lifecycle_state", "owner"],
     [[vendor, pid, `ENL${suffix.toUpperCase()}01`, host, "Prod", owner]],
   );
-  await main(page).getByRole("link", { name: "Groups" }).click();
+  await openFromMenu(page, "Groups");
   await page.getByRole("button", { name: "New group" }).click();
   const form = region(page, "New group");
   await form.getByLabel("Name (required)").fill(stack);

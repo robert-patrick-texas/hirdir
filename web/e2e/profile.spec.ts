@@ -40,7 +40,7 @@ import { type APIRequestContext, expect, type Locator, type Page } from "@playwr
 import { answer } from "./answers";
 import { press } from "./keyboardSteps";
 import { type Headers, make, session, signsIn } from "./referenceSteps";
-import { noSidewaysScroll, region } from "./structure";
+import { menuLink, noSidewaysScroll, region } from "./structure";
 import {
   type Account,
   createAccount,
@@ -135,7 +135,7 @@ test("P-289: the name in the menu bar leads to the profile by the keyboard, and 
   await expect(who(page)).toHaveText(clerk.username);
 
   // By the keyboard: Tab comes to it after the menu and the mark of health, and Enter opens it.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "About" }).focus();
+  await (await menuLink(page, "About")).focus();
   for (let press = 0; press < 4; press += 1) {
     await page.keyboard.press("Tab");
     if (await link.evaluate((node) => node === document.activeElement)) break;

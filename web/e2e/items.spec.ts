@@ -12,6 +12,7 @@
 // random part, so that the test can be run again on the same server.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openFromMenu } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 const suffix = mark("items");
@@ -88,7 +89,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   await signIn(page, account);
 
   // A vendor.
-  await main(page).getByRole("link", { name: "Vendors" }).click();
+  await openFromMenu(page, "Vendors");
   await expect(page.getByRole("heading", { level: 1, name: "Vendors" })).toBeVisible();
   await page.getByRole("button", { name: "New vendor" }).click();
   await region(page, "New vendor").getByLabel("Name").fill(vendor);
@@ -96,7 +97,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   await expect(page.getByRole("heading", { level: 1, name: vendor })).toBeVisible();
 
   // A catalog entry with a value and a last day of support.
-  await main(page).getByRole("link", { name: "Catalog" }).click();
+  await openFromMenu(page, "Catalog");
   await page.getByRole("button", { name: "New catalog entry" }).click();
   const newEntry = region(page, "New catalog entry");
   await newEntry.getByLabel("Vendor").selectOption({ label: vendor });

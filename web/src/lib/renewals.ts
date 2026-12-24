@@ -6,7 +6,7 @@
 import type { Schemas } from "../api/client";
 import type { FilterNode } from "./filter";
 import { filterText, viewFilter } from "./filter";
-import { plural } from "./format";
+import { countText, plural } from "./format";
 import { allows } from "./roles";
 
 export type RenewalsReport = Schemas["RenewalsReport"];
@@ -202,10 +202,14 @@ export interface AlertLine {
   fresh: number;
   /** The count of contracts as a sentence, for its link: blank where there are none. */
   text: string;
+  /** The same count in as few words as the one line of the alert takes (P-398). */
+  brief: string;
+  /** What is so of the contracts and the agreements of the list, after their counts. */
+  state: string;
   /** Of a renewal pending: how many of them are overdue, which leads to its own list. */
   overdue?: { count: number; text: string };
   /** The agreements on the same list, beside the contracts, where there are any. */
-  agreements?: { count: number; text: string };
+  agreements?: { count: number; text: string; brief: string };
 }
 
 /** Where the counts of the agreements lead: their part of the worklist. */
@@ -231,6 +235,7 @@ function agreementsOn(alert: RenewalAlert, list: string): number {
  * The counts of the alert, each as a sentence and with the list it leads to: the
  * contracts and the agreements that have lapsed, that have a renewal pending, of which
  * overdue, and that end within the warning period. A list with nothing on it is left out.
+ * The alert shows the brief words, and each sentence is what a screen reader hears.
  */
 export function alertLines(alert: RenewalAlert): AlertLine[] {
   const lines: AlertLine[] = [];
@@ -238,8 +243,11 @@ export function alertLines(alert: RenewalAlert): AlertLine[] {
   const days = plural(alert.within_days, "day");
   const of = (list: string, one: string, many: string) => {
     const count = agreementsOn(alert, list);
-    return count > 0 ? { agreements: { count, text: plural(count, one, many) } } : {};
+    return count > 0
+      ? { agreements: { count, text: plural(count, one, many), brief: plural(count, "agreement") } }
+      : {};
   };
+  const contracts = (count: number) => (count > 0 ? plural(count, "contract") : "");
   if (lapsed.count > 0 || agreementsOn(alert, "lapsed") > 0) {
     lines.push({
       section: lapsed.section,
@@ -247,6 +255,8 @@ export function alertLines(alert: RenewalAlert): AlertLine[] {
       fresh: lapsed.new,
       text:
         lapsed.count > 0 ? `${plural(lapsed.count, "contract has", "contracts have")} lapsed` : "",
+      brief: contracts(lapsed.count),
+      state: "lapsed",
       ...of("lapsed", "agreement has lapsed", "agreements have lapsed"),
     });
   }
@@ -259,11 +269,13 @@ export function alertLines(alert: RenewalAlert): AlertLine[] {
         pending.count > 0
           ? `${plural(pending.count, "contract has its", "contracts have their")} renewal pending`
           : "",
+      brief: contracts(pending.count),
+      state: "pending",
       ...(alert.overdue > 0
         ? {
             overdue: {
               count: alert.overdue,
-              text: `${alert.overdue} of ${pending.count === 1 ? "it" : "them"} overdue`,
+              text: `${countText(alert.overdue)} overdue`,
             },
           }
         : {}),
@@ -283,6 +295,8 @@ export function alertLines(alert: RenewalAlert): AlertLine[] {
         ending.count > 0
           ? `${plural(ending.count, "contract ends", "contracts end")} within ${days}`
           : "",
+      brief: contracts(ending.count),
+      state: `${ending.count + agreementsOn(alert, "ending") === 1 ? "ends" : "end"} within ${days}`,
       ...of("ending", `agreement ends within ${days}`, `agreements end within ${days}`),
     });
   }

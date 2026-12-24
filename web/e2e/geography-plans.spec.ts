@@ -30,7 +30,7 @@ import { chooseLocation, expectCounts, offered, places, treeRow } from "./geogra
 import {
   count,
   importFile,
-  main,
+  openFromMenu,
   openGroup,
   openItem,
   pick,
@@ -116,7 +116,7 @@ test("S28: an owner outside the team says why, once, and what is given to it is 
 
   // An owner outside the operations team says why it is one. With no reason it is
   // refused, as the server says it, at the field; with one it is accepted.
-  await main(page).getByRole("link", { name: "Owners" }).click();
+  await openFromMenu(page, "Owners");
   await page.getByRole("button", { name: "New owner" }).click();
   const newOwner = region(page, "New owner");
   await newOwner.getByLabel("Label").fill(facilities);

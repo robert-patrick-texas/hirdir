@@ -29,7 +29,7 @@ import {
   type Request,
   type TestInfo,
 } from "@playwright/test";
-import { whenApplied } from "./structure";
+import { openFromMenu, whenApplied } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -70,10 +70,6 @@ const SHOWN = [
   "tags",
   "ldos",
 ];
-
-function main(page: Page): Locator {
-  return page.getByRole("navigation", { name: "Main" });
-}
 
 function region(page: Page, name: string): Locator {
   return page.getByRole("region", { name, exact: true });
@@ -175,7 +171,7 @@ test("S15: an import is previewed, and a row whose record has changed since is l
   test.setTimeout(180_000);
   const seen = await watch(page.context());
   await signIn(page, account);
-  await main(page).getByRole("link", { name: "Import" }).click();
+  await openFromMenu(page, "Import");
   await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
 
   // A file with a column the records do not have is refused whole, and the page says why.
@@ -223,7 +219,7 @@ test("S15: an import is previewed, and a row whose record has changed since is l
   await expect(ownJobs(page, account).first().getByTestId("job-worked")).toHaveText("3 of 3");
 
   // The vendor the import had to create is marked unreviewed, and is reviewed here.
-  await main(page).getByRole("link", { name: "Vendors" }).click();
+  await openFromMenu(page, "Vendors");
   // The list is every file's: it is filtered to the vendor before its row is looked for
   // (rule 4 of support.ts), by its name as plain words (P-187).
   await page.getByLabel("Filter", { exact: true }).fill(vendor);
@@ -249,7 +245,7 @@ test("S15: an import is previewed, and a row whose record has changed since is l
     host,
     "Distribution pair A",
   ]);
-  await main(page).getByRole("link", { name: "Import" }).click();
+  await openFromMenu(page, "Import");
   await chooseFile(page, `items-${suffix}-changes.csv`, csv(header, described));
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(job).toHaveAttribute("data-status", "previewed");
@@ -293,7 +289,7 @@ test("S15: an import is previewed, and a row whose record has changed since is l
     ["", vendor, pid, serials[2] ?? "", hosts[2] ?? "", "Distribution pair B", ""],
     ["", vendor, pid, serials[0] ?? "", hosts[0] ?? "", "", `No Such Team ${suffix}`],
   ];
-  await main(page).getByRole("link", { name: "Import" }).click();
+  await openFromMenu(page, "Import");
   await chooseFile(page, `items-${suffix}-owners.csv`, csv([...header, "owner"], third));
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(job).toHaveAttribute("data-status", "previewed");
@@ -569,7 +565,7 @@ test("S17: a bulk edit shows before and after, and leaves an item changed since 
   await form.getByRole("button", { name: "Close" }).click();
 
   // The bulk edits are among the past previews, with the one that left an item out.
-  await main(page).getByRole("link", { name: "Import" }).click();
+  await openFromMenu(page, "Import");
   await page.getByRole("region", { name: "Past imports" }).getByLabel("Show").selectOption("bulk");
   const jobs = ownJobs(page, account);
   await expect(jobs.nth(0)).toContainText("Applied");

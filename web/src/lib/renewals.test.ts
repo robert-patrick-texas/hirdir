@@ -204,7 +204,12 @@ describe("the alert after sign-in", () => {
       ["renewal_pending", "3 contracts have their renewal pending", 0],
       ["ending", "4 contracts end within 90 days", 2],
     ]);
-    expect(lines[1]?.overdue).toEqual({ count: 1, text: "1 of them overdue" });
+    expect(lines[1]?.overdue).toEqual({ count: 1, text: "1 overdue" });
+    expect(lines.map((line) => `${line.brief} ${line.state}`)).toEqual([
+      "1 contract lapsed",
+      "3 contracts pending",
+      "4 contracts end within 90 days",
+    ]);
     expect(lines[0]?.overdue).toBeUndefined();
     expect(freshText(2)).toBe("2 new");
     expect(freshText(0)).toBe("");
@@ -222,6 +227,25 @@ describe("the alert after sign-in", () => {
       ["renewal_pending", "3 contracts have their renewal pending", undefined],
       ["ending", "4 contracts end within 90 days", "1 agreement ends within 90 days"],
     ]);
+    expect(lines.map((line) => [line.brief, line.agreements?.brief, line.state])).toEqual([
+      ["", "2 agreements", "lapsed"],
+      ["3 contracts", undefined, "pending"],
+      ["4 contracts", "1 agreement", "end within 90 days"],
+    ]);
+  });
+
+  it("says that one record ends, a contract or an agreement", () => {
+    const none = { count: 0, new: 0 };
+    const state = (contracts: number, agreements: number) =>
+      alertLines(
+        alert({
+          ending: { ...none, count: contracts, section: "ending" },
+          agreements: { ending: agreements, lapsed: 0, renewal_pending: 0 },
+        }),
+      ).at(-1)?.state;
+    expect(state(1, 0)).toBe("ends within 90 days");
+    expect(state(0, 1)).toBe("ends within 90 days");
+    expect(state(1, 1)).toBe("end within 90 days");
   });
 
   it("leaves out a list with nothing on it", () => {

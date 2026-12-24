@@ -17,7 +17,7 @@
 // every grid filtered down to this file's records before anything is counted.
 
 import { expect, type Locator, type Page } from "@playwright/test";
-import { importFile, main, openGroup, openItem, region } from "./structure";
+import { importFile, openFromMenu, openGroup, openItem, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 import { retireSystems } from "./systemSteps";
 
@@ -130,7 +130,7 @@ test("S33: a stack registered with two systems: on the stack, not on its members
   );
 
   // The two systems: a monitoring tool and an SDN controller.
-  await main(page).getByRole("link", { name: "External systems" }).click();
+  await openFromMenu(page, "External systems");
   await expect(page.getByRole("heading", { level: 1, name: "External systems" })).toBeVisible();
   const systemPages = [
     await newSystem(page, monitoring, "Monitoring"),

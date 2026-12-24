@@ -21,7 +21,7 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { chooseColumns, ROOM, resetGrid } from "./contractSteps";
-import { importFile, main, openItem, region, summary } from "./structure";
+import { importFile, openFromMenu, openItem, region, summary } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -84,7 +84,7 @@ test("S32: a request with a line of ten switches: six are received, then four as
   );
 
   // A purchase request, and on its page a line of ten of the model.
-  await main(page).getByRole("link", { name: "Purchases" }).click();
+  await openFromMenu(page, "Purchases");
   await expect(page.getByRole("heading", { level: 1, name: "Purchases" })).toBeVisible();
   await page.getByRole("button", { name: "New request" }).click();
   const newRequest = region(page, "New purchase request");

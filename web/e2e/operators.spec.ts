@@ -30,7 +30,17 @@
 
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { count, importFile, main, openItem, pick, region, summary, whenApplied } from "./structure";
+import {
+  count,
+  importFile,
+  main,
+  openFromMenu,
+  openItem,
+  pick,
+  region,
+  summary,
+  whenApplied,
+} from "./structure";
 import { createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -157,7 +167,7 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
   // A label is made on the Operators page: short, with a colour, and a person behind it
   // who is chosen by searching contacts. 0.9.3: the person is a contact that is no user
   // here, so the label is external (P-172).
-  await main(page).getByRole("link", { name: "Operators" }).click();
+  await openFromMenu(page, "Operators");
   await expect(page.getByRole("heading", { level: 1, name: "Operators" })).toBeVisible();
   await page.getByRole("button", { name: "New operator" }).click();
   const form = region(page, "New operator");
@@ -241,7 +251,7 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
   await expect(operator(page)).toHaveText("Nobody assigned");
 
   // The stack, with its three switches, and its operator chosen by the label.
-  await main(page).getByRole("link", { name: "Groups" }).click();
+  await openFromMenu(page, "Groups");
   await page.getByRole("button", { name: "New group" }).click();
   const group = region(page, "New group");
   await group.getByLabel("Name (required)").fill(stack);

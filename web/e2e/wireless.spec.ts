@@ -25,8 +25,8 @@
 import { expect } from "@playwright/test";
 import {
   importFile,
-  main,
   memberRow,
+  openFromMenu,
   openGroup,
   openItem,
   pick,
@@ -108,7 +108,7 @@ test("S22: a controller domain, a cluster of controllers and forty access points
   await signIn(page, account);
 
   // The domain, with nobody in it yet.
-  await main(page).getByRole("link", { name: "Groups" }).click();
+  await openFromMenu(page, "Groups");
   await page.getByRole("button", { name: "New group" }).click();
   let form = region(page, "New group");
   await form.getByLabel("Name (required)").fill(domain);
@@ -119,7 +119,7 @@ test("S22: a controller domain, a cluster of controllers and forty access points
   await expect(page.getByRole("region", { name: "Health", exact: true })).toHaveCount(0);
 
   // The cluster of the two controllers, nested in the domain.
-  await main(page).getByRole("link", { name: "Groups" }).click();
+  await openFromMenu(page, "Groups");
   await page.getByRole("button", { name: "New group" }).click();
   form = region(page, "New group");
   await form.getByLabel("Name (required)").fill(cluster);

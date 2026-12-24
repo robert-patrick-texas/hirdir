@@ -17,7 +17,7 @@
 // past its ceiling.
 
 import { expect, type Page } from "@playwright/test";
-import { main as menuBar, noSidewaysScroll } from "./structure";
+import { main as menuBar, noSidewaysScroll, openFromMenu } from "./structure";
 import { expectClean, signIn, test, watch } from "./support";
 
 const SPEED =
@@ -84,7 +84,7 @@ test("the mark of health is in the menu bar of every page, says the health in wo
     ["Vendors", /\/vendors$/],
     ["Admin", /\/admin(\/|$)/],
   ] as const) {
-    await menuBar(page).getByRole("link", { name, exact: true }).click();
+    await openFromMenu(page, name);
     await expect(page).toHaveURL(path);
     await expectMark(page, name);
   }
@@ -103,7 +103,7 @@ test("the mark of health is in the menu bar of every page, says the health in wo
 
   // A page that stands open asks nothing: no request is sent by the clock for the mark,
   // on a page that is not About.
-  await menuBar(page).getByRole("link", { name: "Vendors", exact: true }).click();
+  await openFromMenu(page, "Vendors");
   await expect(page).toHaveURL(/\/vendors$/);
   await page.waitForLoadState("networkidle");
   const asked: string[] = [];
@@ -133,7 +133,7 @@ test("the mark shows what the newest answer said, each health by its shape and i
   await signIn(page, account);
   // Another page is opened, and asks what it asks: every answer to it says the same.
   const open = async (name: "Vendors" | "Owners") => {
-    await menuBar(page).getByRole("link", { name, exact: true }).click();
+    await openFromMenu(page, name);
     await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
     await page.waitForLoadState("networkidle");
   };

@@ -9,6 +9,7 @@
 // and under a prefix.
 
 import { expect, type Page } from "@playwright/test";
+import { openFromMenu } from "./structure";
 import { expectClean, mark, test, watch } from "./support";
 
 function sessionOf(page: Page): Promise<{ token?: unknown; expires_at?: unknown } | null> {
@@ -45,7 +46,7 @@ test("sign in, create a user, reload a deep link, sign out", async ({ page, base
   expect(Date.parse(String(session?.expires_at))).toBeGreaterThan(Date.now());
 
   // Admin → Users.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admin" }).click();
+  await openFromMenu(page, "Admin");
   await page
     .getByRole("navigation", { name: "Admin" })
     .getByRole("link", { name: "Users" })
