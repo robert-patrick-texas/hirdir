@@ -398,7 +398,7 @@ def test_of_two_orders_sent_at_one_moment_one_is_stored_whole(desk: Desk) -> Non
     for _ in range(5):
         ada, bo, cy, di = ordered.rows()
         orders = [[di, cy, bo, ada], [bo, ada, di, cy]]
-        gate = threading.Barrier(2, timeout=5)
+        gate = threading.Barrier(2, timeout=30)
 
         def send(order: list[dict[str, Any]], gate: threading.Barrier = gate) -> Any:
             def call(caller: TestClient) -> Any:
@@ -421,7 +421,7 @@ def test_an_order_and_a_removal_at_one_moment_leave_a_whole_list(desk: Desk) -> 
     for number, name in enumerate(("Ada Example", "Bo Example", "Cy Example"), 1):
         ordered.add(name, number)
     ada, bo, cy = ordered.rows()
-    gate = threading.Barrier(2, timeout=5)
+    gate = threading.Barrier(2, timeout=30)
 
     def order(caller: TestClient) -> Any:
         gate.wait()

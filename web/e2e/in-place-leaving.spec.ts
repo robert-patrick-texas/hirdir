@@ -168,13 +168,14 @@ test("Back waits for the box too, and so does half a word of a list, and Sign ou
   await expect(at.kind.value).toHaveText(/^Room ✎/);
   await settled();
 
-  // Half a word: Forward stays, says so, and goes once the person says so.
+  // Half a word that many values hold: Forward stays, says so, and goes once the person says
+  // so. The list covers neither.
   await press(at.kind.open);
-  await at.kind.box.fill("Buil");
+  await at.kind.box.fill("o");
   await page.evaluate(() => window.history.forward());
   await expect(at.part.getByText("Not saved: choose a value from the list")).toBeVisible();
   await expect(page).toHaveURL(ROOM);
-  await expect(at.kind.box).toHaveValue("Buil");
+  await expect(at.kind.box).toHaveValue("o");
   await at.without.click();
   await expect(page).toHaveURL(SITE);
   await page.evaluate(() => window.history.back());

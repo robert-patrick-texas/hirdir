@@ -123,7 +123,7 @@ test("a refusal stays at the box with what was typed, and a record that somebody
   const { seen, settled } = await open(page, account);
   const path = `/locations/${hid}`;
   await page.goto(`./geography/location/${hid}`);
-  const { part, notes } = facts(page);
+  const { part, notes, kind } = facts(page);
   await expect(notes.value).toBeVisible();
   await settled();
 
@@ -164,7 +164,22 @@ test("a refusal stays at the box with what was typed, and a record that somebody
   await notes.box.fill("Mine");
   await page.keyboard.press("Enter");
   await expect(notes.value).toHaveText(/^Mine ✎/);
-  await expectClean(page, seen, ["422 PATCH", "409 PATCH"]);
+  await settled();
+
+  // The same of a value from a list, whose other values cover neither the words nor Reload.
+  const once = await request.patch(`./api/v1${path}`, {
+    headers,
+    data: { row_version: 3, notes: "Theirs again" },
+  });
+  expect(once.status()).toBe(200);
+  await press(kind.open);
+  await kind.box.pressSequentially("o");
+  await page.keyboard.press("Enter");
+  await expect(part.locator(".alert-warn > p").first()).toHaveText(STALE);
+  await part.getByRole("button", { name: "Reload" }).click();
+  await expect(notes.value).toContainText("Theirs again");
+  await expect(part.locator(".alert")).toHaveCount(0);
+  await expectClean(page, seen, ["422 PATCH", "409 PATCH", "409 PATCH"]);
 });
 
 test("a value from a list takes its own values alone, and leaving the box never chooses one", async ({

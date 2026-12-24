@@ -477,7 +477,11 @@ export function ListInPlace(props: ListInPlaceProps) {
     setTyped(option.label);
     setMarked(null);
     setUncertain(false);
-    if (!(await store(option.value, left))) return false;
+    if (!(await store(option.value, left))) {
+      // The list would cover the refusal, and what is offered with it.
+      setListed(false);
+      return false;
+    }
     reset();
     return true;
   }
@@ -500,7 +504,10 @@ export function ListInPlace(props: ListInPlaceProps) {
   useAskedFirst(
     asked(at),
     { settle: leave, unsaved: () => at.open && (touched || marked !== null) },
-    () => intoView(box.current ?? at.button.current),
+    () => {
+      intoView(box.current ?? at.button.current);
+      setListed(false);
+    },
   );
 
   function enter() {
