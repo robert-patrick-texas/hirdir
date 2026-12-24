@@ -29,6 +29,7 @@ import {
   type Request,
   type TestInfo,
 } from "@playwright/test";
+import { openDetails } from "./itemSteps";
 import { whenApplied } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -121,7 +122,7 @@ async function changeElsewhere(page: Page, hostname: string, assetTag: string) {
   await other.goto(`./items?filter=${encodeURIComponent(`hostname:eq:${hostname}`)}`);
   await other.getByTestId("grid-items").getByRole("link", { name: hostname }).click();
   await expect(other.getByRole("heading", { level: 1, name: hostname })).toBeVisible();
-  const details = region(other, "Details");
+  const details = await openDetails(other);
   await details.getByLabel("Asset tag").fill(assetTag);
   await details.getByRole("button", { name: "Save" }).click();
   await expect(other.getByText("Item saved.")).toBeVisible();

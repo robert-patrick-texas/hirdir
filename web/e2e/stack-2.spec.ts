@@ -15,6 +15,7 @@
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { openDetails } from "./itemSteps";
 import { type Headers, session } from "./referenceSteps";
 import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
 import { retireSystems } from "./systemSteps";
@@ -602,6 +603,7 @@ test("a switch known by its host name alone is not offered Make it a stack, nor 
   await form.getByLabel("It takes the stack's name and place").check();
   // Give it a name goes to its Name, in Details.
   await form.getByTestId("known-by-host").getByRole("button", { name: "Give it a name" }).click();
+  await openDetails(page);
   await expect(
     page.getByRole("region", { name: "Details" }).getByLabel("Name", { exact: true }),
   ).toBeFocused();

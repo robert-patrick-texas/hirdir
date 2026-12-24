@@ -24,6 +24,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { openItemForm } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, goAhead, makePerson, putAway, read } from "./retiredSteps";
@@ -110,7 +111,7 @@ test("an item's condition: a save over another's change is refused as stale, and
   const headers = await session(request, account);
   const { seen, settled } = await open(page, account);
   const item = await openNewItem(page, request, headers, "condition");
-  const form = region(page, "Record the condition");
+  const form = await openItemForm(page, "Record the condition");
   await settled();
   await changeItem(request, headers, item.path);
   await form.getByLabel("Condition").selectOption({ index: 1 });
@@ -140,7 +141,7 @@ test("an item's move to another state: refused as stale over another's change, a
   const headers = await session(request, account);
   const { seen, settled } = await open(page, account);
   const item = await openNewItem(page, request, headers, "move");
-  const form = region(page, "Move to another state");
+  const form = await openItemForm(page, "Move to another state");
   await settled();
   await changeItem(request, headers, item.path);
   const move = async () => {
@@ -181,7 +182,7 @@ test("an item's standing in its state: refused as stale over another's change, a
   const path = `/items/${made.hid}`;
   await page.goto(`.${path}`);
   await expect(page.getByTestId("disposition")).toHaveText("Production");
-  const form = region(page, "Change the disposition, Expected online or Watch");
+  const form = await openItemForm(page, "Change the disposition, Expected online or Watch");
   await settled();
   await changeItem(request, headers, path);
   const standing = async () => {
@@ -544,8 +545,8 @@ test("what is chosen to move an item stays while another form reads the item aga
   const headers = await session(request, account);
   const { seen, settled } = await open(page, account);
   const item = await openNewItem(page, request, headers, "keeps");
-  const moving = region(page, "Move to another state");
-  const condition = region(page, "Record the condition");
+  const moving = await openItemForm(page, "Move to another state");
+  const condition = await openItemForm(page, "Record the condition");
   await settled();
   await moving.getByLabel("Move to").selectOption("Assigned");
   await moving.getByLabel("Reason").selectOption({ label: "Received" });
@@ -641,11 +642,12 @@ test("what is seen of an item, recorded and then cleared: the status chosen foll
   const headers = await session(request, account);
   const { seen, settled } = await open(page, account);
   const item = await openNewItem(page, request, headers, "seen");
-  const part = region(page, "Record what is seen");
+  const part = await openItemForm(page, "Record what is seen");
   const status = part.getByLabel("Observed status");
   await settled();
   await status.selectOption("online");
   const recorded = answer(page, "PATCH", item.path);
+  await openItemForm(page, "Record what is seen");
   await part.getByRole("button", { name: "Record what is seen" }).click();
   expect((await recorded).status()).toBe(200);
   await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "online");
@@ -656,6 +658,7 @@ test("what is seen of an item, recorded and then cleared: the status chosen foll
   expect((await cleared).status()).toBe(200);
   await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "");
   await expect(status).toHaveValue("");
+  await openItemForm(page, "Record what is seen");
   await expect(part.getByRole("button", { name: "Record what is seen" })).toBeDisabled();
   await expectClean(page, seen);
 });
@@ -671,12 +674,13 @@ test("Reload takes away a stale refusal that came after the page had read the ne
   const headers = await session(request, account);
   const { seen, settled } = await open(page, account);
   const item = await openNewItem(page, request, headers, "late-stale");
-  const part = region(page, "Record what is seen");
+  const part = await openItemForm(page, "Record what is seen");
   await settled();
   // What is seen is sent at the item's first version, and held back until somebody else has
   // changed the item and the page has read it, as it does once an address is added.
   const letGo = await hold(page, "PATCH", ofPath(item.path));
   await part.getByLabel("Observed status").selectOption("online");
+  await openItemForm(page, "Record what is seen");
   await part.getByRole("button", { name: "Record what is seen" }).click();
   await expect.poll(letGo.asked).toBe(1);
   await change(request, headers, "patch", item.path, { condition: "good" });
@@ -696,6 +700,7 @@ test("Reload takes away a stale refusal that came after the page had read the ne
   await reload(page, part, item.path);
   await part.getByLabel("Observed status").selectOption("online");
   const recorded = answer(page, "PATCH", item.path);
+  await openItemForm(page, "Record what is seen");
   await part.getByRole("button", { name: "Record what is seen" }).click();
   expect((await recorded).status()).toBe(200);
   await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "online");
@@ -713,7 +718,7 @@ test("a stale refusal under Record the hardware seen goes once another form's Re
   const headers = await session(request, account);
   const { seen, settled } = await open(page, account);
   const item = await openNewItem(page, request, headers, "hardware");
-  const condition = region(page, "Record the condition");
+  const condition = await openItemForm(page, "Record the condition");
   await settled();
   await region(page, "Hardware seen")
     .getByRole("button", { name: "Record the hardware seen" })

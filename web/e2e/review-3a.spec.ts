@@ -15,6 +15,7 @@ import type { APIRequestContext, Locator, Page, Response } from "@playwright/tes
 import { expect } from "@playwright/test";
 import { answer, listed, queried } from "./answers";
 import { expectHeard, listen } from "./heard";
+import { openDetails } from "./itemSteps";
 import { type Headers, session } from "./referenceSteps";
 import { hold } from "./slow";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
@@ -133,6 +134,7 @@ test("what is typed into an item's details after Save, while the page reads it a
   const item = made.item ?? "";
   await openItem(page, item);
   await expect(page.getByRole("heading", { level: 1, name: host("mill-sw-01") })).toBeVisible();
+  await openDetails(page);
   const form = details(page);
   const serial = form.getByLabel("Serial number");
   const tag = form.getByLabel("Asset tag");
@@ -198,6 +200,7 @@ test("a kept field that someone else changed meanwhile says so under it, and a f
   await signIn(page, account);
   await openItem(page, item);
   await expect(page.getByRole("heading", { level: 1, name: host("mill-sw-02") })).toBeVisible();
+  await openDetails(page);
   const form = details(page);
   const tag = form.getByLabel("Asset tag");
   const save = form.getByRole("button", { name: "Save", exact: true });
@@ -493,6 +496,7 @@ test("a catalog entry is chosen by searching for it, in New item, in an item's d
   // An item's details: the entry it has is named, and another is found by searching.
   const item = made.item ?? "";
   await openItem(page, item);
+  await openDetails(page);
   const details = page.getByRole("region", { name: "Details" });
   await details.getByLabel("Catalog entry").fill(`48P ${id}`);
   await entriesFound(details)

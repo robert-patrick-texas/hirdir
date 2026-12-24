@@ -10,6 +10,7 @@
 // anything is counted.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openDetails, openItemForm } from "./itemSteps";
 import { importFile, region, summary } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -50,7 +51,7 @@ async function geography(page: Page, withDrafts: boolean) {
 
 /** Move the item on show to another state, with a reason. */
 async function move(page: Page, to: string, reason: string) {
-  const form = region(page, "Move to another state");
+  const form = await openItemForm(page, "Move to another state");
   await form.getByLabel("Move to").selectOption(to);
   await form.getByLabel("Reason").selectOption({ label: reason });
   await form.getByRole("button", { name: "Move" }).click();
@@ -162,7 +163,7 @@ test("S34: a draft site with draft items is left out of every count until made a
     await expect(page.getByLabel("Show drafts")).toBeChecked();
     await page.getByTestId("grid-items").getByRole("link", { name: host, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: host })).toBeVisible();
-    const details = region(page, "Details");
+    const details = await openDetails(page);
     await expect(details.getByLabel("Record status")).toHaveValue("draft");
     await details.getByLabel("Record status").selectOption({ label: "Active" });
     await details.getByRole("button", { name: "Save" }).click();

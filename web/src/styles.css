@@ -586,17 +586,6 @@ tr.dim th {
   overflow-anchor: none;
 }
 
-/* 0.9.5: under an item's name, links to the sections of its page (P-189). Not sticky. */
-.section-links ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9rem;
-}
-
 .hid {
   display: block;
   color: var(--ink-muted);
@@ -3731,4 +3720,167 @@ dialog.person-dialog {
 
 .geography-place > section:first-child {
   margin-top: 0.5rem;
+}
+
+/* --- one item in one window (P-399) ----------------------------------------------- */
+
+/* Where the item is, as links in a row, each parted from the one before. */
+.item-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.item-path li + li::before {
+  content: "› ";
+  color: var(--ink-muted);
+}
+
+.path-step {
+  display: inline;
+  padding: 0;
+  color: var(--ink-link);
+}
+
+/* The item itself is not drawn as a chosen tab. */
+.item-path .path-step[aria-current="page"] {
+  color: var(--ink-link);
+  background: none;
+}
+
+/* Where it is, and at the right what can be done; beneath it the name and how it is doing. */
+.item-way,
+.item-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+
+.item-head :where(h1, p) {
+  margin: 0;
+}
+
+.item-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+}
+
+.item-actions {
+  margin-left: auto;
+}
+
+.item-actions .t-button {
+  padding: 0.3rem 0.7rem;
+}
+
+.more {
+  position: relative;
+}
+
+.item-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.25rem;
+  margin: 0.15rem 0 0.5rem;
+}
+
+.said-label {
+  color: var(--ink-secondary);
+}
+
+.item-facts {
+  margin: 0.5rem 0 1rem;
+}
+
+.fact-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem 1.5rem;
+}
+
+.fact-columns .facts {
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  align-content: start;
+}
+
+/* Side by side where each table has room, one above the other where it has not. */
+.item-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.5rem;
+}
+
+.item-beside :where(section) {
+  margin: 0.5rem 0 1rem;
+}
+
+@media (min-width: 64rem) {
+  .fact-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .item-beside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .item-beside table.narrow {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .item-beside :is(th, td) {
+    padding: 0.25rem 0.4rem;
+  }
+}
+
+/* A part that is one line until it is opened: its name, then its count or its value. */
+.part {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Files and links has a box of its own where it is a section. */
+.part.references {
+  padding: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.part:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.part > details > :where(summary) {
+  padding: 0.25rem 0.25rem;
+  cursor: pointer;
+}
+
+.part > details > summary:hover {
+  background: var(--fill-selected);
+}
+
+.part > details > summary > :is(h2, h3) {
+  display: inline-block;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.part-value {
+  margin-left: 0.75rem;
+  color: var(--ink-secondary);
+}
+
+.part-body {
+  padding: 0.5rem 0.25rem 1rem 1.1rem;
+}
+
+.form-close {
+  margin: 0.5rem 0 0;
 }

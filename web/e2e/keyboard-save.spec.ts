@@ -27,6 +27,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
+import { openDetails } from "./itemSteps";
 import { expectKeyboardOn, open, press, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, read } from "./retiredSteps";
@@ -149,6 +150,7 @@ for (const { what, make: made } of LONG) {
       await page.setViewportSize(size);
       for (const { at, field } of places) {
         await page.goto(at);
+        if (at.includes("/items/")) await openDetails(page);
         const form = region(page, "Details").locator("form");
         const box = form.locator(`[name="${field}"]`);
         const save = form.getByRole("button", { name: "Save", exact: true });
@@ -216,7 +218,7 @@ test("whoever scrolls up after a save, while the page reads its lists again, is 
 async function tagged(page: Page, settled: () => Promise<void>, at: string, tag: string) {
   await page.goto(at);
   await settled();
-  const form = region(page, "Details").locator("form");
+  const form = (await openDetails(page)).locator("form");
   const box = form.locator('[name="asset_tag"]');
   await box.fill(tag);
   return { form, box, save: form.getByRole("button", { name: "Save", exact: true }) };
@@ -650,6 +652,7 @@ test("after a save the form offers an owner and a tag made meanwhile, and stays 
   ].entries()) {
     await page.goto(at);
     await settled();
+    if (at.includes("/items/")) await openDetails(page);
     const form = region(page, "Details").locator("form");
     const name = `Made meanwhile ${suffix} ${field}`;
     // Named after no field: the tag is offered in the forms of every other file.

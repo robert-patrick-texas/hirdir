@@ -28,6 +28,7 @@ import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
 import { TextField } from "./Field";
 import { ReviewMark } from "./HostFacts";
+import { Part } from "./Part";
 import { Problem } from "./Problem";
 import { ChangedMeanwhile, useOpenedIntoView } from "./RecordForm";
 import { useOpeners } from "./RowForm";
@@ -106,14 +107,28 @@ export function ObservedHardware({
 
   if (!seen && !mayEdit) return null;
   return (
-    <section
-      aria-labelledby="hardware-seen"
+    <Part
+      id="hardware-seen"
+      title="Hardware seen"
+      headingRef={openers.opener(HEADING)}
+      value={
+        differs ? (
+          <>
+            differs from the record <ReviewMark />
+          </>
+        ) : seen ? (
+          item.hardware_differs === false ? (
+            "matches the record"
+          ) : (
+            "seen"
+          )
+        ) : (
+          "nobody has looked"
+        )
+      }
       data-testid="hardware-seen"
       data-differs={item.hardware_differs ?? undefined}
     >
-      <h2 id="hardware-seen" ref={openers.opener(HEADING)} tabIndex={-1}>
-        Hardware seen
-      </h2>
       <p className="hint">
         What the device itself says it is, as a tool or a person saw it. The record stays as it is.
       </p>
@@ -231,7 +246,7 @@ export function ObservedHardware({
           }}
         />
       )}
-    </section>
+    </Part>
   );
 }
 

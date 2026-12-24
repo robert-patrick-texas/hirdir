@@ -13,6 +13,7 @@
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { openDetails, openItemForm } from "./itemSteps";
 import { type Headers, session } from "./referenceSteps";
 import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -172,7 +173,7 @@ test("the form of standing offers only what the state of the item allows (P-191)
     await route.continue();
   });
   await openItem(page, prod.hid, host("kiln-sw-prod"));
-  const standing = region(page, "Change the disposition, Expected online or Watch");
+  const standing = await openItemForm(page, "Change the disposition, Expected online or Watch");
   const disposition = standing.getByLabel("Disposition");
   const online = standing.getByLabel("Expected online");
   await expect(disposition).toHaveValue("Production");
@@ -227,7 +228,7 @@ test("from an item to the items near it, to its state, to its comments and to it
     await route.continue();
   });
   await openItem(page, edge.hid, host("kiln-sw-edge"));
-  const identity = region(page, "Identity");
+  const identity = region(page, "All facts");
 
   // Its standing among the first facts, with Change, which moves to the form of a move.
   await expect(identity.getByTestId("standing-fact")).toHaveText(
@@ -236,6 +237,7 @@ test("from an item to the items near it, to its state, to its comments and to it
   // The walks above the form are asked for, and come late (P-198 folds them until then).
   await region(page, "Values in force").getByTestId("why-each-value").locator("> summary").click();
   await identity.getByRole("button", { name: "Change the lifecycle state" }).click();
+  await openItemForm(page, "Move to another state");
   const to = region(page, "Move to another state").getByLabel("Move to");
   await expect(to).toBeFocused();
   await expect(region(page, "Values in force").getByTestId("walks")).toBeVisible();
@@ -243,21 +245,19 @@ test("from an item to the items near it, to its state, to its comments and to it
   // And Change beside its comments, to their field of the form of details.
   await page.evaluate(() => window.scrollTo(0, 0));
   await identity.getByRole("button", { name: "Change the comments" }).click();
+  await openDetails(page);
   const comments = region(page, "Details").getByLabel("Comments", { exact: true });
   await expect(comments).toBeFocused();
   await expect(comments).toBeInViewport();
 
-  // Links to the sections of the page, under its name: each moves to its section.
+  // Each other part of the page is a line under its heading, and the address of one moves to
+  // it (P-399).
   await page.evaluate(() => window.scrollTo(0, 0));
-  const sections = page.getByRole("navigation", { name: "Sections of the page" });
-  await expect(sections).toBeInViewport();
-  const names = await sections.getByRole("link").allTextContents();
-  for (const name of ["Identity", "Lifecycle", "Details", "History"]) expect(names).toContain(name);
-  expect(names.length, "one link for each section of the page").toBe(
-    (await page.locator("main section > h2[id]").count()) -
-      (await page.locator("main section section > h2[id]").count()),
-  );
-  await sections.getByRole("link", { name: "History", exact: true }).click();
+  const names = await page.locator("main section.part > details > summary h2").allTextContents();
+  for (const name of ["All facts", "Lifecycle", "History"]) expect(names).toContain(name);
+  await page.evaluate(() => {
+    window.location.hash = "history";
+  });
   await expect(page.getByRole("heading", { level: 2, name: "History" })).toBeInViewport();
   await expect(page.getByRole("heading", { level: 1, name: host("kiln-sw-edge") })).toBeAttached();
   expect(new URL(page.url()).hash).toBe("#history");
@@ -288,11 +288,10 @@ test("from an item to the items near it, to its state, to its comments and to it
   const seenToo = await watch(context);
   await signIn(looking, viewer);
   await openItem(looking, edge.hid, host("kiln-sw-edge"));
-  const links = looking.getByRole("navigation", { name: "Sections of the page" });
-  const facts = region(looking, "Identity");
-  await expect(links.getByRole("link", { name: "History", exact: true })).toBeVisible();
-  await expect(links.getByRole("link", { name: "Lifecycle", exact: true })).toBeVisible();
-  await expect(links.getByRole("link", { name: "Details", exact: true })).toHaveCount(0);
+  const facts = region(looking, "All facts");
+  await expect(looking.getByRole("heading", { level: 2, name: "History" })).toBeVisible();
+  await expect(looking.getByRole("heading", { level: 2, name: "Lifecycle" })).toBeVisible();
+  await expect(looking.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await expect(facts.getByRole("button", { name: /^Change/ })).toHaveCount(0);
   await expect(facts.getByRole("link", { name: /^items here at/ })).toHaveCount(2);
   await expectClean(looking, seenToo);
@@ -325,8 +324,8 @@ test("Save stays in reach, the field with the keyboard is not under it, and New 
   await openItem(page, made.item ?? "", host("kiln-sw-01"));
 
   // From Change beside the location to its field: Save is at the foot of the window.
-  await region(page, "Identity").getByRole("button", { name: "Change the location" }).click();
-  const details = region(page, "Details");
+  await region(page, "All facts").getByRole("button", { name: "Change the location" }).click();
+  const details = await openDetails(page);
   const location = details.getByLabel("Location", { exact: true });
   await expect(location).toBeFocused();
   const save = details.getByRole("button", { name: "Save", exact: true });
@@ -344,7 +343,7 @@ test("Save stays in reach, the field with the keyboard is not under it, and New 
       const focused = document.activeElement as HTMLElement | null;
       const footer = document.querySelector('section[aria-labelledby="details"] .form-foot');
       if (!focused || !footer || footer.contains(focused)) return null;
-      if (!focused.closest('section[aria-labelledby="details"]')) return null;
+      if (!focused.closest('section[aria-labelledby="details"] form')) return null;
       const box = focused.getBoundingClientRect();
       const above = Math.min(footer.getBoundingClientRect().top, window.innerHeight);
       return { top: box.top, bottom: box.bottom, above };

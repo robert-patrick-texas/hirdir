@@ -24,6 +24,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { openItemForm } from "./itemSteps";
 import { expectKeyboardOn, keyboardOn, open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, goAhead, makePerson, putAway, read } from "./retiredSteps";
@@ -86,7 +87,7 @@ test("Reload, pressed with the keyboard, leaves it at the next field or button o
   const path = await openNewItem(page, request, headers, settled, "next");
 
   // Pressed with a pointer, Reload leaves no ring.
-  const condition = region(page, "Record the condition");
+  const condition = await openItemForm(page, "Record the condition");
   await changeItem(request, headers, path);
   await condition.getByLabel("Condition").selectOption({ index: 1 });
   const pointed = answer(page, "PATCH", path);
@@ -108,7 +109,7 @@ test("Reload, pressed with the keyboard, leaves it at the next field or button o
   await expectKeyboardOn(page, settled, condition.getByLabel("Condition"));
 
   // A move to another state: to the state to move to.
-  const moving = region(page, "Move to another state");
+  const moving = await openItemForm(page, "Move to another state");
   await changeItem(request, headers, path);
   await moving.getByLabel("Move to").selectOption("Assigned");
   const moved = answer(page, "POST", `${path}/transition`);
@@ -137,7 +138,7 @@ test("a press after Reload, before the newer item has come, sends nothing and sa
   const headers = await session(request, account);
   const { seen, settled } = await open(page, account);
   const path = await openNewItem(page, request, headers, settled, "early");
-  const moving = region(page, "Move to another state");
+  const moving = await openItemForm(page, "Move to another state");
   await changeItem(request, headers, path);
   await moving.getByLabel("Move to").selectOption("Assigned");
   const refused = answer(page, "POST", `${path}/transition`);

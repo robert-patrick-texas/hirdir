@@ -358,7 +358,7 @@ function openedByPress(form: Element): boolean {
  * A form opened by a press comes into the window and its first field takes the keyboard
  * (P-190): the whole form where it fits in the window, and from its heading where not.
  */
-function bringIntoView(section: HTMLElement): void {
+export function bringIntoView(section: HTMLElement): void {
   const heading = section.querySelector<HTMLElement>("h2, h3");
   if (section.getBoundingClientRect().height <= window.innerHeight) {
     section.scrollIntoView({ block: "nearest" });

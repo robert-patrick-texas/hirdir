@@ -7,6 +7,7 @@
 
 import { expect, type Page } from "@playwright/test";
 import { answer, queried } from "./answers";
+import { openItemForm } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
@@ -56,13 +57,13 @@ test("a new item is watched in full unless Ping only is chosen, the next like it
   // On its page: among the first facts, with Change, and beside the intent.
   const path = `/items/${made.hid}`;
   await page.goto(`.${path}`);
-  const fact = region(page, "Identity").getByTestId("watch-fact");
+  const fact = region(page, "All facts").getByTestId("watch-fact");
   await expect(fact).toHaveText("Ping only");
   await expect(page.getByTestId("watch")).toHaveText("Ping only");
   await expect(page.getByTestId("intent")).toHaveText("Expected online");
   await settled();
-  await region(page, "Identity").getByRole("button", { name: "Change the watch" }).click();
-  const standing = region(page, "Change the disposition, Expected online or Watch");
+  await region(page, "All facts").getByRole("button", { name: "Change the watch" }).click();
+  const standing = await openItemForm(page, "Change the disposition, Expected online or Watch");
   const watched = standing.getByLabel("Watch");
   await expect(watched).toBeFocused();
   await expect(watched).toHaveValue("ping");

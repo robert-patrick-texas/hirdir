@@ -15,6 +15,7 @@
 
 import { expect, type Page } from "@playwright/test";
 import { chooseColumns, gridRow, openContract, pickContract, ROOM } from "./contractSteps";
+import { openDetails } from "./itemSteps";
 import { freshGrid, importFile, openItem, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -89,7 +90,9 @@ test("S42: the flag on a model and on an item, the coverage report, and a renewa
 
   // One telephone says No of its own; the first has the model's, with that source.
   await openItem(page, ownNo);
+  await openDetails(page);
   await region(page, "Details").getByLabel("Not to be renewed").selectOption({ label: "No" });
+  await openDetails(page);
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(flagInForce(page)).toHaveAttribute("data-source", "own");

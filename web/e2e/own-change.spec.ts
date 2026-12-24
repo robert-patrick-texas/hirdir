@@ -7,6 +7,7 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { openItemForm } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
@@ -42,7 +43,8 @@ test("a second form of an item saved while the first is out, or before the item 
   const path = `/items/${item.hid}`;
   const { seen, settled } = await open(page, account);
   await page.goto(`.${path}`);
-  const standing = region(page, "Change the disposition, Expected online or Watch");
+  const standing = await openItemForm(page, "Change the disposition, Expected online or Watch");
+  await openItemForm(page, "Record the condition");
   const { form, choice, save } = condition(page);
   await expect(save).toBeVisible();
   await settled();
@@ -114,6 +116,7 @@ test("a form of an item saved at once after the item is replaced is not sent, an
   expect((await replaced).status()).toBe(201);
   await expect.poll(reading.asked).toBeGreaterThan(0);
 
+  await openItemForm(page, "Record the condition");
   const { form, choice, save } = condition(page);
   await choice.selectOption({ label: "Good" });
   await save.click();

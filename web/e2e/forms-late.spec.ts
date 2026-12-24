@@ -39,6 +39,7 @@ import { type APIRequestContext, expect, type Locator, type Page } from "@playwr
 import { choosePerson, makeAgent } from "./agentSteps";
 import { answer } from "./answers";
 import { expectHeard, heardOn, listen } from "./heard";
+import { openDetails, openItemForm } from "./itemSteps";
 import { open, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, makePerson, putAway, read } from "./retiredSteps";
@@ -84,12 +85,12 @@ test("after a stale save, Reload under another form reads the item again, and De
   });
 
   // Details is refused as stale, and then the condition is.
-  const details = region(page, "Details").locator("form");
+  const details = (await openDetails(page)).locator("form");
   const tag = details.locator('[name="asset_tag"]');
   await tag.fill(`AT-${suffix}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(details.getByText("Record changed.")).toBeVisible();
-  const condition = region(page, "Record the condition");
+  const condition = await openItemForm(page, "Record the condition");
   await condition.getByLabel("Condition").selectOption({ index: 1 });
   await condition.getByRole("button", { name: "Save condition" }).click();
   await expect(condition.getByText("Record changed.")).toBeVisible();
@@ -129,7 +130,7 @@ test("Saving… is heard: its region is on the page, empty, before the words com
   await late(page);
   await page.goto(`./items/${item.hid}`);
   await settled();
-  const details = region(page, "Details").locator("form");
+  const details = (await openDetails(page)).locator("form");
   await details.locator('[name="asset_tag"]').fill(`SV-${suffix}`);
   const letGo = await hold(page, "PATCH", `**/api/v1/items/${item.hid}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
@@ -295,7 +296,7 @@ test("a save that was stored but whose answer was lost is not blamed on someone 
   await late(page);
   await page.goto(`./items/${item.hid}`);
   await settled();
-  const details = region(page, "Details").locator("form");
+  const details = (await openDetails(page)).locator("form");
   const tag = details.locator('[name="asset_tag"]');
   // 0.9.27: the server out of reach is an error, a stale save a warning (P-387 (2)).
   const refusal = details.locator(".alert-error");
@@ -631,7 +632,7 @@ test("once the item is read again after a save whose answer was lost, a later st
   await late(page);
   await page.goto(`./items/${item.hid}`);
   await settled();
-  const details = region(page, "Details").locator("form");
+  const details = (await openDetails(page)).locator("form");
   const tag = details.locator('[name="asset_tag"]');
   const refusal = details.locator(".alert-error");
   await tag.fill(`KEPT-${suffix}`);
@@ -642,7 +643,7 @@ test("once the item is read again after a save whose answer was lost, a later st
 
   // The condition is saved with the version the page holds, and is stale against that
   // save. Reload under it reads the item again, with the save in it.
-  const condition = region(page, "Record the condition");
+  const condition = await openItemForm(page, "Record the condition");
   await condition.getByLabel("Condition").selectOption({ index: 1 });
   await condition.getByRole("button", { name: "Save condition" }).click();
   await expect(condition.getByText("Record changed.")).toBeVisible();
@@ -686,7 +687,7 @@ test("after a save whose answer was lost, a stale refusal under Record the hardw
   await late(page);
   await page.goto(`.${path}`);
   await settled();
-  const details = region(page, "Details").locator("form");
+  const details = (await openDetails(page)).locator("form");
   const tag = details.locator('[name="asset_tag"]');
   await tag.fill(`LOST-${suffix}`);
   await loseNextSave(page, path);

@@ -12,6 +12,7 @@
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { openDetails } from "./itemSteps";
 import { type Headers, session } from "./referenceSteps";
 import { noSidewaysScroll } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
@@ -72,6 +73,7 @@ test("Enter in a location field asks again for the same text, and finds a locati
   const seen = await watch(page.context());
   await signIn(page, account);
   await openTheItem(page);
+  await openDetails(page);
 
   let asked = 0;
   page.on("request", (sent) => {
@@ -107,6 +109,7 @@ test("after Save at the foot of an item's page, what the page answers is in the 
   const seen = await watch(page.context());
   await signIn(page, account);
   await openTheItem(page);
+  await openDetails(page);
 
   const form = details(page);
   const saved = page.getByRole("status").filter({ hasText: "Item saved." });
@@ -161,7 +164,7 @@ test("Change beside the location of an item puts the keyboard in its field", asy
   });
   await openTheItem(page);
 
-  const identity = page.getByRole("region", { name: "Identity" });
+  const identity = page.getByRole("region", { name: "All facts" });
   // By keyboard: Change is reached and pressed with Enter.
   await identity.getByRole("button", { name: "Change the location" }).focus();
   await page.keyboard.press("Enter");
@@ -194,6 +197,7 @@ test("a new site with no location is named under the Location field, with a link
   const seen = await watch(page.context());
   await signIn(page, account);
   await openTheItem(page);
+  await openDetails(page);
 
   await details(page).getByLabel("Location", { exact: true }).fill(quay);
   await expect(details(page).getByText("No location matches.")).toBeVisible();
@@ -223,6 +227,7 @@ test("a site made meanwhile is named when the person comes back to the tab", asy
   const seen = await watch(page.context());
   await signIn(page, account);
   await openTheItem(page);
+  await openDetails(page);
 
   // No site of that name yet: nothing is named.
   await details(page).getByLabel("Location", { exact: true }).fill(wharf);

@@ -27,6 +27,7 @@
 
 import { expect } from "@playwright/test";
 import { chooseLocation, expectCounts, offered, places, treeRow } from "./geographySteps";
+import { openDetails } from "./itemSteps";
 import {
   count,
   importFile,
@@ -181,7 +182,7 @@ test("S28: an owner outside the team says why, once, and what is given to it is 
   // The item is given that owner, and nothing more is asked: the form has no input for
   // a reason, and says of the owner chosen that it is outside the team, and why.
   await openItem(page, second);
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await expect(details.getByLabel("Reason for the exception")).toHaveCount(0);
   await expect(details).not.toContainText("This owner is outside the operations team");
   await details.getByLabel("Owner").selectOption({ label: facilities });
@@ -344,6 +345,7 @@ test("a new site is planned: spares and a stack are given a planned location the
     `Planned for ${annexRoom}, when that place is made active`,
   );
   await expect(page.getByTestId("planned-location")).toHaveAttribute("data-source", "own");
+  await openDetails(page);
   await expect(region(page, "Details").getByTestId("chosen-planned_location_hid")).toHaveText(
     annexRoom,
   );
@@ -419,7 +421,7 @@ test("a new site is planned: spares and a stack are given a planned location the
   );
   await expect(page.getByTestId("planned-location")).toHaveAttribute("data-source", "device_group");
   // Its form shows what it has from the stack, and that a choice here overrides it.
-  const looseDetails = region(page, "Details");
+  const looseDetails = await openDetails(page);
   await expect(looseDetails.getByTestId("chosen-location_hid")).toHaveText("None of its own");
   await expect(looseDetails.getByTestId("location-note")).toContainText(
     `It is in ${store}, from the group ${plannedStack}`,
@@ -437,6 +439,7 @@ test("a new site is planned: spares and a stack are given a planned location the
   await expect(page.getByTestId("location")).toContainText(store);
   await expect(page.getByTestId("location")).toHaveAttribute("data-source", "own");
   await expect(page.getByTestId("planned-location")).toHaveAttribute("data-source", "device_group");
+  await openDetails(page);
   await expect(region(page, "Details").locator('[data-field="location_hid"]')).toContainText(
     "Clear it and save, and the item is where its group is again.",
   );

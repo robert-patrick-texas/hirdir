@@ -17,12 +17,13 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
-import { plural } from "../lib/format";
+import { countText, plural } from "../lib/format";
 import { toApiError, useAction, useLoad, useRemoved } from "../lib/hooks";
 import { Keys, withKey } from "../lib/idempotency";
 import { isWebAddress } from "../lib/links";
 import { useChoices } from "../lib/lists";
 import { choiceLabel } from "../lib/options";
+import { openPart } from "../lib/parts";
 import {
   type FileTypes,
   fileTypesOf,
@@ -47,6 +48,7 @@ import {
 } from "../lib/references";
 import { LOADING } from "../lib/words";
 import { TextAreaField, TextField } from "./Field";
+import { Part } from "./Part";
 import { PictureViewer } from "./PictureViewer";
 import { Notice, Problem } from "./Problem";
 import {
@@ -194,6 +196,8 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
     if (!mayEdit) return;
     event.preventDefault();
     setDragging(false);
+    // Dropped on its closed line, the files show in the part, which opens (P-399).
+    openPart(id);
     add(Array.from(event.dataTransfer.files));
   }
 
@@ -241,8 +245,11 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
   }
 
   return (
-    <section
-      aria-labelledby={id}
+    <Part
+      id={id}
+      title="Files and links"
+      level={level}
+      value={listed.data && (all.length === 0 ? "none" : countText(all.length))}
       className="references"
       data-testid="files-and-links"
       data-dragging={dragging ? "true" : undefined}
@@ -250,9 +257,6 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
       onDragLeave={mayEdit ? dragLeave : undefined}
       onDrop={mayEdit ? drop : undefined}
     >
-      <Heading level={level} id={id}>
-        Files and links
-      </Heading>
       {children}
       <Problem error={listed.error ?? choices.error ?? types.error} />
       <Problem error={fetching.error} />
@@ -315,7 +319,7 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
         onMove={setViewing}
         onClose={() => setViewing(null)}
       />
-    </section>
+    </Part>
   );
 }
 

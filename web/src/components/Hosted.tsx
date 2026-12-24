@@ -12,6 +12,7 @@ import { itemName, plural } from "../lib/format";
 import { useLoad } from "../lib/hooks";
 import { hostedListPath, hostedRows } from "../lib/hosting";
 import { CATALOG_KINDS, optionLabel } from "../lib/options";
+import { Part } from "./Part";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
 
@@ -35,8 +36,12 @@ export function WhatRunsOnIt({ of, hid, count, version }: WhatRunsOnItProps) {
   const rows = hosted.data ? hostedRows(hosted.data.items) : [];
   const beneath = rows.filter((row) => row.depth > 1).length;
   return (
-    <section aria-labelledby="hosted" data-testid="hosted">
-      <h2 id="hosted">What runs on it ({count.toLocaleString("en-US")})</h2>
+    <Part
+      id="hosted"
+      title={`What runs on it (${count.toLocaleString("en-US")})`}
+      value={beneath > 0 ? `and ${plural(beneath, "more")} on those` : undefined}
+      data-testid="hosted"
+    >
       {/* There from the start: the list to tick them in and give them another host. */}
       <p>
         <Link to={hostedListPath(of, hid)} data-testid="hosted-in-list">
@@ -88,6 +93,6 @@ export function WhatRunsOnIt({ of, hid, count, version }: WhatRunsOnItProps) {
           </div>
         </>
       )}
-    </section>
+    </Part>
   );
 }

@@ -39,6 +39,7 @@ import type { Chosen } from "../lib/transfer";
 import { SHOW_ARCHIVED, SHOW_RETIRED } from "../lib/words";
 import { TextAreaField } from "./Field";
 import type { GridAction } from "./grid/DataGrid";
+import { Part } from "./Part";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
 
@@ -677,8 +678,7 @@ export function DeleteRecord({ kind, hid, name }: DeleteRecordProps) {
   const one = kind === "item" ? "an item" : "a group";
   const list = kind === "item" ? "/items" : "/groups";
   return (
-    <section aria-labelledby="delete-record">
-      <h2 id="delete-record">Delete</h2>
+    <Part id="delete-record" title="Delete" value="only for a mistake">
       <RemovalOutcome kind={kind} outcome={outcome} ticked={false} />
       <p>
         Delete only {one} that should never have existed, such as one a wrong file made. Retire{" "}
@@ -711,6 +711,6 @@ export function DeleteRecord({ kind, hid, name }: DeleteRecordProps) {
           }}
         />
       )}
-    </section>
+    </Part>
   );
 }

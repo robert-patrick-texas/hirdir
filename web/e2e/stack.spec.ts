@@ -35,6 +35,7 @@
 
 import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
+import { openDetails, openItemForm } from "./itemSteps";
 import {
   freshGrid,
   importFile,
@@ -330,7 +331,9 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   await expect(health).toContainText("it is observed online");
   // A member whose hardware has failed: the stack is degraded, and says how many.
   await openItem(page, three);
+  await openItemForm(page, "Record the condition");
   await region(page, "Record the condition").getByLabel("Condition").selectOption("failed");
+  await openItemForm(page, "Record the condition");
   await region(page, "Record the condition")
     .getByRole("button", { name: "Save condition" })
     .click();
@@ -372,7 +375,9 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   await page.getByText("Columns", { exact: true }).click();
   // The switch is good again, and so is the stack.
   await openItem(page, three);
+  await openItemForm(page, "Record the condition");
   await region(page, "Record the condition").getByLabel("Condition").selectOption("good");
+  await openItemForm(page, "Record the condition");
   await region(page, "Record the condition")
     .getByRole("button", { name: "Save condition" })
     .click();
@@ -380,7 +385,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
 
   // A member of the stack with another owner: the owner of the stack is marked (P-67).
   await openItem(page, four);
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await details.getByLabel("Owner").selectOption({ label: campus });
   await details.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Item saved.")).toBeVisible();
@@ -702,7 +707,7 @@ test("S23: the same address under two networks, and twice under one", async ({ p
     "data-address",
     shared,
   );
-  const stated = region(page, "Identity").getByTestId("mgmt-addresses").getByRole("listitem");
+  const stated = region(page, "All facts").getByTestId("mgmt-addresses").getByRole("listitem");
   await expect(stated).toHaveCount(2);
   await expect(stated.nth(0)).toContainText(`IPv4 ${fourth}`);
   await expect(stated.nth(1)).toContainText(`IPv6 ${second}`);

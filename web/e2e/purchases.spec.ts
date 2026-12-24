@@ -21,6 +21,7 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { chooseColumns, ROOM, resetGrid } from "./contractSteps";
+import { openDetails } from "./itemSteps";
 import { importFile, main, openItem, region, summary } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -342,12 +343,12 @@ test("D-161: an item put on a line is of its model, and what 0.6.0 let in is mar
   await nameLine(page, secondLine);
   await expect(page.getByText(`${noModel} counts as received on ${secondLine}.`)).toBeVisible();
   await expect(
-    region(page, "Identity").getByRole("link", { name: `${vendor} ${pid}` }),
+    region(page, "All facts").getByRole("link", { name: `${vendor} ${pid}` }),
   ).toBeVisible();
   await expect(page.getByTestId("purchase-line-mismatch")).toHaveCount(0);
 
   // While it is on the line its model is not changed, and the form says so beside it.
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await chooseEntry(details, otherPid);
   await details.getByRole("button", { name: "Save" }).click();
   await expect(

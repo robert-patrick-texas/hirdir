@@ -1,4 +1,12 @@
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
@@ -13,13 +21,26 @@ import { CheckField, SelectField } from "../components/Field";
 import { HealthWithReasons, Observation, ObservedText } from "../components/Health";
 import { WhatRunsOnIt } from "../components/Hosted";
 import { HostFacts } from "../components/HostFacts";
+import { ItemFacts } from "../components/ItemFacts";
+import {
+  ChangeLink,
+  FORM_AT,
+  type FormName,
+  ItemForms,
+  OpenedForm,
+  OpensForms,
+  useForms,
+} from "../components/ItemForms";
 import { Memberships, MinorItems, Place, Replacement } from "../components/ItemStructure";
+import { ItemTop } from "../components/ItemTop";
 import { LinkList } from "../components/Links";
 import { MinorLine } from "../components/MinorLine";
+import type { MoreChoice } from "../components/MoreMenu";
 import { OPERATOR_HINT, PLAN_HINT } from "../components/NewItem";
 import { ObservedHardware } from "../components/ObservedHardware";
 import { Operator, OperatorNote } from "../components/Operator";
 import { Pager } from "../components/Pager";
+import { Part, PartLines } from "../components/Part";
 import { Notice, Problem } from "../components/Problem";
 import { ItemPurchaseLine } from "../components/PurchaseLine";
 import { EditForm } from "../components/RecordForm";
@@ -42,9 +63,9 @@ import {
   sourceHint,
   sourceLabel,
 } from "../lib/effective";
-import { formatMac, formatValue, itemName } from "../lib/format";
-import { CONDITION_LIST } from "../lib/health";
-import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { formatMac, formatValue, itemName, plural } from "../lib/format";
+import { CONDITION_LIST, healthLabel } from "../lib/health";
+import { type Loaded, useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import {
   contextSerial,
   HOST_FIELD,
@@ -78,10 +99,10 @@ import {
   choiceLabel,
   choiceOptions,
   optionLabel,
-  RECORD_STATUSES,
   SETTABLE_STATUSES,
 } from "../lib/options";
 import { ownerOption } from "../lib/owners";
+import { openPart, partOfAddress } from "../lib/parts";
 import type { FieldSpec, FormValues } from "../lib/patch";
 import { entryLabel, entrySeen, pickLabel } from "../lib/pick";
 import { itemsWithin, placePath } from "../lib/places";
@@ -165,11 +186,9 @@ function notRenewedHint(item: Item): string {
   return `${what} Blank, and its model says nothing: No.`;
 }
 
-/** Items → one item: what it is, the values in force, its standing, and its history. */
+/** Items → one item: what a person comes for first, and one line for each other part (P-399). */
 export function ItemDetail() {
   const { hid = "" } = useParams();
-  const { user } = useAuth();
-  const mayEdit = allows(user.role, "inventory");
   const item = useLoad(`item ${hid}`, (signal) =>
     api.request("get", "/api/v1/items/{hid}", { path: { hid }, signal }),
   );
@@ -177,7 +196,6 @@ export function ItemDetail() {
   const rules = useRules();
   // 0.9.8: what was done, and the same in parts with records as links (P-242).
   const [done, setDone] = useState<{ text: string; parts?: SaidPart[] }>({ text: "" });
-  const states = useMemo(() => stateNames(rules.data ?? []), [rules.data]);
   useTitle(item.data ? itemName(item.data) : "Item");
 
   function changed(text: string, parts?: SaidPart[]) {
@@ -186,188 +204,258 @@ export function ItemDetail() {
   }
 
   const record = item.data;
-  // 0.9.20: the form that replaces the item is opened from its own section, and from what
-  // was seen of its hardware (P-336). 0.9.33: it stays while the item is read again, as every
-  // form of the page does, and goes once the item is replaced: Reload took it away, with all
-  // that was typed in it (P-397). It holds the item it is open for.
-  const [replacing, setReplacing] = useState("");
-  return (
+  const said = (
     <>
-      <p className="crumbs">
-        <Link to="/items">Items</Link>
-      </p>
-      <h1>
-        {record ? itemName(record) : "Item"}
-        {record && record.record_status !== "active" && (
-          <span className="badge t-badge t-attention">
-            {optionLabel(RECORD_STATUSES, record.record_status)}
-          </span>
-        )}
-      </h1>
-      {/* 0.9.6: what a minor item is and where, under its heading (P-216). */}
-      {record && <MinorLine item={record} choices={choices.data} />}
-      {/* 0.9.5: links to the sections of the page that are on it (P-189). */}
-      {record && <SectionLinks version={`${record.hid} ${record.row_version}`} />}
       <Problem error={item.error} />
       <Problem error={choices.error ?? rules.error} />
       <Notice {...done} />
-      {item.loading && !record && <UnderWay words={LOADING} />}
-      {record && (
-        <>
-          <Facts
-            item={record}
-            choices={choices.data}
-            mayChange={mayEdit && record.record_status !== "retired"}
-            onChanged={changed}
-            onReload={item.reload}
-          />
-          <Doing
-            key={`doing ${record.hid}`}
-            item={record}
-            choices={choices.data}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            onChanged={changed}
-            onReload={item.reload}
-          />
-          {/* 0.9.20: the hardware a tool saw, and where it is not the record's (P-336). */}
-          <ObservedHardware
-            key={`hardware ${record.hid}`}
-            item={record}
-            read={item}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            onReplace={() => {
-              setReplacing(record.hid);
-              document.getElementById("replacement")?.scrollIntoView({ block: "start" });
-            }}
-            onChanged={changed}
-          />
-          <Place
-            key={`place ${record.hid}`}
-            item={record}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            onChanged={changed}
-            onReload={item.reload}
-          />
-          <MinorItems
-            item={record}
-            states={states}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            onChanged={changed}
-          />
-          <Memberships item={record} />
-          {/* 0.9.8: what runs on it, and on those (P-250). */}
-          <WhatRunsOnIt
-            of="item"
-            hid={record.hid}
-            count={record.hosted_count}
-            version={String(record.row_version)}
-          />
-          {/* 0.8.0: the circuits it is connected to, each with its side (P-147). */}
-          <ConnectedCircuits circuits={record.circuits} whose={itemName(record)} />
-          {/*
-            0.9.0: its own references, its model's and those of where it is (P-158). A
-            retired item keeps its references and takes more.
-          */}
-          <References
-            key={`references ${record.hid}`}
-            holder={{ kind: "item", hid: record.hid }}
-            mayEdit={mayEdit}
-          />
-          <Addresses
-            key={`addresses ${record.hid}`}
-            holder={{ item_hid: record.hid }}
-            whose={itemName(record)}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            onChanged={item.reload}
-          />
-          <ItemCoverage
-            key={`coverage ${record.hid}`}
-            item={record}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            onChanged={changed}
-          />
-          <Registrations
-            key={`registrations ${record.hid}`}
-            holder={{ item_hid: record.hid }}
-            whose={itemName(record)}
-            note="The item's own registrations. A system that knows a stack or a cluster as one device registers the group. The group's registrations are listed below, to read."
-            throughGroups={record.group_registrations}
-            review={record.review}
-            retireAt="retire"
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            onChanged={changed}
-          />
-          <ItemPurchaseLine
-            key={`purchase ${record.hid}`}
-            item={record}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            onChanged={changed}
-            onReload={item.reload}
-          />
-          <ValuesInForce item={record} choices={choices.data} />
-          <Lifecycle
-            key={`lifecycle ${record.hid}`}
-            item={record}
-            rules={rules.data ?? []}
-            choices={choices.data}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            mayForce={allows(user.role, "admin")}
-            onChanged={changed}
-            onReload={item.reload}
-          />
-          {mayEdit && record.record_status !== "retired" && (
-            <Details
-              key={`details ${record.hid}`}
-              item={record}
-              choices={choices.data}
-              onSaved={() => changed(saved("Item"))}
-              onReload={item.reload}
-            />
-          )}
-          <Replacement
-            key={`replacement ${record.hid}`}
-            item={record}
-            open={replacing === record.hid}
-            onOpen={(open) => setReplacing(open ? record.hid : "")}
-            choices={choices.data}
-            mayEdit={mayEdit && record.record_status !== "retired"}
-            // 0.9.8: an Admin removes a replacement that was a mistake (P-238).
-            mayRemove={allows(user.role, "admin")}
-            onChanged={changed}
-            onReload={item.reload}
-          />
-          {mayEdit && (
-            <RecordStatus
-              key={`status ${record.hid}`}
-              item={record}
-              onChanged={changed}
-              onReload={item.reload}
-            />
-          )}
-          {/* 0.9.7: an Admin deletes an item that was a mistake (P-227). */}
-          {allows(user.role, "admin") && (
-            <DeleteRecord kind="item" hid={record.hid} name={itemName(record)} />
-          )}
-          <History item={record} />
-        </>
-      )}
     </>
   );
+  if (!record) {
+    return (
+      <>
+        <p className="crumbs">
+          <Link to="/items">Items</Link>
+        </p>
+        <h1>Item</h1>
+        {said}
+        {item.loading && <UnderWay words={LOADING} />}
+      </>
+    );
+  }
+  return (
+    // Another item begins with its own parts closed, and its own forms.
+    <ItemForms key={record.hid}>
+      <ItemPage
+        item={record}
+        read={item}
+        choices={choices.data}
+        rules={rules.data ?? []}
+        said={said}
+        onChanged={changed}
+      />
+    </ItemForms>
+  );
+}
+
+interface ItemPageProps {
+  item: Item;
+  /** The item as the page reads it. */
+  read: Loaded<Item>;
+  choices: readonly Choice[] | undefined;
+  rules: readonly Rule[];
+  /** What was refused and what was done, under the head of the page. */
+  said: ReactNode;
+  onChanged: (text: string, parts?: SaidPart[]) => void;
+}
+
+// How long an address waits for the part it names to be on the page, in milliseconds: a part
+// may wait for what it reads, which a busy server sends late.
+const PART_WAIT = 10_000;
+
+/** Go to the button within a part that begins its act, as More does. */
+function goToButton(part: string) {
+  const button = openPart(part)
+    ?.closest("section")
+    ?.querySelector<HTMLElement>(".part-body button");
+  button?.scrollIntoView({ block: "center" });
+  button?.focus({ preventScroll: true });
+}
+
+function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps) {
+  const { user } = useAuth();
+  const { asked, open } = useForms();
+  const inventory = allows(user.role, "inventory");
+  const admin = allows(user.role, "admin");
+  const retired = item.record_status === "retired";
+  const mayEdit = inventory && !retired;
+  const states = useMemo(() => stateNames(rules), [rules]);
+  const onReload = read.reload;
+  // 0.9.20: the form that replaces the item is opened from its own section, and from what
+  // was seen of its hardware (P-336). 0.9.33: it stays while the item is read again, as every
+  // form of the page does, and goes once the item is replaced (P-397).
+  const [replacing, setReplacing] = useState(false);
+
+  function replace() {
+    openPart("replacement")?.scrollIntoView({ block: "start" });
+    setReplacing(true);
+  }
+
+  const more: MoreChoice[] = [
+    ...(mayEdit
+      ? [
+          { label: "Move to another state", act: () => open("move") },
+          { label: "Replace", act: replace },
+          { label: "Retire", act: () => goToButton("retire") },
+        ]
+      : []),
+    ...(inventory && retired ? [{ label: "Bring back", act: () => goToButton("retire") }] : []),
+    ...(admin ? [{ label: "Delete", act: () => goToButton("delete-record") }] : []),
+  ];
+
+  useAddressedPart((id) => {
+    const form = FORM_AT[id];
+    if (form && mayEdit) {
+      open(form);
+      return true;
+    }
+    const heading = openPart(id);
+    heading?.scrollIntoView({ block: "start" });
+    return heading !== null;
+  });
+
+  return (
+    <>
+      <ItemTop item={item} mayEdit={mayEdit} more={more} />
+      {/* 0.9.6: what a minor item is and where, under its heading (P-216). */}
+      <MinorLine item={item} choices={choices} />
+      {said}
+      <ItemFacts item={item} choices={choices} mayChange={mayEdit} />
+      {mayEdit && asked.details && (
+        <Details
+          item={item}
+          choices={choices}
+          onSaved={() => onChanged(saved("Item"))}
+          onReload={onReload}
+        />
+      )}
+      <div className="item-beside">
+        <Addresses
+          holder={{ item_hid: item.hid }}
+          whose={itemName(item)}
+          mayEdit={mayEdit}
+          onChanged={onReload}
+        />
+        <div>
+          {/* 0.8.0: the circuits it is connected to, each with its side (P-147). */}
+          <ConnectedCircuits circuits={item.circuits} whose={itemName(item)} />
+          <Memberships item={item} />
+        </div>
+      </div>
+      <PartLines>
+        <Doing
+          item={item}
+          choices={choices}
+          mayEdit={mayEdit}
+          onChanged={onChanged}
+          onReload={onReload}
+        />
+        <ItemCoverage item={item} mayEdit={mayEdit} onChanged={onChanged} />
+        {/*
+          0.9.0: its own references, its model's and those of where it is (P-158). A
+          retired item keeps its references and takes more.
+        */}
+        <References holder={{ kind: "item", hid: item.hid }} mayEdit={inventory} />
+        <MinorItems item={item} states={states} mayEdit={mayEdit} onChanged={onChanged} />
+        <Place item={item} mayEdit={mayEdit} onChanged={onChanged} onReload={onReload} />
+        {/* 0.9.8: what runs on it, and on those (P-250). */}
+        <WhatRunsOnIt
+          of="item"
+          hid={item.hid}
+          count={item.hosted_count}
+          version={String(item.row_version)}
+        />
+        {/* 0.9.20: the hardware a tool saw, and where it is not the record's (P-336). */}
+        <ObservedHardware
+          item={item}
+          read={read}
+          mayEdit={mayEdit}
+          onReplace={replace}
+          onChanged={onChanged}
+        />
+        <Registrations
+          holder={{ item_hid: item.hid }}
+          whose={itemName(item)}
+          note="The item's own registrations. A system that knows a stack or a cluster as one device registers the group. The group's registrations are listed below, to read."
+          throughGroups={item.group_registrations}
+          review={item.review}
+          retireAt="retire"
+          mayEdit={mayEdit}
+          onChanged={onChanged}
+        />
+        <ItemPurchaseLine item={item} mayEdit={mayEdit} onChanged={onChanged} onReload={onReload} />
+        <ValuesInForce item={item} choices={choices} />
+        <Lifecycle
+          item={item}
+          rules={rules}
+          choices={choices}
+          mayEdit={mayEdit}
+          mayForce={admin}
+          onChanged={onChanged}
+          onReload={onReload}
+        />
+        <Replacement
+          item={item}
+          open={replacing}
+          onOpen={setReplacing}
+          choices={choices}
+          mayEdit={mayEdit}
+          // 0.9.8: an Admin removes a replacement that was a mistake (P-238).
+          mayRemove={admin}
+          onChanged={onChanged}
+          onReload={onReload}
+        />
+        {inventory && <RecordStatus item={item} onChanged={onChanged} onReload={onReload} />}
+        {/* 0.9.7: an Admin deletes an item that was a mistake (P-227). */}
+        {admin && <DeleteRecord kind="item" hid={item.hid} name={itemName(item)} />}
+        <Facts
+          item={item}
+          choices={choices}
+          mayChange={mayEdit}
+          onChanged={onChanged}
+          onReload={onReload}
+        />
+        {/* Last, as it grows with each change, and would push what stands beneath it. */}
+        <History item={item} />
+      </PartLines>
+    </>
+  );
+}
+
+/**
+ * Open the part, or the form, that the address names after its #: as the page is opened, as
+ * the address changes, and as a link to it is pressed again. `go` answers whether it is there.
+ */
+function useAddressedPart(go: (id: string) => boolean): void {
+  const reach = useEffectEvent(go);
+  useEffect(() => {
+    let waiting = 0;
+    function seek(id: string, until: number) {
+      window.clearTimeout(waiting);
+      if (id === "" || reach(id) || performance.now() > until) return;
+      waiting = window.setTimeout(() => seek(id, until), 100);
+    }
+    const named = () => seek(partOfAddress(window.location.hash), performance.now() + PART_WAIT);
+    const pressed = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (link?.hash && link.pathname === window.location.pathname) {
+        seek(partOfAddress(link.hash), performance.now() + PART_WAIT);
+      }
+    };
+    named();
+    window.addEventListener("hashchange", named);
+    document.addEventListener("click", pressed);
+    return () => {
+      window.clearTimeout(waiting);
+      window.removeEventListener("hashchange", named);
+      document.removeEventListener("click", pressed);
+    };
+  }, []);
 }
 
 function Fact({
   label,
   children,
   change,
-  within,
+  form,
   more,
 }: {
   label: string;
   children: ReactNode;
-  /** The name of the field of the form of details that changes it, for a link to it. */
+  /** The name of the field that changes it, for a link to it. */
   change?: string | false;
   /** The form that field is in, where it is not the form of details. */
-  within?: string;
+  form?: FormName;
   /** What stands after the value, as a link to the items there. */
   more?: ReactNode;
 }) {
@@ -377,7 +465,7 @@ function Fact({
       <dd>
         {children || <Dash />}
         {more}
-        {change && <ChangeLink field={change} label={label} {...(within ? { within } : {})} />}
+        {change && <ChangeLink field={change} label={label} {...(form ? { form } : {})} />}
       </dd>
     </>
   );
@@ -392,106 +480,6 @@ function ItemsHere({ hid, name, testId }: { hid: string; name: string; testId: s
     <Link className="here-link" to={itemsWithin(hid)} data-testid={testId}>
       items here<span className="visually-hidden"> at {name}</span>
     </Link>
-  );
-}
-
-/**
- * Under the name of an item, a row of links to the sections of its page (P-189). Only
- * the sections that are on the page, for this item and this person, are named: they are
- * read from the page as it stands, since each part decides for itself whether it shows.
- * Each is a link to the section's heading, within the page.
- */
-function SectionLinks({ version }: { version: string }) {
-  const nav = useRef<HTMLElement>(null);
-  const [sections, setSections] = useState<{ id: string; text: string }[]>([]);
-  useEffect(() => {
-    const page = nav.current?.parentElement;
-    if (!page || version === "") return;
-    function read() {
-      if (!page) return;
-      const found = [...page.querySelectorAll<HTMLElement>(":scope > section > h2[id]")].map(
-        (heading) => ({ id: heading.id, text: heading.textContent?.trim() ?? "" }),
-      );
-      setSections((was) =>
-        was.length === found.length &&
-        was.every((one, place) => one.id === found[place]?.id && one.text === found[place]?.text)
-          ? was
-          : found,
-      );
-    }
-    read();
-    const watcher = new MutationObserver(read);
-    watcher.observe(page, { childList: true, subtree: true, characterData: true });
-    return () => watcher.disconnect();
-  }, [version]);
-  const here = `${window.location.pathname}${window.location.search}`;
-  return (
-    <nav aria-label="Sections of the page" className="section-links" ref={nav}>
-      <ul>
-        {sections.map((section) => (
-          <li key={section.id}>
-            <a href={`${here}#${encodeURIComponent(section.id)}`}>{section.text}</a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-// How long Change waits for a field of the form of details to be there, in milliseconds.
-const CHANGE_WAIT = 10_000;
-
-/**
- * From a fact to the field of the form of details that changes it (P-185): the window
- * moves to the field and the keyboard is put in it, a list to choose from or a box to
- * search in alike. Nothing is changed here; the form, its checks and its audit stay the
- * one way. Where the form is still being made ready, the window moves to it and the keyboard
- * follows when the field is there. The form then holds the field where it stands, while the
- * parts of the page above it come (`useHeldInView`). It is a
- * button that reads as a link: it moves within the page and leaves its address as it is.
- */
-function ChangeLink({
-  field,
-  label,
-  within = 'section[aria-labelledby="details"]',
-  text,
-}: {
-  field: string;
-  label: string;
-  /** The form the field is in: the form of details, or that of a move (P-189). */
-  within?: string;
-  /** What it says, where Change would not: "Name its host". */
-  text?: string;
-}) {
-  function go() {
-    const until = performance.now() + CHANGE_WAIT;
-    let moved = false;
-    // The form waits for the lists it offers, which may come after its facts do: the
-    // window moves to the form at once, and the keyboard to the field when it is there.
-    function seek() {
-      const form = document.querySelector<HTMLElement>(within);
-      const input = form?.querySelector<HTMLElement>(`[name="${field}"]`) ?? null;
-      if (input) {
-        input.scrollIntoView({ block: "center" });
-        input.focus({ preventScroll: true });
-        return;
-      }
-      if (form && !moved) {
-        form.scrollIntoView({ block: "start" });
-        moved = true;
-      }
-      if (performance.now() < until) window.setTimeout(seek, 100);
-    }
-    seek();
-  }
-  return (
-    <button type="button" className="change-link" data-change={field} onClick={go}>
-      {text ?? (
-        <>
-          Change<span className="visually-hidden"> the {label.toLowerCase()}</span>
-        </>
-      )}
-    </button>
   );
 }
 
@@ -523,10 +511,15 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
     serial.source === "host" && typeof serial.value === "string" ? serial.value : "";
   const platform = platformText(choices, item.effective.platform);
   const platformInherited = isInherited(item.effective.platform);
+  // How many facts the list has, the blank ones with them, as its line says.
+  const list = useRef<HTMLDListElement>(null);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    setCount(list.current?.querySelectorAll(":scope > dt").length ?? 0);
+  });
   return (
-    <section aria-labelledby="identity">
-      <h2 id="identity">Identity</h2>
-      <dl className="facts">
+    <Part id="identity" title="All facts" value={`${count}, with the blank ones`}>
+      <dl className="facts" ref={list}>
         <Fact label="Name">{item.name}</Fact>
         {/* 0.9.6: the stack it is a member of, with the stack's names, or Join a stack (P-222). */}
         <StackFacts
@@ -728,11 +721,7 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
           </Fact>
         )}
         {/* 0.9.5: the standing among the first facts, with Change to a move (P-189). */}
-        <Fact
-          label="Lifecycle state"
-          change={mayChange && "to"}
-          within='section[aria-labelledby="move"]'
-        >
+        <Fact label="Lifecycle state" change={mayChange && "to"} form="move">
           {standing.state && (
             <span
               data-testid="standing-fact"
@@ -748,7 +737,7 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
         <Fact
           label="Watch"
           change={mayChange && item.lifecycle_state !== null && "watch"}
-          within='section[aria-labelledby="standing-form"]'
+          form="standing"
         >
           <span data-testid="watch-fact">{watchLabel(item.watch)}</span>
         </Fact>
@@ -778,7 +767,7 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
           <span className="mono">{item.hid}</span>
         </Fact>
       </dl>
-    </section>
+    </Part>
   );
 }
 
@@ -811,8 +800,17 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
   ];
 
   return (
-    <section aria-labelledby="doing">
-      <h2 id="doing">Condition and health</h2>
+    <Part
+      id="doing"
+      title="Condition and health"
+      value={[
+        healthLabel(item.health.value),
+        `condition ${choiceLabel(choices, CONDITION_LIST, item.condition).toLowerCase() || "not said"}`,
+        ...(typeof intent === "boolean"
+          ? [intent ? "expected online" : "not expected online"]
+          : []),
+      ].join(", ")}
+    >
       <dl className="facts">
         <dt>Health</dt>
         <dd>
@@ -846,8 +844,13 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
       </p>
       {mayEdit && (
         <>
-          <section aria-labelledby="set-condition" className="panel t-panel">
-            <h3 id="set-condition">Record the condition</h3>
+          <OpensForms
+            of={[
+              ["condition", "Record the condition"],
+              ["observed", "Record what is seen"],
+            ]}
+          />
+          <OpenedForm name="condition" id="set-condition" title="Record the condition">
             <EditForm<Item, Schemas["ItemPatch"]>
               specs={conditionSpecs}
               record={item}
@@ -858,9 +861,8 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
               onReload={onReload}
               submitLabel="Save condition"
             />
-          </section>
-          <section aria-labelledby="set-observed" className="panel t-panel">
-            <h3 id="set-observed">Record what is seen</h3>
+          </OpenedForm>
+          <OpenedForm name="observed" id="set-observed" title="Record what is seen">
             <Observation
               whose={itemName(item)}
               status={item.observed_status}
@@ -878,11 +880,19 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
                 return result.ok;
               }}
             />
-          </section>
+          </OpenedForm>
         </>
       )}
-    </section>
+    </Part>
   );
+}
+
+/** What the line of Values in force says: how many there are, and how many are the model's. */
+function inForceText(item: Item): string {
+  const held = IN_FORCE.filter(([field]) => item.effective[field].source !== "none");
+  const model = held.filter(([field]) => item.effective[field].source === "catalog").length;
+  if (held.length === 0) return "none";
+  return model === 0 ? `${held.length}` : `${held.length}, ${model} from the catalog`;
 }
 
 /** Every field the item inherits: the value in force, and where it came from. */
@@ -908,8 +918,7 @@ function ValuesInForce({ item, choices }: { item: Item; choices: readonly Choice
         : sourceLabel(item.effective[field]),
   });
   return (
-    <section aria-labelledby="values">
-      <h2 id="values">Values in force</h2>
+    <Part id="values" title="Values in force" value={inForceText(item)}>
       <p className="hint">
         A blank on the item inherits from its catalog entry. A value set on the item overrides it.
       </p>
@@ -972,7 +981,7 @@ function ValuesInForce({ item, choices }: { item: Item; choices: readonly Choice
           first that holds a value decides, and the rest are passed over.
         </p>
       </WhyEachValue>
-    </section>
+    </Part>
   );
 }
 
@@ -998,8 +1007,25 @@ function Lifecycle(props: LifecycleProps) {
       : `An item in ${item.lifecycle_state} carries no disposition.`;
 
   return (
-    <section aria-labelledby="lifecycle">
-      <h2 id="lifecycle">Lifecycle</h2>
+    <Part
+      id="lifecycle"
+      title="Lifecycle"
+      value={
+        standing.state ? (
+          <>
+            {standing.state}
+            {!standing.inherited && item.state_changed_at && (
+              <>
+                {" since "}
+                <Time at={item.state_changed_at} />
+              </>
+            )}
+          </>
+        ) : (
+          "no state"
+        )
+      }
+    >
       {/* The standing in force. For a minor item with no state of its own it is that of
           the item above it, shown lighter, and the page says whose it is. */}
       <dl
@@ -1049,10 +1075,23 @@ function Lifecycle(props: LifecycleProps) {
       {mayEdit && mayInheritAgain(item) && (
         <InheritAgain item={item} onChanged={props.onChanged} onReload={props.onReload} />
       )}
+      {mayEdit && (
+        <OpensForms
+          of={[
+            ["move", "Move to another state"],
+            ...(item.lifecycle_state
+              ? [["standing", "Change the disposition, Expected online or Watch"] as const]
+              : []),
+          ]}
+        />
+      )}
       {mayEdit && <Transition {...props} />}
       {mayEdit && item.lifecycle_state && (
-        <section aria-labelledby="standing-form" className="panel t-panel">
-          <h3 id="standing-form">Change the disposition, Expected online or Watch</h3>
+        <OpenedForm
+          name="standing"
+          id="standing-form"
+          title="Change the disposition, Expected online or Watch"
+        >
           <p className="hint">
             Within a state this is an ordinary change. {hint} The state itself is changed by a move.
           </p>
@@ -1062,9 +1101,9 @@ function Lifecycle(props: LifecycleProps) {
             onChanged={props.onChanged}
             onReload={props.onReload}
           />
-        </section>
+        </OpenedForm>
       )}
-    </section>
+    </Part>
   );
 }
 
@@ -1222,8 +1261,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   }
 
   return (
-    <section aria-labelledby="move" className="panel t-panel">
-      <h3 id="move">Move to another state</h3>
+    <OpenedForm name="move" id="move" title="Move to another state">
       {targets.length === 0 ? (
         <p>
           An item in {item.lifecycle_state} does not move on.
@@ -1326,7 +1364,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
           </button>
         </p>
       </form>
-    </section>
+    </OpenedForm>
   );
 }
 
@@ -1588,8 +1626,7 @@ function Details({ item, choices, onSaved, onReload }: DetailsProps) {
   const ready = !owners.loading && !tags.loading;
 
   return (
-    <section aria-labelledby="details">
-      <h2 id="details">Details</h2>
+    <OpenedForm name="details" id="details" title="Details" level={2} ready={ready}>
       <Problem error={owners.error ?? tags.error} />
       {!ready && <UnderWay words={LOADING} />}
       {ready && (
@@ -1609,7 +1646,7 @@ function Details({ item, choices, onSaved, onReload }: DetailsProps) {
           onReload={onReload}
         />
       )}
-    </section>
+    </OpenedForm>
   );
 }
 
@@ -1648,8 +1685,12 @@ function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
   }
 
   return (
-    <section aria-labelledby="retire">
-      <h2 id="retire">{item.record_status === "retired" ? "Retired" : "Retire"}</h2>
+    <Part
+      id="retire"
+      title={item.record_status === "retired" ? "Retired" : "Retire"}
+      value={item.record_status === "retired" ? undefined : "can be brought back"}
+      shown={item.record_status === "retired"}
+    >
       <Problem error={action.error} onReload={onReload} labels={{ record_status: "" }} />
       {item.record_status === "retired" ? (
         <>
@@ -1701,7 +1742,7 @@ function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
           </p>
         </>
       )}
-    </section>
+    </Part>
   );
 }
 
@@ -1739,8 +1780,7 @@ function History({ item }: { item: Item }) {
   const holdsAll = history.data !== undefined && history.data.total <= events.length;
 
   return (
-    <section aria-labelledby="history">
-      <h2 id="history">History</h2>
+    <Part id="history" title="History" value={history.data && plural(history.data.total, "event")}>
       <Problem error={history.error} />
       {history.loading && !history.data && <UnderWay words={LOADING} />}
       {history.data && (
@@ -1819,6 +1859,6 @@ function History({ item }: { item: Item }) {
           />
         </>
       )}
-    </section>
+    </Part>
   );
 }

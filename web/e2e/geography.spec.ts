@@ -47,6 +47,7 @@ import {
   places,
   treeRow,
 } from "./geographySteps";
+import { openDetails } from "./itemSteps";
 import { count, importFile, main, openItem, region, whenApplied } from "./structure";
 import { expectClean, mark, signIn, test, titled, watch } from "./support";
 
@@ -310,7 +311,7 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
   // The location half of S18: the switch is moved to another location, and the power
   // supply in it shows the new one, as inherited. Nothing was written to it.
   await openItem(page, first);
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await expect(details.getByTestId("chosen-location_hid")).toHaveText(room);
   await chooseLocation(details, `${siteCode} building 1`, building);
   await details.getByRole("button", { name: "Save" }).click();
@@ -332,9 +333,11 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
     page.getByTestId("location").getByRole("link", { name: `the item ${first}` }),
   ).toBeVisible();
   // Its form shows what it has from above, before a location of its own is chosen.
+  await openDetails(page);
   await expect(region(page, "Details").getByTestId("chosen-location_hid")).toHaveText(
     "None of its own",
   );
+  await openDetails(page);
   await expect(region(page, "Details").getByTestId("location-note")).toContainText(
     `It is in ${building}, from the item ${first}`,
   );

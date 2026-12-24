@@ -30,6 +30,7 @@
 
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openDetails } from "./itemSteps";
 import { count, importFile, main, openItem, pick, region, summary, whenApplied } from "./structure";
 import { createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -283,7 +284,7 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
   const from = operator(page).getByRole("link", { name: `the group ${stack}` });
   await expect(from).toBeVisible();
   expect(new URL((await from.getAttribute("href")) ?? "", page.url()).pathname).toBe(groupPage);
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await expect(details.getByTestId("chosen-operator_hid")).toHaveText("None of its own");
   await expect(details.getByTestId("operator-note")).toHaveAttribute("data-source", "device_group");
   await expect(details.getByTestId("operator-note")).toContainText(
@@ -305,22 +306,27 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
 
   // One switch is looked after by somebody else: it is given a label of its own.
   await openItem(page, second);
+  await openDetails(page);
   await chooseOperator(region(page, "Details"), edge, ana);
+  await openDetails(page);
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(operator(page)).toHaveAttribute("data-source", "own");
   await expect(markIn(operator(page), edge)).toBeVisible();
   await expect(operator(page)).toContainText("Set here");
   await expect(operator(page)).not.toContainText("Inherited");
+  await openDetails(page);
   await expect(region(page, "Details").getByTestId("operator-note")).toHaveCount(0);
 
   // Another is given its own and returned: cleared, it has the one of the stack again.
   await openItem(page, third);
+  await openDetails(page);
   await chooseOperator(region(page, "Details"), edge, ana);
+  await openDetails(page);
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(operator(page)).toHaveAttribute("data-source", "own");
-  const again = region(page, "Details");
+  const again = await openDetails(page);
   await expect(again.getByTestId("chosen-operator_hid")).toHaveText(`${edge} · ${ana}`);
   await again.getByRole("button", { name: "Clear the operator" }).click();
   await expect(again.getByTestId("chosen-operator_hid")).toHaveText("None of its own");
@@ -448,7 +454,9 @@ test("a label is handed over, left open, released and brought back, and its item
   await expect(page.getByTestId("grid-total")).toHaveText("1 operator");
   // A released label is not offered to a form.
   await openItem(page, nowhere);
+  await openDetails(page);
   await region(page, "Details").getByLabel("Operator", { exact: true }).fill(core);
+  await openDetails(page);
   await expect(region(page, "Details").getByText("No operator matches.")).toBeVisible();
 
   // Brought back, the label is on what it was on again: still open, until somebody is

@@ -20,6 +20,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { openDetails } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
@@ -455,7 +456,7 @@ test("a box of the external systems says its stale refusal above the boxes, whic
     },
     // The item's Details are saved: the page reads the registrations again.
     nudge: async () => {
-      const details = region(page, "Details").locator("form");
+      const details = (await openDetails(page)).locator("form");
       const saved = answer(page, "PATCH", itemPath);
       const reread = answer(page, "GET", "/registrations");
       await details.getByLabel("Comments", { exact: true }).fill(`Changed here ${id}`);

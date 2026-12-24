@@ -11,6 +11,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
 import { ROOM } from "./contractSteps";
+import { openDetails } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
@@ -130,7 +131,8 @@ test("S80 on the pages: a model's platform on its page and in the catalog list, 
 
   // Change, among the first facts, goes to the field of the form, which says what a blank has.
   await settled();
-  await region(page, "Identity").getByRole("button", { name: "Change the platform" }).click();
+  await region(page, "All facts").getByRole("button", { name: "Change the platform" }).click();
+  await openDetails(page);
   const own = region(page, "Details").getByLabel("Platform", { exact: true });
   await expect(own).toBeFocused();
   await expect(own).toHaveValue("");
@@ -139,6 +141,7 @@ test("S80 on the pages: a model's platform on its page and in the catalog list, 
   // Its own platform is set, and shown as its own.
   await own.selectOption({ label: NXOS });
   const setOwn = answer(page, "PATCH", `/items/${item.hid}`);
+  await openDetails(page);
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
   const sentOwn = (await setOwn).request().postDataJSON() as Record<string, unknown>;
   expect(Object.keys(sentOwn).sort()).toEqual(["platform", "row_version"]);
@@ -157,6 +160,7 @@ test("S80 on the pages: a model's platform on its page and in the catalog list, 
   // Cleared, it has its model's again.
   await own.selectOption({ label: "As its model says" });
   const cleared = answer(page, "PATCH", `/items/${item.hid}`);
+  await openDetails(page);
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
   const sentClear = (await cleared).request().postDataJSON() as Record<string, unknown>;
   expect(sentClear.platform).toBeNull();

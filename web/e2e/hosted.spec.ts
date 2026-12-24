@@ -14,6 +14,7 @@
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { openDetails } from "./itemSteps";
 import { type Headers, session } from "./referenceSteps";
 import { whenApplied } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
@@ -259,7 +260,7 @@ test("a virtual machine entered with no host is marked, and given a server as it
   // Name its host: the keyboard goes to Host in Details. A server out of the team's
   // hands is refused, at Host, and what else was typed stays.
   await runsOn.getByRole("button", { name: "Name its host" }).click();
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await expect(details.getByLabel("Host", { exact: true })).toBeFocused();
   await choose(details, "Host", gone, gone, "Hosts that match");
   await details.getByLabel("Comments").fill(`Built for ${id}`);
@@ -540,6 +541,7 @@ test("a virtual context reported before its switch is joined to it in one press,
   };
   expect(now.serial_number).toBeNull();
   // Its form shows the host's, not a box to type in.
+  await openDetails(page);
   await expect(region(page, "Details").getByTestId("shown-serial_number")).toContainText(
     `${chassisSerial}, the serial number of its host`,
   );

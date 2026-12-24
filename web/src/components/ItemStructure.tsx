@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { effectiveLabel, effectiveText, isInherited, sourceHint } from "../lib/effective";
 import { itemsPath } from "../lib/filter";
-import { itemName, plural } from "../lib/format";
+import { countText, itemName, plural } from "../lib/format";
 import { groupTypeLabel, membershipText } from "../lib/groups";
 import { useAction, useHeld, useLoad } from "../lib/hooks";
 import { takeKeyboard } from "../lib/keyboard";
@@ -26,6 +26,7 @@ import { TextField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
 import { NewItem } from "./NewItem";
 import { Pager } from "./Pager";
+import { Part } from "./Part";
 import { Problem } from "./Problem";
 import { ChangedMeanwhile, useOpenedIntoView } from "./RecordForm";
 import { ReplaceItem } from "./ReplaceItem";
@@ -51,6 +52,13 @@ interface ChangeProps {
   mayEdit: boolean;
   onChanged: (text: string) => void;
   onReload: () => void;
+}
+
+/** What the line of Where it is says: major, or minor with its position and the item it is in. */
+function whereText(item: Item): string {
+  if (item.is_major) return "major item";
+  if (!item.parent) return "minor item, in no item";
+  return `minor item, ${item.position ? `${item.position} in` : "in"} ${item.parent.name}`;
 }
 
 /**
@@ -109,8 +117,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
   }
 
   return (
-    <section aria-labelledby="place">
-      <h2 id="place">Where it is</h2>
+    <Part id="place" title="Where it is" value={whereText(item)}>
       <dl className="facts" data-testid="place">
         <dt>Major or minor</dt>
         <dd data-testid="major-or-minor">{item.is_major ? "Major item" : "Minor item"}</dd>
@@ -214,7 +221,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
           </form>
         </section>
       )}
-    </section>
+    </Part>
   );
 }
 
@@ -270,8 +277,11 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
   const inGrid = itemsPath(`parent_item_hid:eq:${item.hid}`);
 
   return (
-    <section aria-labelledby="minor-items">
-      <h2 id="minor-items">Minor items</h2>
+    <Part
+      id="minor-items"
+      title="Minor items"
+      value={children.data && (children.data.total === 0 ? "none" : countText(children.data.total))}
+    >
       <Problem error={children.error} />
       {children.loading && !children.data && <UnderWay words={LOADING} />}
       {children.data?.total === 0 && <p className="muted">No minor item in {name}.</p>}
@@ -388,7 +398,7 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
           }}
         />
       )}
-    </section>
+    </Part>
   );
 }
 
@@ -480,6 +490,14 @@ type Entry = Schemas["ReplacementEntry"];
 /** What one line says the other item was to this one: "Replaced by", "Took the place of". */
 function partLabel(entry: Pick<Entry, "part">): string {
   return entry.part === "left" ? "Replaced by" : "Took the place of";
+}
+
+/** What the line of Replacement says: the latest, and how many more there are. */
+function replacedText(entries: readonly Entry[]): string {
+  const [latest, ...rest] = entries;
+  if (!latest) return "none";
+  const said = `${partLabel(latest).toLowerCase()} ${latest.item.name} on ${latest.replaced_on}`;
+  return rest.length === 0 ? said : `${said}, and ${countText(rest.length)} more`;
 }
 
 interface ReplacementLineProps {
@@ -623,8 +641,7 @@ export function Replacement(props: ReplacementProps) {
   const { item, choices, mayEdit, mayRemove, open, onOpen, onChanged, onReload } = props;
   const entries = item.replacements;
   return (
-    <section aria-labelledby="replacement">
-      <h2 id="replacement">Replacement</h2>
+    <Part id="replacement" title="Replacement" value={replacedText(entries)}>
       {entries.length > 0 ? (
         <ul className="plain-list replacements" data-testid="replacements">
           {entries.map((entry) => (
@@ -662,6 +679,6 @@ export function Replacement(props: ReplacementProps) {
           />
         </IntoView>
       )}
-    </section>
+    </Part>
   );
 }

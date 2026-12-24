@@ -129,6 +129,27 @@ export function registeredWith(
 }
 
 /**
+ * How many external systems a record is registered with, and how many it has a link into, as
+ * the line of that part says it (P-399). A registration that is removed does not count.
+ */
+export function systemsText(
+  registrations: readonly { status: string }[],
+  throughGroups: readonly { status: string }[],
+  links: number,
+): string {
+  const live = (rows: readonly { status: string }[]) =>
+    rows.filter((row) => row.status !== REMOVED).length;
+  const said = [
+    ...(live(registrations) > 0 ? [`${countText(live(registrations))} registered`] : []),
+    ...(live(throughGroups) > 0
+      ? [`${countText(live(throughGroups))} through its stack or cluster`]
+      : []),
+    ...(links > 0 ? [`${countText(links)} linked`] : []),
+  ];
+  return said.join(", ") || "none";
+}
+
+/**
  * 0.9.27: the state that people set in a system for what is registered with it, in the words
  * of that tool (P-389). It is a fact of the tool: nothing here is worked out from it.
  */

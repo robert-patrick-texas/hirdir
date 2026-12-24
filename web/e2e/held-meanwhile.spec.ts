@@ -20,6 +20,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { openDetails, openItemForm } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, read } from "./retiredSteps";
@@ -118,7 +119,7 @@ test("on an item's page the position, the purchase line and the status seen, kep
     .getByRole("list", { name: "Lines that match" })
     .getByRole("button", { name: new RegExp(`^${lines.first.name} · `) })
     .click();
-  const observed = region(page, "Record what is seen");
+  const observed = await openItemForm(page, "Record what is seen");
   await observed.getByLabel("Observed status").selectOption("online");
 
   // Somebody else changes all three, and the page reads the item again.
@@ -127,6 +128,7 @@ test("on an item's page the position, the purchase line and the status seen, kep
     purchase_line_hid: lines.second.hid,
     observed_status: "degraded",
   });
+  await openDetails(page);
   await readAgainByDetails(
     page,
     region(page, "Details").locator("form"),
@@ -176,11 +178,11 @@ test("an item's disposition within its state, kept over another's change, says w
   await page.goto(`.${path}`);
   await expect(page.getByTestId("disposition")).toHaveText("Staging");
   await settled();
-  const standing = region(page, "Change the disposition, Expected online or Watch");
+  const standing = await openItemForm(page, "Change the disposition, Expected online or Watch");
   await standing.getByLabel("Disposition").selectOption("Spare");
 
   await change(request, headers, "patch", path, { disposition: "Excess" });
-  const details = region(page, "Details").locator("form");
+  const details = (await openDetails(page)).locator("form");
   await readAgainByDetails(page, details, details.locator('[name="asset_tag"]'), path);
   await expect(page.getByTestId("disposition")).toHaveText("Excess");
   await expect(standing.getByLabel("Disposition")).toHaveValue("Spare");
@@ -217,7 +219,7 @@ test("the hardware seen typed by hand follows the item read again, says what is 
     observed_pid: theirs.pid,
     observed_serial_number: null,
   });
-  const details = region(page, "Details").locator("form");
+  const details = (await openDetails(page)).locator("form");
   await readAgainByDetails(page, details, details.locator('[name="asset_tag"]'), path);
   await expect(form.getByLabel("PID seen")).toHaveValue(theirs.pid);
   await expect(form.getByLabel("Vendor seen")).toHaveValue(`Mine ${suffix}`);
@@ -350,11 +352,12 @@ test("what a form written by hand sent stays in its field while the record is re
   await settled();
 
   // The status recorded stays in its field while the item read again is held back.
-  const observed = region(page, "Record what is seen");
+  const observed = await openItemForm(page, "Record what is seen");
   const status = observed.getByLabel("Observed status");
   await status.selectOption("degraded");
   const reading = await hold(page, "GET", `**/api/v1${path}`);
   const recorded = answer(page, "PATCH", path);
+  await openItemForm(page, "Record what is seen");
   await observed.getByRole("button", { name: "Record what is seen" }).click();
   expect((await recorded).status()).toBe(200);
   await expect.poll(reading.asked).toBeGreaterThan(0);

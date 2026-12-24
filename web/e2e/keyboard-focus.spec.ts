@@ -30,6 +30,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
+import { openDetails, openItemForm } from "./itemSteps";
 import { expectKeyboardOn, keyboardOn, open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { hold } from "./slow";
@@ -166,6 +167,7 @@ for (const kind of DETAILS) {
     await page.goto(at);
     // What comes above a field once it was taken would push it out of the window.
     await settled();
+    if (at.includes("/items/")) await openDetails(page);
     const form = region(page, "Details").locator("form");
     const field = form.locator(`[name="${kind.field}"]`);
     const value = kind.field === "time_zone" ? "America/Chicago" : `${suffix}-one`;
@@ -194,7 +196,7 @@ test("whoever moves on to another field while the page reads the record again st
   const { seen, settled } = await open(page, account);
   await page.goto(`./items/${hid}`);
   await settled();
-  const form = region(page, "Details").locator("form");
+  const form = (await openDetails(page)).locator("form");
   const tag = form.locator('[name="asset_tag"]');
   await tag.fill(`AT-${suffix}`);
   const letGo = await hold(page, "GET", `**/api/v1/items/${hid}`);
@@ -225,6 +227,7 @@ test("whoever scrolls away from the form while the page reads the record again i
   const { seen, settled } = await open(page, account);
   await page.goto(`./items/${hid}`);
   await settled();
+  await openDetails(page);
   const tag = region(page, "Details").locator('[name="asset_tag"]');
   await tag.fill(`SC-${suffix}`);
   const letGo = await hold(page, "GET", `**/api/v1/items/${hid}`);
@@ -250,7 +253,7 @@ test("the button Save, pressed with the keyboard, leaves it at the foot of the f
   const { seen, settled } = await open(page, account);
   await page.goto(`./items/${hid}`);
   await settled();
-  const form = region(page, "Details").locator("form");
+  const form = (await openDetails(page)).locator("form");
   await form.locator('[name="asset_tag"]').fill(`BT-${suffix}`);
   const saved = answer(page, "PATCH", `/items/${hid}`);
   await press(form.getByRole("button", { name: "Save", exact: true }), "Space");
@@ -272,11 +275,13 @@ test("whoever goes elsewhere while a save or an apply is answered is left there"
 
   await page.goto(`./items/${hid}`);
   await settled();
+  await openDetails(page);
   const tag = region(page, "Details").locator('[name="asset_tag"]');
   await tag.fill(`ET-${suffix}`);
   const saving = await hold(page, "PATCH", `**/api/v1/items/${hid}`);
   await press(tag);
   // 0.9.25: the condition is a form of details too, with an Undo of its own (P-374 (1)).
+  await openDetails(page);
   await expect(
     region(page, "Details").getByRole("button", { name: "Undo changes" }),
   ).toBeDisabled();
@@ -314,7 +319,7 @@ test("a pointer gets no ring where none was: Save, a device chosen, Apply and Cl
 
   await page.goto(`./items/${hid}`);
   await settled();
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await details.locator('[name="asset_tag"]').fill(`PT-${suffix}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Item saved.")).toBeVisible();
@@ -763,10 +768,11 @@ test("Record what is seen and Seen now, pressed with the keyboard, leave it at t
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(`./items/${hid}`);
   await settled();
-  const part = region(page, "Record what is seen");
+  const part = await openItemForm(page, "Record what is seen");
   const foot = part.locator(".actions");
   await part.getByLabel("Observed status").selectOption("online");
   const recorded = answer(page, "PATCH", `/items/${hid}`);
+  await openItemForm(page, "Record what is seen");
   await press(part.getByRole("button", { name: "Record what is seen" }));
   expect((await recorded).status()).toBe(200);
   await expectKeyboardOn(page, settled, foot);

@@ -35,6 +35,7 @@ import {
   type Request,
   type TestInfo,
 } from "@playwright/test";
+import { openDetails, openItemForm } from "./itemSteps";
 import { count, freshGrid, importFile, main, openItem, pick, region, summary } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -82,7 +83,7 @@ function exportsSent(page: Page): Promise<Request> {
 }
 
 async function move(page: Page, to: string, reason: string) {
-  const form = region(page, "Move to another state");
+  const form = await openItemForm(page, "Move to another state");
   await form.getByLabel("Move to").selectOption(to);
   await form.getByLabel("Reason").selectOption({ label: reason });
   await form.getByRole("button", { name: "Move" }).click();
@@ -195,7 +196,7 @@ test("S18: minor items have the owner and the standing of the item they are in",
   }
 
   // Another owner for the switch, and on to Prod.
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await details.getByLabel("Owner").selectOption({ label: campus });
   await details.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Item saved.")).toBeVisible();
@@ -463,7 +464,7 @@ test("a condition set on the item's page, what is seen of it, and its health in 
   await expect(observed).toHaveText("Nobody has looked");
 
   // A condition, from the list of choices.
-  const condition = region(page, "Record the condition");
+  const condition = await openItemForm(page, "Record the condition");
   await expect(condition.getByLabel("Condition").locator("option")).toHaveText([
     "Nobody has said",
     "Untested",
@@ -481,8 +482,9 @@ test("a condition set on the item's page, what is seen of it, and its health in 
   await expect(health).toContainText("its condition is good");
 
   // It is seen unreachable. The switch is in Prod and expected online: it has failed.
-  const seeing = region(page, "Record what is seen");
+  const seeing = await openItemForm(page, "Record what is seen");
   await seeing.getByLabel("Observed status").selectOption("unreachable");
+  await openItemForm(page, "Record what is seen");
   await seeing.getByRole("button", { name: "Record what is seen" }).click();
   await expect(page.getByText(`Observed status of ${chassis} recorded.`)).toBeVisible();
   await expect(observed).toHaveAttribute("data-observed", "unreachable");
@@ -504,6 +506,7 @@ test("a condition set on the item's page, what is seen of it, and its health in 
     "Present: a person saw it, in place and in order",
   );
   await seeing.getByLabel("Observed status").selectOption("present");
+  await openItemForm(page, "Record what is seen");
   await seeing.getByRole("button", { name: "Record what is seen" }).click();
   await expect(observed).toHaveAttribute("data-observed", "present");
   await expect(observed).toContainText("a person saw it, in place and in order");
@@ -600,6 +603,7 @@ test("a condition set on the item's page, what is seen of it, and its health in 
 
   // What was seen is cleared, and the moment with it. The condition stands.
   await openItem(page, chassis);
+  await openItemForm(page, "Record what is seen");
   await region(page, "Record what is seen")
     .getByRole("button", { name: "Clear what is seen" })
     .click();
@@ -607,9 +611,11 @@ test("a condition set on the item's page, what is seen of it, and its health in 
   await expect(observed).toHaveText("Nobody has looked");
   await expect(health).toHaveAttribute("data-health", "degraded");
   // The condition is cleared in turn: nobody says anything of the switch again.
+  await openItemForm(page, "Record the condition");
   await region(page, "Record the condition")
     .getByLabel("Condition")
     .selectOption({ label: "Nobody has said" });
+  await openItemForm(page, "Record the condition");
   await region(page, "Record the condition")
     .getByRole("button", { name: "Save condition" })
     .click();

@@ -12,6 +12,7 @@
 // random part, so that the test can be run again on the same server.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openDetails, openItemForm } from "./itemSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 const suffix = mark("items");
@@ -69,7 +70,7 @@ async function openItem(page: Page, hostname: string) {
 }
 
 async function move(page: Page, to: string, reason: string) {
-  const form = region(page, "Move to another state");
+  const form = await openItemForm(page, "Move to another state");
   await form.getByLabel("Move to").selectOption(to);
   await form.getByLabel("Reason").selectOption({ label: reason });
   await form.getByRole("button", { name: "Move" }).click();
@@ -120,7 +121,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   await expect(inForce(page, "est_value")).toHaveAttribute("data-source", "catalog");
 
   // Override the value on the second: its own value, with itself as the source.
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await details.getByLabel("Estimated value").fill("21000.50");
   await details.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Item saved.")).toBeVisible();
@@ -132,7 +133,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
 
   // Change the last day of support on the catalog entry: both items show it at once (S07).
   // The link of the item's facts: the walks of its values under Values in force name it too.
-  await region(page, "Identity")
+  await region(page, "All facts")
     .getByRole("link", { name: `${vendor} ${pid}` })
     .click();
   await expect(page.getByRole("heading", { level: 1, name: `${vendor} ${pid}` })).toBeVisible();
@@ -256,7 +257,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   await expect(page.getByTestId("intent")).toHaveText("Expected online");
 
   // Within Prod: a spare, offline. That is an ordinary change, and the rules allow it.
-  const standing = region(page, "Change the disposition, Expected online or Watch");
+  const standing = await openItemForm(page, "Change the disposition, Expected online or Watch");
   await standing.getByLabel("Disposition").selectOption("Spare");
   await standing.getByLabel("Expected online").selectOption({ label: "No" });
   await standing.getByRole("button", { name: "Save standing" }).click();
@@ -293,10 +294,11 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   }
 
   // A stale edit. A second page changes the item while the first still shows it as it was.
+  await openDetails(page);
   const other = await page.context().newPage();
   await other.goto(`.${firstPath.slice(base.pathname.length - 1)}`);
   await expect(other.getByRole("heading", { level: 1, name: first })).toBeVisible();
-  const otherDetails = region(other, "Details");
+  const otherDetails = await openDetails(other);
   await otherDetails.getByLabel("Asset tag").fill(`AT-${suffix}`);
   await otherDetails.getByRole("button", { name: "Save" }).click();
   await expect(other.getByText("Item saved.")).toBeVisible();

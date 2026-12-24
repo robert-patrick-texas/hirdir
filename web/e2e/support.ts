@@ -395,10 +395,36 @@ export async function watch(context: BrowserContext): Promise<Watch> {
 }
 
 /**
- * Sign in on the first page, as the account the spec file has of its own. The page names
- * the product hirdir unless the file has named it otherwise, as product.spec.ts does.
+ * Open every part of an item's page as it is drawn, once: a part is a line that opens (P-399),
+ * and the scenarios of other subjects read what is in it. One that a scenario closes stays so.
  */
-export async function signIn(page: Page, account: Account, product = "hirdir"): Promise<void> {
+async function withPartsOpen(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const seen = new WeakSet<Element>();
+    const open = () => {
+      for (const part of document.querySelectorAll<HTMLDetailsElement>(".part > details")) {
+        if (seen.has(part)) continue;
+        seen.add(part);
+        part.open = true;
+      }
+    };
+    new MutationObserver(open).observe(document, { childList: true, subtree: true });
+  });
+}
+
+/**
+ * Sign in on the first page, as the account the spec file has of its own. The page names
+ * the product hirdir unless the file has named it otherwise, as product.spec.ts does. The
+ * parts of an item's page are open from then on, unless `parts` is "closed", as a person
+ * finds them.
+ */
+export async function signIn(
+  page: Page,
+  account: Account,
+  product = "hirdir",
+  parts: "open" | "closed" = "open",
+): Promise<void> {
+  if (parts === "open") await withPartsOpen(page);
   await page.goto("./");
   await expect(
     page.getByRole("heading", { level: 1, name: `Sign in to ${product}`, exact: true }),

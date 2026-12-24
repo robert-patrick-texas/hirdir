@@ -16,6 +16,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { openDetails } from "./itemSteps";
 import { expectKeyboardOn, open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { region } from "./structure";
@@ -116,6 +117,7 @@ async function changePart(
 
 /** Save one field of Details, which reads the record again, as another form's save does. */
 async function saveDetails(page: Page, path: string, label: string, value: string) {
+  if (path.startsWith("/items/")) await openDetails(page);
   const details = region(page, "Details").locator("form");
   const saved = answer(page, "PATCH", path);
   const reread = answer(page, "GET", path);

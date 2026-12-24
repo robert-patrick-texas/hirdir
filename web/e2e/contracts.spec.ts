@@ -21,6 +21,7 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { regionsAround } from "./heard";
+import { openItemForm } from "./itemSteps";
 import { hold } from "./slow";
 import { importFile, main, openItem, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
@@ -94,7 +95,7 @@ async function pickContract(form: Locator, number: string) {
 
 /** Move the item on show to another state, with a reason. */
 async function move(page: Page, to: string, reason: string) {
-  const form = region(page, "Move to another state");
+  const form = await openItemForm(page, "Move to another state");
   await form.getByLabel("Move to").selectOption(to);
   await form.getByLabel("Reason").selectOption({ label: reason });
   await form.getByRole("button", { name: "Move" }).click();

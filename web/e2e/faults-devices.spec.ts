@@ -6,6 +6,7 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { answer } from "./answers";
 import { gridRow } from "./contractSteps";
+import { openDetails } from "./itemSteps";
 import { expectKeyboardOn, open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
@@ -464,7 +465,7 @@ test("Replace this item stays through Reload and through a save beside it, with 
   await form.getByLabel("Reference").fill(`RMA-${id}`);
 
   // Another form of the page is saved: the item is read again, and this form stays.
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await details.getByLabel("Comments").fill("Saved beside it");
   await details.getByRole("button", { name: "Save", exact: false }).first().click();
   await expect(page.getByText("Item saved.")).toBeVisible();

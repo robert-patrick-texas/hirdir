@@ -11,6 +11,7 @@ import { useAction, useHeld, useLoad } from "../lib/hooks";
 import { PICK_LIMIT } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
 import { arrivedPath, lineModel, lineSearch, requestPath } from "../lib/purchases";
+import { Part } from "./Part";
 import { type Found, PickField, type PickFieldProps } from "./PickField";
 import { Problem } from "./Problem";
 import { ChangedMeanwhile } from "./RecordForm";
@@ -150,8 +151,18 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
   }
 
   return (
-    <section aria-labelledby="purchase-line">
-      <h2 id="purchase-line">Purchase</h2>
+    <Part
+      id="purchase-line"
+      title="Purchase"
+      value={
+        <>
+          {line ? line.name : "not recorded"}
+          {item.purchase_line_mismatch && (
+            <span className="badge t-badge t-attention">Of another model than its line</span>
+          )}
+        </>
+      }
+    >
       <dl className="facts">
         <dt>Arrived on</dt>
         <dd data-testid="item-purchase-line">
@@ -231,6 +242,6 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
           </p>
         </div>
       )}
-    </section>
+    </Part>
   );
 }
