@@ -96,16 +96,18 @@ p {
   padding: 0.35rem 1rem;
 }
 
-/* A long name of the product is cut: pointing at it shows it whole. */
 .brand {
-  max-width: 12rem;
-  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
   font-weight: 700;
   font-size: 1.15rem;
   color: var(--ink);
   text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.brand > span {
+  display: block;
 }
 
 nav ul {
@@ -143,9 +145,11 @@ main nav a.active {
   color: var(--on-brand);
 }
 
-/* The name over the role: two short lines, no taller than a button. */
+/* The name over the role: two short lines, no taller than a button. A long name is cut, and
+   whole where it is pointed at and on the page that it leads to. */
 .who {
-  max-width: 10rem;
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
   font-size: 0.87rem;
   line-height: 1.2;
@@ -156,8 +160,10 @@ main nav a.active {
 }
 
 .who-name {
+  overflow: hidden;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .who-role {
@@ -1801,8 +1807,10 @@ td.rank {
 
 /* --- 0.7.0: the renewal alert and the renewal worklist (D-178, D-179) ----------------- */
 
-/* The renewal alert, under the header of every page until it is dismissed. */
-.renewal-alert {
+/* The renewal alert, under the header of every page until it is dismissed, and the notice of
+   a new version, until the page is loaded again (P-231). */
+.renewal-alert,
+.new-version {
   /* Over the soft edge of the content beneath it, which would lie on its foot. */
   position: relative;
   /* One line, as wide as the menu bar above it, and more only in a narrow window (P-398). */
@@ -1815,7 +1823,8 @@ td.rank {
   font-size: 0.87rem;
 }
 
-.renewal-alert p {
+.renewal-alert p,
+.new-version p {
   margin: 0;
 }
 
@@ -1832,9 +1841,18 @@ td.rank {
   margin-left: 0.35rem;
 }
 
-.renewal-alert > button {
+/* As tall as a finger needs: 24 pixels. */
+.renewal-alert > button,
+.new-version > button {
+  min-height: 1.6rem;
   margin-left: auto;
   padding: 0.05rem 0.6rem;
+}
+
+/* A Dismiss that the server refused, on a line of its own beneath the others. */
+.renewal-alert > .renewal-alert-refused {
+  flex: 1 1 100%;
+  padding: 0.1rem 0.5rem;
 }
 
 /* A count of the worklist that leads to its rows: a button that looks like the number. */
@@ -2594,7 +2612,6 @@ fieldset.extension-list {
 .more-pages {
   position: absolute;
   top: calc(100% + 0.4rem);
-  right: 0;
   z-index: 30;
   display: flex;
   flex-wrap: wrap;
@@ -2617,32 +2634,26 @@ fieldset.extension-list {
   gap: 0;
 }
 
-/* The acts of one record: one column, and as wide as they are whatever the button is. */
+/* The acts of one record, in one column. */
 .more-acts {
   flex-direction: column;
   flex-wrap: nowrap;
   gap: 0;
-  max-width: none;
   margin: 0;
   list-style: none;
-}
-
-/* Set where the menu would pass the left side of a narrow window. */
-.more-from-left {
-  right: auto;
-  left: 0;
 }
 
 .more-pages .t-selected {
   font-weight: 600;
 }
 
-/* After the pages, with who is signed in at its right (P-398): as wide as the line has room
-   for, up to 16rem, and on a line of its own only where it would be narrower than 8rem. */
+/* After the pages, with who is signed in at its right (P-398): as wide as there is room for,
+   up to 20rem. */
 .find-item {
   position: relative;
-  flex: 1 1 8rem;
-  max-width: 16rem;
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 20rem;
   margin: 0 0 0 auto;
 }
 
@@ -2666,14 +2677,80 @@ fieldset.extension-list {
   padding: 0.3rem 0.5rem;
 }
 
-/* On the one line it lies over the page, so that the line stays as tall as it is. */
+/* The one line. What is as long as a person makes it gives way to the pages: the name of the
+   product, the box of Find an item and the name of who is signed in share the room there is. */
 @media (min-width: 78rem) {
+  .top > .brand {
+    flex: 1 1 4rem;
+    max-width: max-content;
+  }
+
+  .brand > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A name that is cut is shown whole over its neighbours, for a pointer, the keyboard and a
+     finger. */
+  .brand:focus-visible {
+    outline: none;
+  }
+
+  .brand:focus-visible > span {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .brand:is(:hover, :focus-visible) > span {
+    position: relative;
+    z-index: 2;
+    width: max-content;
+    overflow: visible;
+    background: var(--surface);
+    box-shadow: 0 0 0 0.25rem var(--surface);
+  }
+
+  .top > .who {
+    flex: 1 1 4rem;
+    max-width: max-content;
+  }
+
+  .who-name {
+    max-width: 10rem;
+  }
+
+  .top > .find-item {
+    flex-basis: 7rem;
+  }
+
+  /* While the box has the keyboard it is as wide as it ever is, over its neighbours. */
+  .find-item:focus-within form {
+    position: relative;
+    z-index: 2;
+    margin-left: calc(100% - 20rem);
+    background: var(--surface);
+    box-shadow: 0 0 0 0.25rem var(--surface);
+  }
+
+  /* What it could not read lies over the page, so that the line stays as tall as it is. */
   .find-item-error {
     position: absolute;
     top: 100%;
     right: 0;
     z-index: 30;
     width: 21rem;
+  }
+}
+
+/* On the narrower laptop the pages stand closer: one theme writes them in capitals. */
+@media (min-width: 78rem) and (max-width: 83rem) {
+  .top {
+    column-gap: 0.5rem;
+  }
+
+  .top .t-tab {
+    padding-inline: 0.3rem;
   }
 }
 
@@ -2785,21 +2862,9 @@ main.fault-whole {
   overflow: auto;
 }
 
-/* A new version installed since the page was loaded (P-231): it stands in the frame, as
-   wide as the content of the page beneath it, as the renewal alert does. */
-.new-version {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem 1rem;
-  margin: 0.75rem max(1rem, calc((100% - 76rem) / 2)) 0;
-  padding: 0.5rem 0.9rem;
-}
-
+/* The notice of a new version (P-231) has the rules of the renewal alert, further up. */
 .new-version p {
   flex: 1 1 20rem;
-  margin: 0;
 }
 
 main.fault-whole .new-version {
@@ -3909,8 +3974,9 @@ dialog.person-dialog {
   padding: 0.3rem 0.7rem;
 }
 
-/* In the menu bar the menu is placed by the row of the pages, not by its button. */
-.item-actions .more {
+/* The menu of the acts is placed by the row that its button ends, as that of the bar is. */
+.item-way,
+.circuit-head {
   position: relative;
 }
 

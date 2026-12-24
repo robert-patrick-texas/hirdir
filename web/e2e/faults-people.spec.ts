@@ -536,7 +536,7 @@ test("a new name saved on the page of one's own contact shows in the header and 
 
   const { seen } = await open(page, own);
   const who = page.getByRole("banner").getByRole("link", { name: own.username });
-  await expect(who).toHaveAttribute("title", `Ada ${suffix}: your profile`);
+  await expect(who).toHaveAttribute("title", `Ada ${suffix} (${own.username}): your profile`);
   await page.goto(`./contacts/${contact.hid}`);
   const name = page.getByLabel("Name (required)");
   await name.fill(`Kim ${suffix}`);
@@ -544,7 +544,7 @@ test("a new name saved on the page of one's own contact shows in the header and 
   await name.blur();
   const renamed = await name.inputValue();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(who).toHaveAttribute("title", `${renamed}: your profile`);
+  await expect(who).toHaveAttribute("title", `${renamed} (${own.username}): your profile`);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Welcome, ${renamed}` })).toBeVisible();
   await expectClean(page, seen);
@@ -568,7 +568,7 @@ test("a new name saved on the page of one's own account shows in the header at o
   const renamed = await name.inputValue();
   await person.getByRole("button", { name: "Save on the contact" }).click();
   await expect(person.locator(".alert-ok")).toBeVisible();
-  await expect(who).toHaveAttribute("title", `${renamed}: your profile`);
+  await expect(who).toHaveAttribute("title", `${renamed} (${own.username}): your profile`);
   await person.getByRole("radio", { name: "None", exact: true }).check();
   await person.getByRole("button", { name: "Remove its contact" }).click();
   await expect(person).toContainText("has no contact");

@@ -436,7 +436,9 @@ function jobHeading(page: Page, file: string, called = "Preview"): Locator {
 async function previewed(page: Page, file: ReturnType<typeof contacts>): Promise<Job> {
   await page.goto("./import");
   await page.getByLabel("File", { exact: true }).setInputFiles(file);
-  await expect(page.getByLabel("Records", { exact: true })).toHaveValue("contacts");
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue(
+    "contacts",
+  );
   const answered = answer(page, "POST", "/imports/preview");
   await press(page.getByRole("button", { name: "Preview", exact: true }));
   const { job } = (await (await answered).json()) as { job: Job };

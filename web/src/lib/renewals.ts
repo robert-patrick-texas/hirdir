@@ -207,7 +207,7 @@ export interface AlertLine {
   /** What is so of the contracts and the agreements of the list, after their counts. */
   state: string;
   /** Of a renewal pending: how many of them are overdue, which leads to its own list. */
-  overdue?: { count: number; text: string };
+  overdue?: { count: number; text: string; brief: string };
   /** The agreements on the same list, beside the contracts, where there are any. */
   agreements?: { count: number; text: string; brief: string };
 }
@@ -275,7 +275,8 @@ export function alertLines(alert: RenewalAlert): AlertLine[] {
         ? {
             overdue: {
               count: alert.overdue,
-              text: `${countText(alert.overdue)} overdue`,
+              text: `${countText(alert.overdue)} overdue${pending.count === 1 ? "" : " among them"}`,
+              brief: `${countText(alert.overdue)} overdue`,
             },
           }
         : {}),
@@ -305,7 +306,7 @@ export function alertLines(alert: RenewalAlert): AlertLine[] {
 
 /** What is new on the alert since it was last seen, as a few words beside a count. */
 export function freshText(fresh: number): string {
-  return fresh > 0 ? `${fresh} new` : "";
+  return fresh > 0 ? `${countText(fresh)} new` : "";
 }
 
 // --- an agreement renewed with its members (D-173, D-180) -------------------------------

@@ -267,7 +267,9 @@ test("P-322: a file's preview shows each value a format writes beside the file's
     mimeType: "text/csv",
     buffer: Buffer.from(rows.map((row) => `${row.join(",")}\n`).join(""), "utf8"),
   });
-  await expect(page.getByLabel("Records")).toHaveValue("contacts");
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue(
+    "contacts",
+  );
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.getByTestId("import-job")).toHaveAttribute("data-status", "previewed", {
     timeout: 20_000,

@@ -245,7 +245,7 @@ test("an Admin names the product, and the menu bar, the tab, the files and the s
   await page
     .getByLabel("File", { exact: true })
     .setInputFiles({ name: exportName, mimeType: "text/csv", buffer: content });
-  await expect(page.getByLabel("Records")).toHaveValue("items");
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue("items");
 
   // The scoreboard's two files, which the page makes itself.
   await page.goto(`./reports/scoreboard?${new URLSearchParams({ filter }).toString()}`);

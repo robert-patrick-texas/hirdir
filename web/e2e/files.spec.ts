@@ -178,7 +178,7 @@ test("S15: an import is previewed, and a row whose record has changed since is l
   // A file with a column the records do not have is refused whole, and the page says why.
   await chooseFile(page, `items-${suffix}.csv`, csv(["hid", "rack_colour"], [["", "teal"]]));
   // The name of the file suggested what it holds.
-  await expect(page.getByLabel("Records")).toHaveValue("items");
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue("items");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.getByText(/'rack_colour' is not a column of items/)).toBeVisible();
   await expect(page.getByTestId("import-job")).toHaveCount(0);

@@ -297,7 +297,9 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
       "utf8",
     ),
   });
-  await page.getByLabel("Records").selectOption("circuit_devices");
+  await page
+    .getByRole("combobox", { name: "Records", exact: true })
+    .selectOption("circuit_devices");
   await page.getByLabel("Mode").selectOption("upsert");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.getByTestId("import-job")).toHaveAttribute("data-status", "previewed", {

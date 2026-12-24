@@ -64,29 +64,44 @@ export function MoreMenu({ groups = [], current, choices = [], of }: MoreMenuPro
     [],
   );
 
+  const close = useCallback(() => {
+    setOpen(false);
+    button.current?.focus();
+  }, []);
+
+  // The menu ends where its button ends, or begins where the pages do, so that it is at its
+  // button and in the window wherever the row of the pages wraps.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const [by, menu] = [button.current, panel.current];
+      if (!by || !menu) return;
+      menu.style.left = `${Math.max(by.offsetLeft + by.offsetWidth - menu.offsetWidth, 0)}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+
   // A press anywhere else closes the menu, and the keyboard goes where the press puts it.
+  // Escape closes it wherever the keyboard is, as after a press on the title of a group.
   useEffect(() => {
     if (!open) return;
     const pressed = (event: PointerEvent) => {
       if (!within(event.target)) setOpen(false);
     };
+    const escaped = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      close();
+      event.preventDefault();
+    };
     document.addEventListener("pointerdown", pressed);
-    return () => document.removeEventListener("pointerdown", pressed);
-  }, [open, within]);
-
-  // It ends beneath the end of its button. Where it would then pass the left side of a narrow
-  // window, it begins beneath the button instead.
-  useLayoutEffect(() => {
-    const menu = panel.current;
-    if (!open || !menu) return;
-    menu.classList.remove("more-from-left");
-    if (menu.getBoundingClientRect().left < 0) menu.classList.add("more-from-left");
-  }, [open]);
-
-  function close() {
-    setOpen(false);
-    button.current?.focus();
-  }
+    document.addEventListener("keydown", escaped);
+    return () => {
+      document.removeEventListener("pointerdown", pressed);
+      document.removeEventListener("keydown", escaped);
+    };
+  }, [open, within, close]);
 
   function onKeyDown(event: KeyboardEvent) {
     const entries = [...(panel.current?.querySelectorAll<HTMLElement>("a, button") ?? [])];
@@ -99,18 +114,12 @@ export function MoreMenu({ groups = [], current, choices = [], of }: MoreMenuPro
       return first ? entries.indexOf(first) : at;
     };
     let to: number;
-    if (event.key === "Escape" && open) {
-      close();
-      event.preventDefault();
-      return;
-    }
     if (at < 0) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       flushSync(() => setOpen(true));
-      to = Math.max(
-        entries.findIndex((entry) => entry.hasAttribute("aria-current")),
-        0,
-      );
+      // The page on show, or the first where none of the menu is.
+      const pages = groups.flatMap((group) => group.pages);
+      to = current ? pages.indexOf(current) : 0;
     } else if (event.key === "ArrowDown") to = (at + 1) % entries.length;
     else if (event.key === "ArrowUp") to = at - 1;
     else if (event.key === "ArrowRight") to = beside(1);
@@ -162,8 +171,11 @@ export function MoreMenu({ groups = [], current, choices = [], of }: MoreMenuPro
       >
         {groups.map(({ title, pages }) => (
           <li key={title}>
-            <span className="t-menu-title">{title}</span>
-            <ul>
+            {/* A screen reader hears it as the name of the list. */}
+            <span className="t-menu-title" aria-hidden="true">
+              {title}
+            </span>
+            <ul aria-label={title}>
               {pages.map((page) => (
                 <li key={page.to}>
                   <NavLink

@@ -1,16 +1,18 @@
 // The renewal alert: a banner of one line under the header of every page (P-398), after
-// signing in, while the server says to show it. It says how many contracts have lapsed, have a renewal
-// pending, of which overdue, and end within the warning period, each leading to its
-// list of the worklist, and beside them how many agreements are on the same lists. It is shown while the server says so, which is once a day to each
-// person: dismissed, it is not shown again that day, and what was dismissed is kept on
-// the server, so another browser does not show it again. A View-only person is never
+// signing in, while the server says to show it. It says how many contracts have lapsed, have
+// a renewal pending, of which overdue, and end within the warning period, each leading to its
+// list of the worklist, and beside them how many agreements are on the same lists. It is
+// shown while the server says so, which is once a day to each person: dismissed, it is not
+// shown again that day, and what was dismissed is kept on the server, so another browser does
+// not show it again. A View-only person is never
 // shown it, and is not asked for it.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { useReloadOn, useReloadOnReturn } from "../lib/hooks";
+import { toApiError, useReloadOn, useReloadOnReturn } from "../lib/hooks";
+import { sentence } from "../lib/problems";
 import {
   AGREEMENTS_PATH,
   type RenewalAlert as Alert,
@@ -21,7 +23,12 @@ import {
   renewalsPath,
 } from "../lib/renewals";
 
-export function RenewalAlert() {
+export function RenewalAlert({
+  content,
+}: {
+  /** The content of the page, which takes the keyboard once the alert is dismissed. */
+  content: RefObject<HTMLElement | null>;
+}) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const asks = asksForAlert(user.role);
@@ -29,6 +36,9 @@ export function RenewalAlert() {
   // Dismissed: hidden at once, until the server answers again whether to show it.
   const [dismissed, setDismissed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Why the server did not take a Dismiss, until the next press or the next answer.
+  const [refused, setRefused] = useState("");
+  const button = useRef<HTMLButtonElement>(null);
   const reading = useRef<AbortController | null>(null);
 
   const read = useCallback(() => {
@@ -44,6 +54,7 @@ export function RenewalAlert() {
         if (controller.signal.aborted) return;
         setAlert(answer);
         setDismissed(false);
+        setRefused("");
       },
       () => {
         // The alert is no part of the page: one that cannot be read is not shown.
@@ -67,16 +78,25 @@ export function RenewalAlert() {
   if (lines.length === 0) return null;
   const shown = alert;
 
+  // The button is never disabled, which would take the keyboard from it: a press made while
+  // the last one is under way is not sent.
   async function dismiss() {
+    if (busy) return;
     setBusy(true);
+    setRefused("");
     try {
       await api.request("post", "/api/v1/renewals/alert/seen", {
         body: { version: shown.version },
       });
+      if (document.activeElement === button.current) {
+        content.current?.focus({ preventScroll: true });
+      }
       setDismissed(true);
       read();
-    } catch {
-      // Not kept: the banner stays as it was, to be dismissed again.
+    } catch (failure) {
+      // Not kept: the banner stays as it was, to be dismissed again, and says why.
+      const why = sentence(toApiError(failure).message);
+      setRefused(`Not dismissed: ${why.charAt(0).toLowerCase()}${why.slice(1)}`);
     } finally {
       setBusy(false);
     }
@@ -90,7 +110,11 @@ export function RenewalAlert() {
       data-version={shown.version}
     >
       <p className="renewal-alert-lead">
-        <strong>Renewals</strong> <span className="muted">{shown.as_of}</span>
+        <strong>Renewals</strong>{" "}
+        <span className="muted">
+          <span className="visually-hidden">as of </span>
+          {shown.as_of}
+        </span>
       </p>
       <ul className="renewal-alert-counts">
         {lines.map((line) => (
@@ -110,10 +134,11 @@ export function RenewalAlert() {
                 {", "}
                 <Link
                   to={renewalsPath({ section: "overdue" })}
+                  aria-label={line.overdue.text}
                   data-section="overdue"
                   data-count={line.overdue.count}
                 >
-                  {line.overdue.text}
+                  {line.overdue.brief}
                 </Link>
               </>
             )}
@@ -134,15 +159,21 @@ export function RenewalAlert() {
                   {line.agreements.brief}
                 </Link>
               </>
-            )}{" "}
-            {line.state}
+            )}
+            {/* A screen reader hears it in the sentence of each count. */}
+            <span aria-hidden="true"> {line.state}</span>
           </li>
         ))}
       </ul>
       {/* Dismissed, it is not shown again that day: the button says so. */}
-      <button type="button" onClick={dismiss} disabled={busy}>
+      <button type="button" ref={button} onClick={dismiss} aria-disabled={busy}>
         Dismiss for today
       </button>
+      {refused && (
+        <p className="renewal-alert-refused field-error t-message t-error" role="alert">
+          {refused}
+        </p>
+      )}
     </section>
   );
 }
