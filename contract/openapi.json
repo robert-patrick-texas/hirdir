@@ -2331,6 +2331,70 @@
         "title": "AssignmentPatch",
         "type": "object"
       },
+      "AssignmentsOrder": {
+        "additionalProperties": false,
+        "description": "The new order of the contacts of one place in one role.",
+        "properties": {
+          "location_hid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exactly one of the three names the place.",
+            "title": "Location Hid"
+          },
+          "region_hid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Hid"
+          },
+          "role": {
+            "maxLength": 40,
+            "title": "Role",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Every row of the list, in its new order.",
+            "items": {
+              "$ref": "#/components/schemas/ContactOrderRow"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          },
+          "site_hid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Hid"
+          }
+        },
+        "required": [
+          "role",
+          "rows"
+        ],
+        "title": "AssignmentsOrder",
+        "type": "object"
+      },
       "AuditEventOut": {
         "additionalProperties": false,
         "description": "One event of the audit trail.",
@@ -5358,6 +5422,41 @@
         "title": "ChoiceCreate",
         "type": "object"
       },
+      "ChoiceOrderRow": {
+        "additionalProperties": false,
+        "description": "One value of the new order of a list of choices, and the version it was read at.",
+        "properties": {
+          "hid": {
+            "maxLength": 36,
+            "title": "Hid",
+            "type": "string"
+          },
+          "row_version": {
+            "title": "Row Version",
+            "type": "integer"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": -1000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, worked out from the order. Given for every row or for none, and none lower than the one before.",
+            "title": "Sort"
+          }
+        },
+        "required": [
+          "hid",
+          "row_version"
+        ],
+        "title": "ChoiceOrderRow",
+        "type": "object"
+      },
       "ChoiceOut": {
         "additionalProperties": false,
         "description": "One value of one editable list.",
@@ -5443,6 +5542,32 @@
           "row_version"
         ],
         "title": "ChoicePatch",
+        "type": "object"
+      },
+      "ChoicesOrder": {
+        "additionalProperties": false,
+        "description": "The new order of the values of one list of choices.",
+        "properties": {
+          "list": {
+            "title": "List",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Every value of the list, in its new order.",
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOrderRow"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "list",
+          "rows"
+        ],
+        "title": "ChoicesOrder",
         "type": "object"
       },
       "CircuitAtOtherSide": {
@@ -5972,6 +6097,49 @@
           "row_version"
         ],
         "title": "CircuitContactPatch",
+        "type": "object"
+      },
+      "CircuitContactsOrder": {
+        "additionalProperties": false,
+        "description": "The new order of the contacts that a circuit names of its own on one side, or of the\ncarrier's, in one role.",
+        "properties": {
+          "role": {
+            "maxLength": 40,
+            "title": "Role",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Every row of the list, in its new order.",
+            "items": {
+              "$ref": "#/components/schemas/ContactOrderRow"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "z"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, the contacts of the carrier's.",
+            "title": "Side"
+          }
+        },
+        "required": [
+          "role",
+          "rows"
+        ],
+        "title": "CircuitContactsOrder",
         "type": "object"
       },
       "CircuitCostAdd": {
@@ -8858,6 +9026,41 @@
         "title": "ContactCreate",
         "type": "object"
       },
+      "ContactOrderRow": {
+        "additionalProperties": false,
+        "description": "One row of the new order of a list of contacts, and the version it was read at.",
+        "properties": {
+          "hid": {
+            "maxLength": 36,
+            "title": "Hid",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, worked out from the order. Given for every row or for none, and none lower than the one before.",
+            "title": "Priority"
+          },
+          "row_version": {
+            "title": "Row Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hid",
+          "row_version"
+        ],
+        "title": "ContactOrderRow",
+        "type": "object"
+      },
       "ContactOut": {
         "additionalProperties": false,
         "description": "A person or a shared mailbox: one of the people, whatever part they play.",
@@ -9251,6 +9454,36 @@
           "circuits"
         ],
         "title": "ContactUses",
+        "type": "object"
+      },
+      "ContactsOrder": {
+        "additionalProperties": false,
+        "description": "The new order of the contacts that a vendor, an agreement or a contract names in one\nrole.",
+        "properties": {
+          "role": {
+            "enum": [
+              "account_manager",
+              "support_contact"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Every row of the list, in its new order.",
+            "items": {
+              "$ref": "#/components/schemas/ContactOrderRow"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role",
+          "rows"
+        ],
+        "title": "ContactsOrder",
         "type": "object"
       },
       "ContractContactAdd": {
@@ -23526,6 +23759,27 @@
         "title": "MembersAdd",
         "type": "object"
       },
+      "MembersOrder": {
+        "additionalProperties": false,
+        "description": "The new order of the alternates of an owner. The primary is not among them.",
+        "properties": {
+          "rows": {
+            "description": "Every row of the list, in its new order.",
+            "items": {
+              "$ref": "#/components/schemas/ContactOrderRow"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "MembersOrder",
+        "type": "object"
+      },
       "MembershipRef": {
         "additionalProperties": false,
         "description": "A group an item is a current member of, and as what.",
@@ -36734,6 +36988,82 @@
         ]
       }
     },
+    "/api/v1/agreements/{hid}/contacts/order": {
+      "post": {
+        "description": "Put the contacts that an agreement names in one role in another order, all of them in one\nchange. A list that has changed since it was read is a `409`, and nothing is written.",
+        "operationId": "order_agreement_contacts_api_v1_agreements__hid__contacts_order_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactsOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContractContactOut"
+                  },
+                  "title": "Response Order Agreement Contacts Api V1 Agreements  Hid  Contacts Order Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input: `errors` names each field."
+          }
+        },
+        "summary": "Order Agreement Contacts",
+        "tags": [
+          "Contracts"
+        ]
+      }
+    },
     "/api/v1/agreements/{hid}/contacts/{link_hid}": {
       "delete": {
         "description": "Remove a naming of an agreement that was a mistake. The audit event of the\nremoval holds what it was.",
@@ -38686,6 +39016,73 @@
         ]
       }
     },
+    "/api/v1/choices/order": {
+      "post": {
+        "description": "Put the values of one list in another order, all of them in one change. A list that\nhas changed since it was read is a `409`, and nothing is written.",
+        "operationId": "order_choices_api_v1_choices_order_post",
+        "parameters": [
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoicesOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChoiceOut"
+                  },
+                  "title": "Response Order Choices Api V1 Choices Order Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input: `errors` names each field."
+          }
+        },
+        "summary": "Order Choices",
+        "tags": [
+          "Labels and lists"
+        ]
+      }
+    },
     "/api/v1/choices/{hid}": {
       "delete": {
         "description": "Remove a choice that no record holds. One in use can only be made inactive.",
@@ -40131,6 +40528,82 @@
         ]
       }
     },
+    "/api/v1/circuits/{hid}/contacts/order": {
+      "post": {
+        "description": "Put the contacts that a circuit names of its own on one side, or of the carrier's,\nin one role in another order, all of them in one change. A list that has changed since\nit was read is a `409`, and nothing is written.",
+        "operationId": "order_circuit_contacts_api_v1_circuits__hid__contacts_order_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircuitContactsOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CircuitContactOut"
+                  },
+                  "title": "Response Order Circuit Contacts Api V1 Circuits  Hid  Contacts Order Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input: `errors` names each field."
+          }
+        },
+        "summary": "Order Circuit Contacts",
+        "tags": [
+          "Circuits"
+        ]
+      }
+    },
     "/api/v1/circuits/{hid}/contacts/{link_hid}": {
       "delete": {
         "description": "Remove a naming of a circuit that was a mistake. The audit event of the removal\nholds what it was. A circuit that names nobody left in a role has its carrier's, or\nits location's, again.",
@@ -41121,6 +41594,73 @@
           }
         },
         "summary": "Create Assignment",
+        "tags": [
+          "People"
+        ]
+      }
+    },
+    "/api/v1/contact-assignments/order": {
+      "post": {
+        "description": "Put the contacts of one place in one role in another order, all of them in one\nchange. A list that has changed since it was read is a `409`, and nothing is written.\nContacts that the place has from a level above are not in its list.",
+        "operationId": "order_assignments_api_v1_contact_assignments_order_post",
+        "parameters": [
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentsOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentOut"
+                  },
+                  "title": "Response Order Assignments Api V1 Contact Assignments Order Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input: `errors` names each field."
+          }
+        },
+        "summary": "Order Assignments",
         "tags": [
           "People"
         ]
@@ -42285,6 +42825,82 @@
           }
         },
         "summary": "Add Contract Contact",
+        "tags": [
+          "Contracts"
+        ]
+      }
+    },
+    "/api/v1/contracts/{hid}/contacts/order": {
+      "post": {
+        "description": "Put the contacts that a contract names in one role in another order, all of them in one\nchange. A list that has changed since it was read is a `409`, and nothing is written.\nContacts that it has from its agreement are not in its list.",
+        "operationId": "order_contract_contacts_api_v1_contracts__hid__contacts_order_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactsOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContractContactOut"
+                  },
+                  "title": "Response Order Contract Contacts Api V1 Contracts  Hid  Contacts Order Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input: `errors` names each field."
+          }
+        },
+        "summary": "Order Contract Contacts",
         "tags": [
           "Contracts"
         ]
@@ -49177,6 +49793,82 @@
         ]
       }
     },
+    "/api/v1/owners/{hid}/members/order": {
+      "post": {
+        "description": "Put the alternates of an owner in another order, all of them in one change. The\nprimary is not among them. A list that has changed since it was read is a `409`, and\nnothing is written.",
+        "operationId": "order_owner_alternates_api_v1_owners__hid__members_order_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembersOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnerMemberOut"
+                  },
+                  "title": "Response Order Owner Alternates Api V1 Owners  Hid  Members Order Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input: `errors` names each field."
+          }
+        },
+        "summary": "Order Owner Alternates",
+        "tags": [
+          "People"
+        ]
+      }
+    },
     "/api/v1/owners/{hid}/members/{member_hid}": {
       "delete": {
         "description": "Remove one of the people of an owner. The audit event holds what it was.",
@@ -55501,6 +56193,82 @@
           }
         },
         "summary": "Add Vendor Contact",
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/api/v1/vendors/{hid}/contacts/order": {
+      "post": {
+        "description": "Put the contacts that a vendor names in one role in another order, all of them in one\nchange. A list that has changed since it was read is a `409`, and nothing is written.",
+        "operationId": "order_vendor_contacts_api_v1_vendors__hid__contacts_order_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactsOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VendorContactOut"
+                  },
+                  "title": "Response Order Vendor Contacts Api V1 Vendors  Hid  Contacts Order Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input: `errors` names each field."
+          }
+        },
+        "summary": "Order Vendor Contacts",
         "tags": [
           "Catalog"
         ]

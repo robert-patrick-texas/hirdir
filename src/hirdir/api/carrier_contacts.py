@@ -62,6 +62,17 @@ def update_vendor_contact(
     return _vendor_out(db, changed)
 
 
+@vendors.post("/{hid}/contacts/order")
+def order_vendor_contacts(
+    hid: str, body: r.ContactsOrder, _: Inventory, context: Audit, db: Db
+) -> list[r.VendorContactOut]:
+    """Put the contacts that a vendor names in one role in another order, all of them in one
+    change. A list that has changed since it was read is a `409`, and nothing is written."""
+    sent = shapes.placed(body.rows)
+    found = named.order_vendor_contacts(db, context, hid, body.role, sent)
+    return [shapes.vendor_contact_out(one) for one in found]
+
+
 @vendors.delete("/{hid}/contacts/{link_hid}", status_code=204)
 def remove_vendor_contact(hid: str, link_hid: str, _: Inventory, context: Audit, db: Db) -> None:
     """Remove a naming of a vendor that was a mistake. The audit event of the removal
@@ -108,6 +119,18 @@ def update_circuit_contact(
         db, context, hid, link_hid, body.row_version, _changes(body)
     )
     return _circuit_out(db, changed)
+
+
+@circuits.post("/{hid}/contacts/order")
+def order_circuit_contacts(
+    hid: str, body: r.CircuitContactsOrder, _: Inventory, context: Audit, db: Db
+) -> list[r.CircuitContactOut]:
+    """Put the contacts that a circuit names of its own on one side, or of the carrier's,
+    in one role in another order, all of them in one change. A list that has changed since
+    it was read is a `409`, and nothing is written."""
+    sent = shapes.placed(body.rows)
+    found = named.order_circuit_contacts(db, context, hid, body.side, body.role, sent)
+    return [shapes.circuit_contact_out(one) for one in found]
 
 
 @circuits.delete("/{hid}/contacts/{link_hid}", status_code=204)

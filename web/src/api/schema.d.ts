@@ -436,6 +436,43 @@ export interface paths {
       };
     };
   };
+  "/api/v1/agreements/{hid}/contacts/order": {
+    /**
+     * Put the contacts that an agreement names in one role in another order, all of them in one
+     * change. A list that has changed since it was read is a `409`, and nothing is written.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ContactsOrder"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["ContractContactOut"][];
+          };
+        };
+        /** Invalid input: `errors` names each field. */
+        422: {
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/agreements/{hid}/contacts/{link_hid}": {
     /**
      * Remove a naming of an agreement that was a mistake. The audit event of the
@@ -1464,6 +1501,41 @@ export interface paths {
       };
     };
   };
+  "/api/v1/choices/order": {
+    /**
+     * Put the values of one list in another order, all of them in one change. A list that
+     * has changed since it was read is a `409`, and nothing is written.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path?: never;
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ChoicesOrder"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["ChoiceOut"][];
+          };
+        };
+        /** Invalid input: `errors` names each field. */
+        422: {
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/choices/{hid}": {
     /** Remove a choice that no record holds. One in use can only be made inactive. */
     delete: {
@@ -2202,6 +2274,44 @@ export interface paths {
       };
     };
   };
+  "/api/v1/circuits/{hid}/contacts/order": {
+    /**
+     * Put the contacts that a circuit names of its own on one side, or of the carrier's,
+     * in one role in another order, all of them in one change. A list that has changed since
+     * it was read is a `409`, and nothing is written.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["CircuitContactsOrder"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["CircuitContactOut"][];
+          };
+        };
+        /** Invalid input: `errors` names each field. */
+        422: {
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/circuits/{hid}/contacts/{link_hid}": {
     /**
      * Remove a naming of a circuit that was a mistake. The audit event of the removal
@@ -2686,6 +2796,42 @@ export interface paths {
         201: {
           content: {
             "application/json": components["schemas"]["AssignmentOut"];
+          };
+        };
+        /** Invalid input: `errors` names each field. */
+        422: {
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/contact-assignments/order": {
+    /**
+     * Put the contacts of one place in one role in another order, all of them in one
+     * change. A list that has changed since it was read is a `409`, and nothing is written.
+     * Contacts that the place has from a level above are not in its list.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path?: never;
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["AssignmentsOrder"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["AssignmentOut"][];
           };
         };
         /** Invalid input: `errors` names each field. */
@@ -3242,6 +3388,44 @@ export interface paths {
         201: {
           content: {
             "application/json": components["schemas"]["ContractContactOut"];
+          };
+        };
+        /** Invalid input: `errors` names each field. */
+        422: {
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/contracts/{hid}/contacts/order": {
+    /**
+     * Put the contacts that a contract names in one role in another order, all of them in one
+     * change. A list that has changed since it was read is a `409`, and nothing is written.
+     * Contacts that it has from its agreement are not in its list.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ContactsOrder"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["ContractContactOut"][];
           };
         };
         /** Invalid input: `errors` names each field. */
@@ -6726,6 +6910,44 @@ export interface paths {
       };
     };
   };
+  "/api/v1/owners/{hid}/members/order": {
+    /**
+     * Put the alternates of an owner in another order, all of them in one change. The
+     * primary is not among them. A list that has changed since it was read is a `409`, and
+     * nothing is written.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["MembersOrder"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["OwnerMemberOut"][];
+          };
+        };
+        /** Invalid input: `errors` names each field. */
+        422: {
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/owners/{hid}/members/{member_hid}": {
     /** Remove one of the people of an owner. The audit event holds what it was. */
     delete: {
@@ -9869,6 +10091,43 @@ export interface paths {
       };
     };
   };
+  "/api/v1/vendors/{hid}/contacts/order": {
+    /**
+     * Put the contacts that a vendor names in one role in another order, all of them in one
+     * change. A list that has changed since it was read is a `409`, and nothing is written.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ContactsOrder"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["VendorContactOut"][];
+          };
+        };
+        /** Invalid input: `errors` names each field. */
+        422: {
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/vendors/{hid}/contacts/{link_hid}": {
     /**
      * Remove a naming of a vendor that was a mistake. The audit event of the removal
@@ -10352,6 +10611,16 @@ export interface components {
       row_version: number;
       stop_inheritance?: boolean;
     };
+    /** The new order of the contacts of one place in one role. */
+    AssignmentsOrder: {
+      /** Exactly one of the three names the place. */
+      location_hid?: string | null;
+      region_hid?: string | null;
+      role: string;
+      /** Every row of the list, in its new order. */
+      rows: components["schemas"]["ContactOrderRow"][];
+      site_hid?: string | null;
+    };
     /** One event of the audit trail. */
     AuditEventOut: {
       action: string;
@@ -10794,6 +11063,13 @@ export interface components {
       sort?: number;
       value: string;
     };
+    /** One value of the new order of a list of choices, and the version it was read at. */
+    ChoiceOrderRow: {
+      hid: string;
+      row_version: number;
+      /** Left out, worked out from the order. Given for every row or for none, and none lower than the one before. */
+      sort?: number | null;
+    };
     /** One value of one editable list. */
     ChoiceOut: {
       active: boolean;
@@ -10812,6 +11088,12 @@ export interface components {
       label?: string;
       row_version: number;
       sort?: number;
+    };
+    /** The new order of the values of one list of choices. */
+    ChoicesOrder: {
+      list: string;
+      /** Every value of the list, in its new order. */
+      rows: components["schemas"]["ChoiceOrderRow"][];
     };
     /** What a circuit would be today if it were counted at its other side. */
     CircuitAtOtherSide: {
@@ -10922,6 +11204,17 @@ export interface components {
       role?: string;
       row_version: number;
       /** Sent as null, the naming is one of the carrier's. */
+      side?: "a" | "z" | null;
+    };
+    /**
+     * The new order of the contacts that a circuit names of its own on one side, or of the
+     * carrier's, in one role.
+     */
+    CircuitContactsOrder: {
+      role: string;
+      /** Every row of the list, in its new order. */
+      rows: components["schemas"]["ContactOrderRow"][];
+      /** Left out, the contacts of the carrier's. */
       side?: "a" | "z" | null;
     };
     /** A new cost line of a circuit. */
@@ -11348,6 +11641,13 @@ export interface components {
       record_status?: "draft" | "active";
       tags?: string[];
     };
+    /** One row of the new order of a list of contacts, and the version it was read at. */
+    ContactOrderRow: {
+      hid: string;
+      /** Left out, worked out from the order. Given for every row or for none, and none lower than the one before. */
+      priority?: number | null;
+      row_version: number;
+    };
     /** A person or a shared mailbox: one of the people, whatever part they play. */
     ContactOut: {
       created_at: string;
@@ -11416,6 +11716,15 @@ export interface components {
       total: number;
       /** The vendors, carriers among them, that name it. */
       vendors: components["schemas"]["NamedRecords"];
+    };
+    /**
+     * The new order of the contacts that a vendor, an agreement or a contract names in one
+     * role.
+     */
+    ContactsOrder: {
+      role: "account_manager" | "support_contact";
+      /** Every row of the list, in its new order. */
+      rows: components["schemas"]["ContactOrderRow"][];
     };
     /** A contact record to name for an agreement or a contract, in a role. */
     ContractContactAdd: {
@@ -13859,6 +14168,11 @@ export interface components {
     MembersAdd: {
       /** At most as many as the setting `max_items_per_request` says. */
       members: components["schemas"]["MemberAdd"][];
+    };
+    /** The new order of the alternates of an owner. The primary is not among them. */
+    MembersOrder: {
+      /** Every row of the list, in its new order. */
+      rows: components["schemas"]["ContactOrderRow"][];
     };
     /** A group an item is a current member of, and as what. */
     MembershipRef: {
