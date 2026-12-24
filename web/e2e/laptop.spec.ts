@@ -3,7 +3,8 @@
 //   On a laptop of 1366 by 768 the window of the browser shows about 640 pixels. There the
 //   title of every page of the menu bar, and of its menu under More, begins at 130 pixels at
 //   the most, with the renewal alert on show; and at 1351 and at 1265 pixels wide nothing
-//   scrolls sideways. Both in every theme, since one writes the pages in capitals.
+//   scrolls sideways. Both in every theme, since one writes the pages in capitals. The page of
+//   one record under a second row of links has its title there too.
 //   In a narrow window, and at a zoom of 200%, which halves the pixels there are, everything
 //   of the menu bar, of its menu and of the alert is still there and in the window.
 //
@@ -89,6 +90,30 @@ test("the title of every page of the menu begins at the top of a laptop's window
         expect.soft(at.past, `${where}: how far it scrolls sideways`).toBeLessThanOrEqual(0);
       }
     }
+  }
+});
+
+test("on the page of one record under a second row of links, the title begins no lower", async ({
+  page,
+  account,
+}) => {
+  await page.setViewportSize({ width: 1351, height: HEIGHT });
+  await withAlert(page);
+  await signIn(page, account);
+  // A record that is not there has the frame of its page all the same, and its title.
+  for (const [path, title] of [
+    ["contracts/none", "Contract"],
+    ["circuits/none", "Circuit"],
+    ["purchases/none", "Purchase request"],
+    ["admin/groups/none", "Group"],
+  ] as const) {
+    await page.goto(`./${path}`);
+    const heading = page.getByRole("heading", { level: 1, name: title });
+    await expect(heading).toBeVisible();
+    await expect(alert(page)).toBeVisible();
+    await expect(page.locator(".crumbs")).toBeVisible();
+    const box = await heading.boundingBox();
+    expect(box?.y, `${path}: where the title begins`).toBeLessThanOrEqual(TITLE_AT);
   }
 });
 

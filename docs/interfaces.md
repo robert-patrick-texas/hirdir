@@ -5435,17 +5435,19 @@ More opens a menu of the other pages, in four groups:
 | Tools | External systems, Import, Audit |
 | System | Admin, About |
 
-A person sees the pages that their role may read. On a page of the menu, the button has the name of that page and is marked as the page
-on show; a screen reader hears "More: Vendors". Networks counts as Addresses, and Circuit groups
-as Circuits. By the keyboard, an arrow opens the menu on the page on show, or on the first
-page. Up, Down, Home and End move in it, and Left and Right go to the group beside. Enter
-opens a page, and its content takes the keyboard. Escape closes the menu and puts the
-keyboard back on the button. Tab moves on, and closes the menu when it leaves it, as a press
-outside does.
+A person sees the pages that their role may read. On a page of the menu, the button has the
+name of that page and is marked as the page on show; a screen reader hears "More: Vendors".
+Networks counts as Addresses, and Circuit groups as Circuits. By the keyboard, an arrow
+opens the menu on the page on show, or on the first page. Up, Down, Home and End move in it,
+and Left and Right go to the group beside. Enter opens a page, and its content takes the
+keyboard. Escape closes the menu and puts the keyboard back on the button. Tab moves on, and
+closes the menu when it leaves it, as a press outside does.
 
 At 1351 by 640 pixels, which is a laptop of 1366 by 768, the title of each of these pages
 begins at 130 pixels at the most, with the renewal alert on show. At 1351 and at 1265 pixels
-nothing scrolls sideways. Both hold in every theme. A product name too long for the
+nothing scrolls sideways. Both hold in every theme. On the page of one record under a second
+row of links, as one contract or one circuit, the link back stands before the title, on its
+line. A product name too long for the
 line is cut with an ellipsis, and pointing at it shows it whole; a long username takes a
 second line. The box Find an item gives way first. Where the window has no room for the line,
 as at a zoom of 200%, it wraps and nothing in it is left out.

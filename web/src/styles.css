@@ -194,6 +194,13 @@ main.center {
   content: "‹ ";
 }
 
+/* Under a second row of links, the way back stands on the line of the title, so that the
+   title begins no lower than on a page without it (P-398). */
+.sub + .crumbs {
+  float: left;
+  margin: 0.5rem 0.75rem 0 0;
+}
+
 section {
   margin: 1.5rem 0;
 }
