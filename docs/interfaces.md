@@ -4175,11 +4175,13 @@ What 0.9.5 adds to these pages, for the work of each day:
   the next one as that button does, so that a scanner's Enter after a serial number
   does not end the run; a box that takes Enter for itself, as a picker that searches,
   keeps it.
-- **An item.** Under its name, links to the sections of the page. Among its first
-  facts, its lifecycle state, disposition and intent, with Change, and Change beside its
-  comments; beside its location and its site, a link, items here, to the list of items
-  filtered to that place (P-189). Where its disposition and intent are changed, only
-  what the lifecycle rule of its state allows is offered (P-191).
+- **An item.** Its page says first what a person comes for, and has one line for each
+  other part, which opens it in its place (P-399). See
+  [The page of an item](#the-page-of-an-item). Among its facts, its lifecycle state,
+  disposition and intent, with Change, and Change beside its comments; beside its
+  location and its site in All facts, a link, items here, to the list of items filtered to
+  that place (P-189). Where its disposition and intent are changed, only what the
+  lifecycle rule of its state allows is offered (P-191).
 - **Geography.** A box, Find a place, searches the sites as a site is searched for
   elsewhere, each word in its name, its code or its region's name, and the locations as
   the Location field of an item searches them, each word in the name or the code of the
@@ -5294,6 +5296,76 @@ P-350):
 - **The preview of a file** writes `observed_members` in words, `1: Example Networks SW-48,
   EXN0000X001 (master)`.
 
+### The page of an item
+
+What a person comes for stands first, and each other part is one line that opens it in its
+place (P-399). From the top:
+
+1. **Where it is:** Items, the region, the site, the location within the site, and the item,
+   each a link. At the right, a button for each link into an external system, `Open in` its
+   name, or `Measurements in` its name for a system of the kind `monitoring`; then Edit and
+   More.
+2. **Its name,** with its health, its state and disposition, and when it was last seen.
+3. **Which thing it is,** in one line: vendor and model, serial number, asset tag, in service
+   since; the stack it is a member of; what it runs on; and what is to be looked at.
+4. **Facts,** in three columns, which stand one above the other in a narrow window.
+
+| How it is doing | Where, and whom to call | Reached, watched, covered |
+|---|---|---|
+| Lifecycle, with Change | Location, with Change | Management: the primary addresses |
+| Health, with its reasons where it is not Good | Region and site | Watched by |
+| Condition, with Change | Owner, with Change | Covered until |
+| Observed, and when | Site contact | Contract |
+| FQDN | On call | Vendor's desk |
+
+5. **Addresses,** beside Circuits and Groups.
+6. **One line for each other part,** with its count or its value.
+
+| Line | What it says while it is closed |
+|---|---|
+| Condition and health | the health, the condition, whether it is expected online |
+| Coverage | until when, or that nothing covers it today; Renewal pending; Still counted by its contract |
+| Files and links | how many, with those of its model and its places |
+| Minor items | how many |
+| Where it is | major item, or minor item with its position and the item it is in |
+| What runs on it | how many; the line is there only where something runs on it |
+| Hardware seen | matches the record, differs from the record, seen, or nobody has looked |
+| External systems | how many it is registered with, itself and through its group, and how many are linked |
+| Purchase | the line it arrived on, or not recorded |
+| Values in force | how many, and how many of them are the model's |
+| Lifecycle | the state, and since when |
+| Replacement | the latest one, and how many more |
+| Retire, or Retired | Retired is open from the start: it brings the item back |
+| Delete | for an Admin |
+| All facts | how many: the whole list, the blank ones with it, each with its source |
+| History | how many events |
+
+*Site contact* is the first contact in force of the item's site in the role `technical`. *On
+call* is the first in the role `operational`, or else in `escalation`, and then names that
+role. Both are read from `GET /sites/{hid}/effective`. A retired contact is passed over.
+*Vendor's desk* is of the first contract that covers the item today, from
+`GET /contracts/{hid}`: its support contact in force, or else its free text. A telephone
+number is a link that dials it. Where there is nobody the page says None on record, and where
+the answer could not be read it says not read.
+
+*Watched by* names each monitoring system that the item is registered with, itself or through
+its stack or cluster. It says when the item was seen, or that the system was asked and has not
+taken it, or that it reports the item no more. With no such system it says No monitor watches
+it. What a person saw is not said to be seen by a monitor.
+
+**Edit** opens the form of details under the facts, with the keyboard in its first field. The
+form stays open through a save, until Close, which gives the keyboard back to Edit and drops
+what was not saved. **More** is a menu: Move to another state, Replace, Retire and Delete, each
+only for a role that may do it, and Bring back for a retired item. Each opens its part and puts
+the keyboard at its form or its button. Record the condition and Record what is seen open from
+buttons in Condition and health; Move to another state, and Change the disposition, Expected
+online or Watch, from buttons in Lifecycle. Change beside a fact opens the form that holds its
+field.
+
+An address that ends in `#` and the id of a part opens that part, and one with the id of a
+form opens the form for a person who may use it: `#coverage`, `#history`, `#identity` for All
+facts, `#details`, `#move`. A print has every part open, and they are closed again after it.
+
 ### The grid
 
 One grid component is used on every list page.
@@ -5534,9 +5606,9 @@ named: only a place not yet in use is offered there, so a site in use with every
 location it has would be named wrongly.
 
 On the page of an item, the catalog entry, the owner, the operator and the location
-among its first facts each have Change beside them, for a person who may change the
-item: a button that reads as a link, it moves to that field of the form of details and
-puts the keyboard there, and leaves the page's address as it is (P-185). Where the parts
+among its facts each have Change beside them, for a person who may change the
+item: a button that reads as a link, it opens the form of details, moves to that field
+and puts the keyboard there, and leaves the page's address as it is (P-185, P-399). Where the parts
 of the page above the field come after, on a busy server, the window follows the field,
 so that it stays where Change put it.
 
