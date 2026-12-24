@@ -5307,7 +5307,8 @@ place (P-399). From the top:
    More.
 2. **Its name,** with its health, its state and disposition, and when it was last seen.
 3. **Which thing it is,** in one line: vendor and model, serial number, asset tag, in service
-   since; the stack it is a member of; what it runs on; and what is to be looked at.
+   since; the stack it is a member of; what it runs on; and what is to be looked at. A serial
+   number that a virtual context has from its host is said to be its host's.
 4. **Facts,** in three columns, which stand one above the other in a narrow window.
 
 | How it is doing | Where, and whom to call | Reached, watched, covered |
@@ -5324,7 +5325,7 @@ place (P-399). From the top:
 | Line | What it says while it is closed |
 |---|---|
 | Condition and health | the health, the condition, whether it is expected online |
-| Coverage | until when, or that nothing covers it today; Renewal pending; Still counted by its contract |
+| Coverage | until when, or not covered today, and from when where cover is to come; Renewal pending; Still counted by its contract |
 | Files and links | how many, with those of its model and its places |
 | Minor items | how many |
 | Where it is | major item, or minor item with its position and the item it is in |
@@ -5340,31 +5341,56 @@ place (P-399). From the top:
 | All facts | how many: the whole list, the blank ones with it, each with its source |
 | History | how many events |
 
-*Site contact* is the first contact in force of the item's site in the role `technical`. *On
-call* is the first in the role `operational`, or else in `escalation`, and then names that
-role. Both are read from `GET /sites/{hid}/effective`. A retired contact is passed over.
+The line of a part that could not be read says `not read` in orange, and the line of Coverage
+`contracts not read`; the error is in the part. Where the external systems could not be read,
+`Links not read` stands in place of their buttons. A part that a person opened or closed stays
+so while the item is read again, also where the part goes for a moment and comes back.
+
+*Site contact* is the first contact in force at the item's location in the role `technical`.
+*On call* is the first in the role `operational`, or else in `escalation`, and then names that
+role. Both are read from `GET /locations/{hid}/effective`, which gives a location that names
+nobody the contacts of the building it is in, of its site or of its region. The page names the
+place that the contact comes from: `from the site Site-2`. A retired contact is passed over.
 *Vendor's desk* is of the first contract that covers the item today, from
 `GET /contracts/{hid}`: its support contact in force, or else its free text. A telephone
 number is a link that dials it. Where there is nobody the page says None on record, and where
 the answer could not be read it says not read.
 
 *Watched by* names each monitoring system that the item is registered with, itself or through
-its stack or cluster. It says when the item was seen, or that the system was asked and has not
-taken it, or that it reports the item no more. With no such system it says No monitor watches
-it. What a person saw is not said to be seen by a monitor.
+its stack or cluster. Beside the name stands the state that people set for it in the system,
+where that is not Active, and when the system last confirmed the registration, or that it was
+asked and has not taken the item, or that it reports the item no more. It gives no time that
+the item was seen: Observed has that, and the record does not hold which system saw the item,
+or whether a person did. With no such system it says `Registered with no monitoring system`,
+and names the other systems that the item is registered with, and each monitoring system that
+the item only has a link into.
+
+*Covered until* gives a day only where a contract covers the item today. `covered_until` of the
+item counts cover that is still to come, so for an item that is not covered today the page reads
+`GET /contract-coverage` and says `Not covered today; covered from` the first day to come, or
+`No contract covers it today`.
+
+*Management* and *FQDN* of a member of a stack that has none of its own are those of the stack,
+from `GET /device-groups/{hid}`, each marked `the stack's`; the line under the name says which.
 
 **Edit** opens the form of details under the facts, with the keyboard in its first field. The
-form stays open through a save, until Close, which gives the keyboard back to Edit and drops
-what was not saved. **More** is a menu: Move to another state, Replace, Retire and Delete, each
-only for a role that may do it, and Bring back for a retired item. Each opens its part and puts
-the keyboard at its form or its button. Record the condition and Record what is seen open from
-buttons in Condition and health; Move to another state, and Change the disposition, Expected
-online or Watch, from buttons in Lifecycle. Change beside a fact opens the form that holds its
-field.
+form stays open through a save, until Close, which stands beside Save and Undo changes at the
+foot of the window and gives the keyboard back to Edit. Escape in the form does as Close does,
+once a search box in it is empty. Where something is typed or chosen and not saved, Close asks
+`Close the form without saving?`, and drops it only on that answer. A form opened again begins
+with what the record has, and with no refusal. The four small forms have Close too.
+
+**More** is a menu: Move to another state, Replace, Retire and Delete, each only for a role
+that may do it, and Bring back for a retired item. Each opens its part and puts the keyboard at
+its form or its button. Record the condition and Record what is seen open from buttons in
+Condition and health; Move to another state, and Change the disposition, Expected online or
+Watch, from buttons in Lifecycle. Change beside a fact opens the form that holds its field.
 
 An address that ends in `#` and the id of a part opens that part, and one with the id of a
 form opens the form for a person who may use it: `#coverage`, `#history`, `#identity` for All
-facts, `#details`, `#move`. A print has every part open, and they are closed again after it.
+facts, `#details`, `#move`. The window moves to the part, and again as what is in it is read,
+for ten seconds or until the person scrolls, presses or types. A print has every part open, and
+they are closed again after it.
 
 ### The grid
 
