@@ -1,12 +1,13 @@
-// The parts of a circuit's page (P-145 to P-150): what it is, its two sides, where its
-// cost counts, the segments of its path, its cost lines with the totals, the devices it
-// connects and its groups. Each part is changed by its own route, and each
-// change says what it did; a value the server refuses is shown under its field, with
-// the server's reason.
+// The parts of a circuit's page (P-145 to P-150), each a line that opens (P-402): the devices it
+// connects, the segments of its path, its cost lines with the totals, its groups, its two sides
+// with their dates, where its cost counts, and all that it is. Each part is changed by its own
+// route, and each change says what it did; a value the server refuses is shown under its field,
+// with the server's reason.
 
-import { type FormEvent, Fragment, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
+import { costText, countsText, datesText, devicesText, segmentsText } from "../lib/circuitPage";
 import {
   CARRIER_ROLE_LIST,
   CIRCUIT_TYPE_LIST,
@@ -56,13 +57,16 @@ import { useSorting } from "../lib/useSorting";
 import { saved } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
 import { SelectField, TextAreaField, TextField } from "./Field";
+import { OpenedForm, OpensForms } from "./ItemForms";
 import { ItemPicker } from "./ItemPicker";
+import { Part } from "./Part";
 import { Problem } from "./Problem";
 import { ChangedMeanwhile, CreateForm, EditForm, useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
 import { findGroups, SearchPicker } from "./SearchPicker";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
+import { Closable, useUnsaved } from "./Unsaved";
 
 type Choice = Schemas["ChoiceOut"];
 type CostLine = Schemas["CircuitCostOut"];
@@ -103,10 +107,15 @@ interface CircuitFactsProps {
 /** What a circuit is: its fields, and what the server works out when it is read. */
 export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
   const weight = circuit.effective.support_weight;
+  // How many facts the list has, the blank ones with them, as its line says.
+  const list = useRef<HTMLDListElement>(null);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    setCount(list.current?.querySelectorAll(":scope > dt").length ?? 0);
+  });
   return (
-    <section aria-labelledby="circuit">
-      <h2 id="circuit">Circuit</h2>
-      <dl className="facts">
+    <Part id="circuit" title="All facts" value={`${count}, with the blank ones`}>
+      <dl className="facts" ref={list}>
         <Fact label="Name">{circuit.name}</Fact>
         <Fact label="Enterprise circuit ID" testId="enterprise-id">
           {circuit.enterprise_circuit_id && (
@@ -196,7 +205,7 @@ export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
           <span className="mono">{circuit.hid}</span>
         </Fact>
       </dl>
-    </section>
+    </Part>
   );
 }
 
@@ -228,8 +237,7 @@ export function CircuitSides({ circuit }: { circuit: Circuit }) {
   const counting = countingSide(circuit);
   const deciding = circuit.cost_side === "z" ? "z" : "a";
   return (
-    <section aria-labelledby="sides">
-      <h2 id="sides">Its two sides</h2>
+    <Part id="sides" title="Dates of both sides" value={datesText(circuit)}>
       <p className="hint">
         The A side is the source and the Z side the destination. A side at a location has that
         location&apos;s site, region, address and site contacts. A side with no location ends
@@ -309,7 +317,7 @@ export function CircuitSides({ circuit }: { circuit: Circuit }) {
           </div>
         );
       })}
-    </section>
+    </Part>
   );
 }
 
@@ -358,8 +366,7 @@ export function WhereItCounts(props: ChangeProps & { onReload: () => void }) {
     ? `Its cost and its weight then count at ${otherAt.site_path}.`
     : `The ${sideLabel(other)} has no location: its cost and its weight would still count at the site of the ${sideLabel(named)}.`;
   return (
-    <section aria-labelledby="counts">
-      <h2 id="counts">Where it counts</h2>
+    <Part id="counts" title="Where it counts" value={countsText(circuit)}>
       <Problem error={action.error} shown={[]} onReload={onReload} />
       <p data-testid="counts-at" data-side={named} data-counting={counting}>
         Its cost and its support weight count at its <strong>{sideLabel(named)}</strong>
@@ -403,7 +410,7 @@ export function WhereItCounts(props: ChangeProps & { onReload: () => void }) {
           </p>
         </div>
       )}
-    </section>
+    </Part>
   );
 }
 
@@ -464,10 +471,13 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
   }
 
   return (
-    <section aria-labelledby="segments" data-testid="segments">
-      <h2 id="segments" ref={openers.opener(HEADING)} tabIndex={-1}>
-        Segments
-      </h2>
+    <Part
+      id="segments"
+      title="Segments"
+      value={segmentsText(circuit)}
+      headingRef={openers.opener(HEADING)}
+      data-testid="segments"
+    >
       <p className="hint">
         The parts of its path from the A side to the Z side, such as a last mile, a transit
         provider&apos;s part or a cross-connect. Each part has its carrier and the ID that carrier
@@ -592,7 +602,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
           onCancel={() => close(ADD)}
         />
       )}
-    </section>
+    </Part>
   );
 }
 
@@ -646,27 +656,24 @@ function ChangeSegment(props: ChangeSegmentProps) {
     <section className="panel t-panel" aria-labelledby="change-segment">
       <h3 id="change-segment">Change the segment {segmentName(segment, choices)}</h3>
       <Problem error={vendors.error} />
-      {/* 0.9.27: keyed by its row alone, so that what is typed stays while the circuit is
-          read again (P-386). */}
-      <EditForm<Segment, Schemas["CircuitCarrierPatch"]>
-        closes
-        specs={segmentSpecs(circuit, { vendors: offered, choices }, segment)}
-        record={segment}
-        save={(body) =>
-          api.request("patch", "/api/v1/circuits/{hid}/carriers/{link_hid}", {
-            path: { hid: circuit.hid, link_hid: segment.hid },
-            body,
-          })
-        }
-        onSaved={onSaved}
-        onReload={onReload}
-        onRemoved={onRemoved}
-      />
-      <p className="actions">
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      </p>
+      <Closable title={`Change the segment ${segmentName(segment, choices)}`} onClose={onClose}>
+        {/* 0.9.27: keyed by its row alone, so that what is typed stays while the circuit is
+            read again (P-386). */}
+        <EditForm<Segment, Schemas["CircuitCarrierPatch"]>
+          closes
+          specs={segmentSpecs(circuit, { vendors: offered, choices }, segment)}
+          record={segment}
+          save={(body) =>
+            api.request("patch", "/api/v1/circuits/{hid}/carriers/{link_hid}", {
+              path: { hid: circuit.hid, link_hid: segment.hid },
+              body,
+            })
+          }
+          onSaved={onSaved}
+          onReload={onReload}
+          onRemoved={onRemoved}
+        />
+      </Closable>
     </section>
   );
 }
@@ -720,8 +727,12 @@ export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
   }
 
   return (
-    <section aria-labelledby="costs" data-testid="costs">
-      <h2 id="costs">Cost</h2>
+    <Part
+      id="costs"
+      title="Cost"
+      value={costText(moneyText(circuit.monthly_cost), lines.length)}
+      data-testid="costs"
+    >
       <dl className="totals" data-testid="cost-totals">
         <div>
           <dt>Monthly cost</dt>
@@ -871,10 +882,15 @@ export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
           onRemoved={removed.heard}
         />
       )}
-      {mayEdit && !chosen && !toEnd && (
-        <CostForm circuit={circuit} line={null} onDone={onChanged} />
+      {mayEdit && (
+        <>
+          <OpensForms of={[["cost", "Add a cost line"]]} />
+          <OpenedForm name="cost" id="cost-form" title="Add a cost line">
+            <CostForm circuit={circuit} line={null} onDone={onChanged} />
+          </OpenedForm>
+        </>
       )}
-    </section>
+    </Part>
   );
 }
 
@@ -934,7 +950,8 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
   const amount = readMoney(cost);
   const badAmount = "error" in amount ? amount.error : undefined;
   const ready = description.trim() !== "" && "value" in amount && amount.value !== null;
-  const id = line ? `cost-form-${line.hid}` : "cost-form";
+  const id = `cost-form-${line?.hid ?? ""}`;
+  useUnsaved(line === null && [description, cost, starts, ends, notes].some((one) => one !== ""));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -983,126 +1000,131 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
     else refusedNow();
   }
 
+  const fields = (
+    <form onSubmit={submit} className="stack" noValidate ref={form}>
+      <Problem
+        error={action.error}
+        shown={known}
+        {...(onReload
+          ? {
+              onReload: () => {
+                undoDescription();
+                undoCost();
+                undoVendor();
+                undoStarts();
+                undoEnds();
+                undoNotes();
+                onReload();
+              },
+            }
+          : {})}
+      />
+      <ChangedMeanwhile
+        told={[
+          ["Line", descriptionMeanwhile],
+          ["Monthly cost", costMeanwhile],
+          ["Billed by", vendorMeanwhile],
+          ["Billed from", startsMeanwhile],
+          ["Billed until", endsMeanwhile],
+          ["Notes", notesMeanwhile],
+        ]}
+      />
+      <div className="fields">
+        <TextField
+          label="Line"
+          name="description"
+          value={description}
+          onChange={setDescription}
+          required
+          maxLength={200}
+          autoComplete="off"
+          disabled={action.busy}
+          error={refused.description}
+          hint={withNote(
+            descriptionMeanwhile,
+            "As the carrier bills it: Port, Local loop, Access, Promotional credit. No two lines of a circuit have the same.",
+          )}
+        />
+        <TextField
+          label="Monthly cost"
+          name="monthly_cost"
+          value={cost}
+          onChange={setCost}
+          required
+          inputMode="decimal"
+          maxLength={20}
+          autoComplete="off"
+          disabled={action.busy}
+          error={refused.monthly_cost ?? badAmount}
+          hint={withNote(costMeanwhile, "Below zero for a credit.")}
+        />
+        <SelectField
+          label="Billed by"
+          name="vendor_hid"
+          value={vendor}
+          onChange={setVendor}
+          disabled={action.busy}
+          error={refused.vendor_hid}
+          hint={withNote(
+            vendorMeanwhile,
+            "The primary carrier, or the carrier of a segment above.",
+          )}
+        >
+          {carriers.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+        <TextField
+          label="Billed from"
+          name="starts_on"
+          type="date"
+          value={starts}
+          onChange={setStarts}
+          disabled={action.busy}
+          error={refused.starts_on}
+          hint={withNote(startsMeanwhile, "Blank: from the start.")}
+        />
+        <TextField
+          label="Billed until"
+          name="ends_on"
+          type="date"
+          value={ends}
+          onChange={setEnds}
+          disabled={action.busy}
+          error={refused.ends_on}
+          hint={withNote(endsMeanwhile, "Blank: with no end.")}
+        />
+        <TextAreaField
+          label="Notes"
+          name="notes"
+          value={notes}
+          onChange={setNotes}
+          maxLength={10000}
+          disabled={action.busy}
+          error={refused.notes}
+          hint={notesMeanwhile}
+        />
+      </div>
+      <p className="actions">
+        <button type="submit" className="t-primary" disabled={action.busy || !ready}>
+          {line ? "Save the line" : "Add the line"}
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={action.busy}>
+            Cancel
+          </button>
+        )}
+      </p>
+    </form>
+  );
+  // The form that adds a line stands under the heading of what opens it.
+  if (line === null) return fields;
   return (
     <section aria-labelledby={id} className="panel t-panel">
-      <h3 id={id}>{line ? `Change the line ${line.description}` : "Add a cost line"}</h3>
-      <form onSubmit={submit} className="stack" noValidate ref={form}>
-        <Problem
-          error={action.error}
-          shown={known}
-          {...(onReload
-            ? {
-                onReload: () => {
-                  undoDescription();
-                  undoCost();
-                  undoVendor();
-                  undoStarts();
-                  undoEnds();
-                  undoNotes();
-                  onReload();
-                },
-              }
-            : {})}
-        />
-        <ChangedMeanwhile
-          told={[
-            ["Line", descriptionMeanwhile],
-            ["Monthly cost", costMeanwhile],
-            ["Billed by", vendorMeanwhile],
-            ["Billed from", startsMeanwhile],
-            ["Billed until", endsMeanwhile],
-            ["Notes", notesMeanwhile],
-          ]}
-        />
-        <div className="fields">
-          <TextField
-            label="Line"
-            name="description"
-            value={description}
-            onChange={setDescription}
-            required
-            maxLength={200}
-            autoComplete="off"
-            disabled={action.busy}
-            error={refused.description}
-            hint={withNote(
-              descriptionMeanwhile,
-              "As the carrier bills it: Port, Local loop, Access, Promotional credit. No two lines of a circuit have the same.",
-            )}
-          />
-          <TextField
-            label="Monthly cost"
-            name="monthly_cost"
-            value={cost}
-            onChange={setCost}
-            required
-            inputMode="decimal"
-            maxLength={20}
-            autoComplete="off"
-            disabled={action.busy}
-            error={refused.monthly_cost ?? badAmount}
-            hint={withNote(costMeanwhile, "Below zero for a credit.")}
-          />
-          <SelectField
-            label="Billed by"
-            name="vendor_hid"
-            value={vendor}
-            onChange={setVendor}
-            disabled={action.busy}
-            error={refused.vendor_hid}
-            hint={withNote(
-              vendorMeanwhile,
-              "The primary carrier, or the carrier of a segment above.",
-            )}
-          >
-            {carriers.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
-          <TextField
-            label="Billed from"
-            name="starts_on"
-            type="date"
-            value={starts}
-            onChange={setStarts}
-            disabled={action.busy}
-            error={refused.starts_on}
-            hint={withNote(startsMeanwhile, "Blank: from the start.")}
-          />
-          <TextField
-            label="Billed until"
-            name="ends_on"
-            type="date"
-            value={ends}
-            onChange={setEnds}
-            disabled={action.busy}
-            error={refused.ends_on}
-            hint={withNote(endsMeanwhile, "Blank: with no end.")}
-          />
-          <TextAreaField
-            label="Notes"
-            name="notes"
-            value={notes}
-            onChange={setNotes}
-            maxLength={10000}
-            disabled={action.busy}
-            error={refused.notes}
-            hint={notesMeanwhile}
-          />
-        </div>
-        <p className="actions">
-          <button type="submit" className="t-primary" disabled={action.busy || !ready}>
-            {line ? "Save the line" : "Add the line"}
-          </button>
-          {onCancel && (
-            <button type="button" onClick={onCancel} disabled={action.busy}>
-              Cancel
-            </button>
-          )}
-        </p>
-      </form>
+      <h3 id={id}>Change the line {line.description}</h3>
+      {fields}
     </section>
   );
 }
@@ -1225,10 +1247,13 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
   }
 
   return (
-    <section aria-labelledby="devices" data-testid="devices">
-      <h2 id="devices" ref={openers.opener(HEADING)} tabIndex={-1}>
-        Devices
-      </h2>
+    <Part
+      id="devices"
+      title="Devices"
+      value={devicesText(devices)}
+      headingRef={openers.opener(HEADING)}
+      data-testid="devices"
+    >
       <Problem error={removing.error} />
       <Problem error={removed.error} />
       {devices.length === 0 ? (
@@ -1349,15 +1374,20 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
         </div>
       )}
       {mayEdit && (
-        <ConnectDevices
-          circuit={circuit}
-          onChanged={(text) => {
-            openers.closed(HEADING, true);
-            onChanged(text);
-          }}
-        />
+        <>
+          <OpensForms of={[["connect", "Connect devices"]]} />
+          <OpenedForm name="connect" id="connect-devices" title="Connect devices">
+            <ConnectDevices
+              circuit={circuit}
+              onChanged={(text) => {
+                openers.closed(HEADING, true);
+                onChanged(text);
+              }}
+            />
+          </OpenedForm>
+        </>
       )}
-    </section>
+    </Part>
   );
 }
 
@@ -1433,25 +1463,22 @@ function ChangeDevice(props: ChangeDeviceProps) {
   return (
     <section className="panel t-panel" aria-labelledby="change-device">
       <h3 id="change-device">The connection of {device.name}</h3>
-      <EditForm<Device, Schemas["CircuitDevicePatch"]>
-        closes
-        specs={DEVICE_SPECS}
-        record={device}
-        save={(body) =>
-          api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
-            path: { hid: circuit.hid, link_hid: device.hid },
-            body,
-          })
-        }
-        onSaved={onSaved}
-        onReload={onReload}
-        onRemoved={onRemoved}
-      />
-      <p className="actions">
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      </p>
+      <Closable title={`The connection of ${device.name}`} onClose={onClose}>
+        <EditForm<Device, Schemas["CircuitDevicePatch"]>
+          closes
+          specs={DEVICE_SPECS}
+          record={device}
+          save={(body) =>
+            api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
+              path: { hid: circuit.hid, link_hid: device.hid },
+              body,
+            })
+          }
+          onSaved={onSaved}
+          onReload={onReload}
+          onRemoved={onRemoved}
+        />
+      </Closable>
     </section>
   );
 }
@@ -1467,6 +1494,7 @@ function ConnectDevices({
   const [side, setSide] = useState<Side>("a");
   const [pending, setPending] = useState<PendingDevice[]>([]);
   const action = useAction();
+  useUnsaved(pending.length > 0);
   const taken = [...connectedHids(circuit.devices ?? []), ...pending.map((device) => device.hid)];
   const rows = useSorting(pending, {
     device: (device) => device.name,
@@ -1503,8 +1531,7 @@ function ConnectDevices({
   }
 
   return (
-    <section aria-labelledby="connect-devices" className="panel t-panel">
-      <h3 id="connect-devices">Connect devices</h3>
+    <>
       <p className="hint">
         Choose the items and device groups of the inventory it connects, as many as there are. Give
         each its side, and the interface the circuit lands on if you know it. Then connect them
@@ -1635,7 +1662,7 @@ function ConnectDevices({
           </button>
         </p>
       </form>
-    </section>
+    </>
   );
 }
 
@@ -1655,8 +1682,12 @@ export function CircuitGroupsOf({ circuit }: { circuit: Circuit }) {
     status: (group) => group.record_status,
   });
   return (
-    <section aria-labelledby="circuit-groups" data-testid="groups-of-circuit">
-      <h2 id="circuit-groups">Groups</h2>
+    <Part
+      id="circuit-groups"
+      title="Groups"
+      value={groups.length === 0 ? "none" : `${groups.length}`}
+      data-testid="groups-of-circuit"
+    >
       <p className="hint">
         A circuit can be in any number of groups. Add it to a group, or remove it, on the page of
         the group, under <Link to="/circuit-groups">Circuit groups</Link>. It is in the carrier
@@ -1699,6 +1730,6 @@ export function CircuitGroupsOf({ circuit }: { circuit: Circuit }) {
           </table>
         </div>
       )}
-    </section>
+    </Part>
   );
 }

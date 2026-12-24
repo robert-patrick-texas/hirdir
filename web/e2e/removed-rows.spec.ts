@@ -639,7 +639,7 @@ test("the priority of a contact, and its Remove, where somebody else removed it 
 
   const namings = "/contact-assignments";
   const pages = [
-    { at: path, list: `${path}/contacts`, heading: "h3#own-contacts" },
+    { at: path, list: `${path}/contacts`, heading: "h2#circuit-contacts" },
     { at: `/vendors/${carrier.hid}`, heading: "h2#vendor-contacts" },
     { at: `/agreements/${agreement.hid}`, heading: "h2#contract-contacts" },
     { at: `/contracts/${contract.hid}`, heading: "h2#contract-contacts" },

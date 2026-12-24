@@ -1,16 +1,7 @@
-import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
-import { Actor } from "../components/Actor";
 import { Addresses, ManagementAddresses } from "../components/Addresses";
 import { BringBackElsewhere, refusedForItsPlace } from "../components/BringBack";
 import { ConnectedCircuits } from "../components/CircuitConnections";
@@ -19,6 +10,7 @@ import { ItemCoverage } from "../components/Coverage";
 import { FromAbove, InheritedFrom, OwnerNote, PlaceNote } from "../components/Descent";
 import { CheckField, SelectField } from "../components/Field";
 import { HealthWithReasons, Observation, ObservedText } from "../components/Health";
+import { History } from "../components/History";
 import { WhatRunsOnIt } from "../components/Hosted";
 import { HostFacts } from "../components/HostFacts";
 import { ItemFacts } from "../components/ItemFacts";
@@ -39,7 +31,6 @@ import type { MoreChoice } from "../components/MoreMenu";
 import { OPERATOR_HINT, PLAN_HINT } from "../components/NewItem";
 import { ObservedHardware } from "../components/ObservedHardware";
 import { Operator, OperatorNote } from "../components/Operator";
-import { Pager } from "../components/Pager";
 import { Part, PartLines } from "../components/Part";
 import { Notice, Problem } from "../components/Problem";
 import { ItemPurchaseLine } from "../components/PurchaseLine";
@@ -51,6 +42,7 @@ import { SortTh } from "../components/SortTh";
 import { StackFacts } from "../components/StackMember";
 import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
+import { useUnsaved } from "../components/Unsaved";
 // 0.8.0: a default and a minimum of the support weight of a major item (P-155).
 import { Raised } from "../components/Weight";
 import { WhyEachValue } from "../components/WhyEachValue";
@@ -63,7 +55,7 @@ import {
   sourceHint,
   sourceLabel,
 } from "../lib/effective";
-import { formatMac, formatValue, itemName, plural } from "../lib/format";
+import { formatMac, itemName } from "../lib/format";
 import { CONDITION_LIST, healthLabel } from "../lib/health";
 import { type Loaded, useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import {
@@ -102,7 +94,7 @@ import {
   SETTABLE_STATUSES,
 } from "../lib/options";
 import { ownerOption } from "../lib/owners";
-import { openPart, partOfAddress } from "../lib/parts";
+import { goToButton, openPart, useAddressedPart } from "../lib/parts";
 import type { FieldSpec, FormValues } from "../lib/patch";
 import { entryLabel, entrySeen, pickLabel } from "../lib/pick";
 import { itemsWithin, placePath } from "../lib/places";
@@ -112,8 +104,6 @@ import { itemRetiredText } from "../lib/removal";
 import { allows } from "../lib/roles";
 import { dateValue, decimalValue } from "../lib/sort";
 import type { SaidPart } from "../lib/stacks";
-import { HISTORY_SORT } from "../lib/tableSorts";
-import { useServerSort } from "../lib/useServerSort";
 import { useSorting } from "../lib/useSorting";
 // 0.8.0: the default of a major item names its setting (P-155).
 import { raisedText, weightSource } from "../lib/weights";
@@ -130,8 +120,6 @@ type Inherited =
   | "end_of_sw_support"
   | "end_of_hw_support"
   | "ldos";
-
-const HISTORY_PAGE = 50;
 
 /** Those fields as people read them. */
 const INHERITED: ReadonlyArray<[field: Inherited, label: string]> = [
@@ -247,19 +235,6 @@ interface ItemPageProps {
   /** What was refused and what was done, under the head of the page. */
   said: ReactNode;
   onChanged: (text: string, parts?: SaidPart[]) => void;
-}
-
-// How long an address waits for the part it names to be on the page, in milliseconds: a part
-// may wait for what it reads, which a busy server sends late.
-const PART_WAIT = 10_000;
-
-/** Go to the button within a part that begins its act, as More does. */
-function goToButton(part: string) {
-  const button = openPart(part)
-    ?.closest("section")
-    ?.querySelector<HTMLElement>(".part-body button");
-  button?.scrollIntoView({ block: "center" });
-  button?.focus({ preventScroll: true });
 }
 
 function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps) {
@@ -406,41 +381,10 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
           onReload={onReload}
         />
         {/* Last, as it grows with each change, and would push what stands beneath it. */}
-        <History item={item} />
+        <History of="item" hid={item.hid} version={item.row_version} />
       </PartLines>
     </>
   );
-}
-
-/**
- * Open the part, or the form, that the address names after its #: as the page is opened, as
- * the address changes, and as a link to it is pressed again. `go` answers whether it is there.
- */
-function useAddressedPart(go: (id: string) => boolean): void {
-  const reach = useEffectEvent(go);
-  useEffect(() => {
-    let waiting = 0;
-    function seek(id: string, until: number) {
-      window.clearTimeout(waiting);
-      if (id === "" || reach(id) || performance.now() > until) return;
-      waiting = window.setTimeout(() => seek(id, until), 100);
-    }
-    const named = () => seek(partOfAddress(window.location.hash), performance.now() + PART_WAIT);
-    const pressed = (event: MouseEvent) => {
-      const link = event.target instanceof Element ? event.target.closest("a") : null;
-      if (link?.hash && link.pathname === window.location.pathname) {
-        seek(partOfAddress(link.hash), performance.now() + PART_WAIT);
-      }
-    };
-    named();
-    window.addEventListener("hashchange", named);
-    document.addEventListener("click", pressed);
-    return () => {
-      window.clearTimeout(waiting);
-      window.removeEventListener("hashchange", named);
-      document.removeEventListener("click", pressed);
-    };
-  }, []);
 }
 
 function Fact({
@@ -1226,6 +1170,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   const form = useRef<HTMLFormElement>(null);
   useHeldInView(form);
   const action = useAction(item.row_version, item.hid);
+  useUnsaved([to, reason, disposition, online].some((one) => one !== ""));
   const targets = nextStates(rules, item.lifecycle_state, force);
   const target = targets.includes(to) ? to : "";
   const reasons = choiceOptions(choices, "state_reason");
@@ -1740,123 +1685,6 @@ function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
               )}
             </ConfirmButton>
           </p>
-        </>
-      )}
-    </Part>
-  );
-}
-
-/**
- * Every change made to the item, newest first until a header is clicked: who, when, what
- * was and what is.
- */
-function History({ item }: { item: Item }) {
-  const { user } = useAuth();
-  // 0.9.8: the user who made a change opens the user's page, for an Admin (P-240).
-  const admin = allows(user.role, "admin");
-  const [offset, setOffset] = useState(0);
-  // The server sorts the events, over the whole history, each with its rows kept
-  // together: another order starts at its first page.
-  const sort = useServerSort<Schemas["AuditEventOut"]>({
-    fields: HISTORY_SORT,
-    onChange: () => setOffset(0),
-  });
-  // The version is part of the key, so the history is read again after every change.
-  const history = sort.held(
-    useLoad(`history ${item.hid} ${item.row_version} ${offset} ${sort.param ?? ""}`, (signal) =>
-      api.request("get", "/api/v1/items/{hid}/history", {
-        path: { hid: item.hid },
-        query: {
-          limit: HISTORY_PAGE,
-          offset,
-          // The contract has the sort as a list: this is a list of the one.
-          ...sort.query,
-        },
-        signal,
-      }),
-    ),
-  );
-  const events = history.data?.items ?? [];
-  const holdsAll = history.data !== undefined && history.data.total <= events.length;
-
-  return (
-    <Part id="history" title="History" value={history.data && plural(history.data.total, "event")}>
-      <Problem error={history.error} />
-      {history.loading && !history.data && <UnderWay words={LOADING} />}
-      {history.data && (
-        <>
-          <div className="scroll">
-            <table className="history">
-              <caption className="visually-hidden">
-                Changes to this item, newest first until a header is pressed
-              </caption>
-              <thead>
-                <tr>
-                  <SortTh sort={sort.header("at", holdsAll)} column="at">
-                    When
-                  </SortTh>
-                  <SortTh sort={sort.header("actor_name", holdsAll)} column="actor_name">
-                    Who
-                  </SortTh>
-                  <SortTh sort={sort.header("action", holdsAll)} column="action">
-                    Action
-                  </SortTh>
-                  <th scope="col">Field</th>
-                  <th scope="col">Was</th>
-                  <th scope="col">Is</th>
-                </tr>
-              </thead>
-              {sort.arrange(events, holdsAll).map((event) => {
-                const changes = event.changes.length > 0 ? event.changes : [{}];
-                return (
-                  <tbody key={event.hid} data-action={event.action}>
-                    {changes.map((change, place) => {
-                      const field = typeof change.field === "string" ? change.field : "";
-                      return (
-                        <tr key={`${event.hid} ${field || place}`}>
-                          {place === 0 && (
-                            <>
-                              <td className="nowrap" rowSpan={changes.length}>
-                                <Time at={event.at} />
-                              </td>
-                              <td rowSpan={changes.length}>
-                                {/* 0.9.17: an agent's change, for its person (P-316). */}
-                                {event.actor_name ? (
-                                  <Actor event={event} admin={admin} />
-                                ) : (
-                                  <Dash />
-                                )}
-                              </td>
-                              <td rowSpan={changes.length}>{event.action}</td>
-                            </>
-                          )}
-                          <td>{field}</td>
-                          <td>{field && formatValue(change.old)}</td>
-                          <td>{field && formatValue(change.new)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                );
-              })}
-              {events.length === 0 && (
-                <tbody>
-                  <tr>
-                    <td colSpan={6} className="muted">
-                      No changes on record.
-                    </td>
-                  </tr>
-                </tbody>
-              )}
-            </table>
-          </div>
-          <Pager
-            total={history.data.total}
-            limit={HISTORY_PAGE}
-            offset={offset}
-            noun="events"
-            onChange={setOffset}
-          />
         </>
       )}
     </Part>

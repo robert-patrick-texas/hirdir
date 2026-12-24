@@ -21,6 +21,7 @@ import { Dash } from "./ContractParts";
 import { SelectField, TextField } from "./Field";
 import { PriorityForm } from "./PriorityForm";
 import { Problem } from "./Problem";
+import { Mail, Numbers } from "./Reach";
 import { SortTh } from "./SortTh";
 
 type Naming = Schemas["ContractContactOut"];
@@ -189,13 +190,11 @@ export function ContractContacts(props: ContractContactsProps) {
                     </th>
                     <td>{contact.organization || <Dash />}</td>
                     <td data-testid="contact-email">
-                      {contact.email ? (
-                        <a href={`mailto:${contact.email}`}>{contact.email}</a>
-                      ) : (
-                        <Dash />
-                      )}
+                      {contact.email ? <Mail address={contact.email} /> : <Dash />}
                     </td>
-                    <td data-testid="contact-phone">{contact.phone || <Dash />}</td>
+                    <td data-testid="contact-phone">
+                      <Numbers contact={contact} />
+                    </td>
                     <td className="number" data-testid="priority">
                       {naming.priority}
                     </td>

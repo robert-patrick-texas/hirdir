@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useAction } from "../lib/hooks";
 import { retireWhat, SHOW_ARCHIVED } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
+import { Part } from "./Part";
 import { Problem } from "./Problem";
 
 interface RetireProps {
@@ -45,8 +46,13 @@ export function Retire(props: RetireProps) {
   }
 
   return (
-    <section aria-labelledby="retire">
-      <h2 id="retire">{retired ? "Retired" : "Retire"}</h2>
+    // Where the parts of the page are lines, that of a retired record is open: it brings it back.
+    <Part
+      id="retire"
+      title={retired ? "Retired" : "Retire"}
+      value={retired ? "left out of lists" : "can be brought back"}
+      shown={retired}
+    >
       <Problem
         error={action.error}
         onReload={onReload}
@@ -82,6 +88,6 @@ export function Retire(props: RetireProps) {
           </p>
         </>
       )}
-    </section>
+    </Part>
   );
 }

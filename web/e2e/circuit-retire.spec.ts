@@ -29,6 +29,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { answer } from "./answers";
+import { openDetails } from "./itemSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change } from "./retiredSteps";
 import { region } from "./structure";
@@ -150,7 +151,7 @@ test("a retired circuit's disconnection moved to a day to come, after the page r
   await openCircuit(page, circuit);
   // Somebody else retires it.
   await change(request, headers, "post", `${circuit.path}/retire`);
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   const date = details.getByLabel("A side: disconnected on");
   await date.fill(later);
   const refused = answer(page, "PATCH", circuit.path);
@@ -208,7 +209,7 @@ for (const form of ["Details", "Retire", "Where it counts"] as const) {
     await openCircuit(page, circuit);
     // Somebody else retires it.
     await change(request, headers, "post", `${circuit.path}/retire`);
-    const part = region(page, form);
+    const part = form === "Details" ? await openDetails(page) : region(page, form);
     const method = form === "Retire" ? "POST" : "PATCH";
     const sent = answer(page, method, form === "Retire" ? `${circuit.path}/retire` : circuit.path);
     if (form === "Details") {

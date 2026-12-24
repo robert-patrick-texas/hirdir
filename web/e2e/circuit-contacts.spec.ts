@@ -12,6 +12,7 @@
 // changed that another file reads.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openCircuitForm } from "./itemSteps";
 import { importFile, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -66,14 +67,18 @@ async function chooseContact(form: Locator, name: string, mail: string) {
     .click();
 }
 
-/** The row of a contact among the carrier's contacts in force on the circuit on show. */
+/** The row of a contact of the carrier, in the one table of the circuit on show (P-402). */
 function carrierRow(page: Page, name: string): Locator {
-  return page.getByTestId("carrier-contacts-in-force").locator(`tr[data-contact="${name}"]`);
+  return page
+    .getByTestId("contacts-in-force")
+    .locator(`tr[data-for="carrier"][data-contact="${name}"]`);
 }
 
-/** The row of a contact among the site contacts of a side of the circuit on show. */
+/** The row of a contact of a side, in the same table. */
 function siteRow(page: Page, side: "a" | "z", name: string): Locator {
-  return page.getByTestId(`site-contacts-${side}`).locator(`tr[data-contact="${name}"]`);
+  return page
+    .getByTestId("contacts-in-force")
+    .locator(`tr[data-for="${side}"][data-contact="${name}"]`);
 }
 
 test("S49: the site contacts of each side and the carrier's account manager, each with its source", async ({
@@ -168,10 +173,10 @@ test("S49: the site contacts of each side and the carrier's account manager, eac
   );
   await expect(carrierRow(page, manager).getByTestId("contact-phone")).toHaveText("555 0120");
   await expect(
-    page.getByTestId("carrier-contact-sources").locator('li[data-role="account_manager"]'),
+    page.getByTestId("contact-sources").locator('li[data-role="account_manager"]'),
   ).toHaveAttribute("data-source", "vendor");
   await expect(
-    page.getByTestId("carrier-contact-sources").locator('li[data-role="support_contact"]'),
+    page.getByTestId("contact-sources").locator('li[data-role="support_contact"]'),
   ).toHaveAttribute("data-source", "vendor");
   await expect(carrierRow(page, desk)).toHaveAttribute("data-role", "support_contact");
   await expect(carrierRow(page, desk).getByTestId("contact-phone")).toHaveText("555 0150");
@@ -182,12 +187,15 @@ test("S49: the site contacts of each side and the carrier's account manager, eac
   await expect(siteRow(page, "a", siteContact).getByTestId("contact-source")).toHaveText(
     `From its site, ${site}`,
   );
-  await expect(page.getByTestId("site-contacts-z")).toContainText("This side has no location");
+  await expect(page.getByTestId("contacts-in-force").locator('tr[data-for="z"]')).toHaveCount(0);
+  await expect(page.getByTestId("contact-sources").locator('li[data-side="z"]')).toContainText(
+    "no location, so it has only the contacts the circuit names for it",
+  );
 
   // The second circuit names its own account manager, in place of the carrier's, and a
   // site contact of its own for its A side, in place of the site's.
   await openCircuit(page, secondId, second);
-  const own = region(page, "Name a contact");
+  const own = await openCircuitForm(page, "Name a contact");
   await chooseContact(own, ownManager, ownMail);
   await own.getByLabel("Role (required)").selectOption({ label: "Account manager" });
   await own.getByRole("button", { name: "Name the contact" }).click();
@@ -215,11 +223,7 @@ test("S49: the site contacts of each side and the carrier's account manager, eac
 
   // The naming of its own removed, the second circuit has the carrier's again.
   await openCircuit(page, secondId, second);
-  await page
-    .getByTestId("own-contacts")
-    .locator(`tr[data-contact="${ownManager}"]`)
-    .getByRole("button", { name: "Remove" })
-    .click();
+  await carrierRow(page, ownManager).getByRole("button", { name: "Remove" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove the naming" }).click();
   await expect(
     page.getByText(`${ownManager} is no longer account manager of ${second}.`),
@@ -244,7 +248,7 @@ test("S49: the site contacts of each side and the carrier's account manager, eac
   await openCircuit(page, firstId, first);
   await expect(carrierRow(page, manager)).toHaveCount(0);
   await expect(
-    page.getByTestId("carrier-contact-sources").locator('li[data-role="account_manager"]'),
+    page.getByTestId("contact-sources").locator('li[data-role="account_manager"]'),
   ).toHaveAttribute("data-source", "none");
 
   await expectClean(page, seen);

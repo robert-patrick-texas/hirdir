@@ -13,11 +13,23 @@ export type ItemForm =
   | "Move to another state"
   | "Change the disposition, Expected online or Watch";
 
+/** Those of the page of a circuit. */
+export type CircuitForm = "Details" | "Add a cost line" | "Connect devices" | "Name a contact";
+
 /**
  * Open a form of the item on show, unless it is open, and answer its region: the form of
  * details by Edit, any other by the button of its own name in its part.
  */
-export async function openItemForm(page: Page, name: ItemForm): Promise<Locator> {
+export function openItemForm(page: Page, name: ItemForm): Promise<Locator> {
+  return openForm(page, name);
+}
+
+/** The same for the page of a circuit (P-402), which has its forms in the same way. */
+export function openCircuitForm(page: Page, name: CircuitForm): Promise<Locator> {
+  return openForm(page, name);
+}
+
+async function openForm(page: Page, name: string): Promise<Locator> {
   const form = page.getByRole("region", { name, exact: true });
   if (!(await form.isVisible())) {
     const opens = name === "Details" ? "Edit" : name;
@@ -27,9 +39,19 @@ export async function openItemForm(page: Page, name: ItemForm): Promise<Locator>
   return form;
 }
 
-/** Open the form of details of the item on show, unless it is open, and answer its region. */
+/** Open the form of details of the item or the circuit on show, unless it is open. */
 export function openDetails(page: Page): Promise<Locator> {
   return openItemForm(page, "Details");
+}
+
+/**
+ * The form of details of the record at an address: opened first on the page of an item or of a
+ * circuit, and always there on the page of any other record.
+ */
+export function detailsAt(page: Page, address: string): Promise<Locator> {
+  return /(^|\/)(items|circuits)\//.test(address)
+    ? openDetails(page)
+    : Promise.resolve(part(page, "Details"));
 }
 
 /** The part of the page under a heading, with its line. */

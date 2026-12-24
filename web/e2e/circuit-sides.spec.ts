@@ -27,6 +27,7 @@
 // changed that another file reads. The setting `circuit_cost_side` is read, not changed.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openDetails } from "./itemSteps";
 import { make, session } from "./referenceSteps";
 import { region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
@@ -185,7 +186,7 @@ test("P-320: a network is made with its carrier, and a circuit's Z side reaches 
 
   // A location chosen for the Z side lets go of the network, which comes back when the
   // location is cleared: nothing is left to save.
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await chooseSide(details, "z", room, roomPath);
   await expect(details.getByLabel("Z side: carrier network")).toHaveValue("");
   await details
@@ -215,7 +216,7 @@ test("P-320: going through the carrier networks with the keyboard leaves a Z sid
   const seen = await watch(page.context());
   await signIn(page, account);
   await openCircuit(page, made.toRoom, toRoom);
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   const zNetwork = details.getByLabel("Z side: carrier network");
   await zNetwork.focus();
   await page.keyboard.press("ArrowDown");
@@ -242,7 +243,7 @@ test("P-320: a change of the A side's date that puts the Z side's in force out o
   await openCircuit(page);
   // The Z side's installation is the A side's: the A side's dates moved on, in their own
   // order, would put the Z side's activation before its installation in force.
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await details.getByLabel("A side: installed on").fill("2026-02-15");
   await details.getByLabel("A side: activated on").fill("2026-03-01");
   await expect(details).toContainText("Blank: the A side's, 2026-02-15, is read in its place.");

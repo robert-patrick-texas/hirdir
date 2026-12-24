@@ -1,4 +1,4 @@
-// The contacts of a circuit and of a carrier (P-149). A vendor names its account team
+// The contacts of a circuit and of a carrier (P-149, P-402). A vendor names its account team
 // and its support desk once. A circuit has those of its primary carrier, for each role
 // by itself, unless it names its own of that role, which then stand in place of the
 // carrier's, all of them. The site contacts of a side are those of its location, each
@@ -10,6 +10,7 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
+import { type ContactRow, contactFor, contactRole, contactRows } from "../lib/circuitPage";
 import {
   CARRIER_CONTACT_ROLES,
   type CarrierContacts,
@@ -18,18 +19,12 @@ import {
   CONTACT_ROLE_LIST,
   carrierRoleOne,
   carrierSourceText,
-  contactSourcePath,
-  type NamedContact,
   SIDES,
   type Side,
-  type SiteRoleContacts,
-  sideLabel,
   sideOf,
-  siteSourceText,
-  vendorPath,
 } from "../lib/circuits";
 import { useAction, useRemoved } from "../lib/hooks";
-import { choiceLabel, choiceOptions, optionLabel, RECORD_STATUSES } from "../lib/options";
+import { choiceOptions, optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
 import { NO_CONTACT_CHOSEN, removeFrom, WHOLE_NUMBER } from "../lib/words";
@@ -37,15 +32,18 @@ import { Dash } from "./CircuitParts";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { SelectField, TextField } from "./Field";
+import { OpenedForm, OpensForms } from "./ItemForms";
 import { PriorityForm } from "./PriorityForm";
 import { Problem } from "./Problem";
+import { Mail, Numbers } from "./Reach";
 import { SortTh } from "./SortTh";
+import { useUnsaved } from "./Unsaved";
 
 type Choice = Schemas["ChoiceOut"];
 type Naming = Schemas["CircuitContactOut"];
 type VendorNaming = Schemas["VendorContactOut"];
 
-/** One contact as a table shows it: the contact record as it is now, and its naming. */
+/** The cells of one contact: the contact record as it is now, its numbers and its address. */
 function ContactCells({
   contact,
   inherited,
@@ -53,26 +51,27 @@ function ContactCells({
   contact: Schemas["ContactRef"];
   inherited: boolean;
 }) {
+  const { hid, name, organization, email, record_status: status } = contact;
   return (
     <>
       <th scope="row">
         <Link
-          to={`/contacts/${encodeURIComponent(contact.hid)}`}
+          to={`/contacts/${encodeURIComponent(hid)}`}
           {...(inherited ? { className: "link-inherited" } : {})}
         >
-          {contact.name}
+          {name}
         </Link>
-        {contact.record_status !== "active" && (
+        {status !== "active" && (
           <span className="badge t-badge t-attention" data-mark="contact-status">
-            {optionLabel(RECORD_STATUSES, contact.record_status)}
+            {optionLabel(RECORD_STATUSES, status)}
           </span>
         )}
       </th>
-      <td>{contact.organization || <Dash />}</td>
-      <td data-testid="contact-email">
-        {contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : <Dash />}
+      <td>{organization || <Dash />}</td>
+      <td data-testid="contact-phone">
+        <Numbers contact={contact} />
       </td>
-      <td data-testid="contact-phone">{contact.phone || <Dash />}</td>
+      <td data-testid="contact-email">{email ? <Mail address={email} /> : <Dash />}</td>
     </>
   );
 }
@@ -93,283 +92,30 @@ interface CircuitContactsProps {
 }
 
 /**
- * The contacts of a circuit: the carrier's account team and support desk in force, each
- * with where it came from; the site contacts of each side by role, each with the level it
- * came from; and the contacts it names of its own, to name and to remove.
+ * The contacts of a circuit in force, in one table (P-402): the carrier's support desk and
+ * account team, and the site contacts of each side by role, each with where it came from. Those
+ * that the circuit names of its own are changed and removed in their rows.
  */
 export function CircuitContacts(props: CircuitContactsProps) {
-  const { circuit, choices } = props;
-  return (
-    <section aria-labelledby="circuit-contacts" data-testid="circuit-contacts">
-      <h2 id="circuit-contacts">Contacts</h2>
-      <CarrierInForce circuit={circuit} />
-      {SIDES.map(({ value }) => (
-        <SiteContacts key={value} circuit={circuit} side={value} choices={choices} />
-      ))}
-      <OwnNamings {...props} />
-    </section>
-  );
-}
-
-interface CarrierRow {
-  role: CarrierRole;
-  naming: NamedContact;
-  source: CarrierContacts["source"];
-}
-
-/** The carrier's account team and support desk in force: its own, or its primary carrier's. */
-function CarrierInForce({ circuit }: { circuit: Circuit }) {
-  const lists: Record<CarrierRole, CarrierContacts> = {
-    account_manager: circuit.effective.account_managers ?? {
-      value: [],
-      source: "none",
-      source_hid: null,
-    },
-    support_contact: circuit.effective.support_contacts ?? {
-      value: [],
-      source: "none",
-      source_hid: null,
-    },
-  };
-  const rows: CarrierRow[] = CARRIER_CONTACT_ROLES.flatMap(({ value }) =>
-    lists[value].value.map((naming) => ({ role: value, naming, source: lists[value].source })),
-  );
-  const sorting = useSorting(rows, {
-    role: (row) => carrierRoleOne(row.role),
-    contact: (row) => row.naming.contact.name,
-    organization: (row) => row.naming.contact.organization,
-    email: (row) => row.naming.contact.email,
-    phone: (row) => row.naming.contact.phone,
-    priority: (row) => row.naming.priority,
-    source: (row) => row.source,
-  });
-  const carrier = circuit.carrier;
-  return (
-    <section aria-labelledby="carrier-contacts">
-      <h3 id="carrier-contacts">The carrier&apos;s account team and support desk</h3>
-      <p className="hint">
-        Each role is taken by itself. Where the circuit names nobody of its own, it has those its
-        primary carrier names, shown lighter. Where it names anybody, it has all of its own, in
-        place of the carrier&apos;s. A support desk&apos;s number and address are the telephone and
-        the email of its contact record.
-      </p>
-      <ul className="plain-list" data-testid="carrier-contact-sources">
-        {CARRIER_CONTACT_ROLES.map(({ value, label }) => (
-          <li key={value} data-role={value} data-source={lists[value].source}>
-            <strong>{label}:</strong> {carrierSourceText(lists[value], carrier?.name ?? null)}
-          </li>
-        ))}
-      </ul>
-      {rows.length > 0 && (
-        <div className="scroll">
-          <table data-testid="carrier-contacts-in-force">
-            <caption className="visually-hidden">
-              The account team and support desk in force for {circuit.name}, each with where it came
-              from
-            </caption>
-            <thead>
-              <tr>
-                <SortTh sort={sorting} column="role">
-                  Role
-                </SortTh>
-                <SortTh sort={sorting} column="contact">
-                  Contact
-                </SortTh>
-                <SortTh sort={sorting} column="organization">
-                  Organization
-                </SortTh>
-                <SortTh sort={sorting} column="email">
-                  Email
-                </SortTh>
-                <SortTh sort={sorting} column="phone">
-                  Telephone
-                </SortTh>
-                <SortTh sort={sorting} column="priority" className="number">
-                  Priority
-                </SortTh>
-                <SortTh sort={sorting} column="source">
-                  Source
-                </SortTh>
-              </tr>
-            </thead>
-            <tbody>
-              {sorting.rows.map(({ role, naming, source }) => {
-                const inherited = source === "vendor";
-                return (
-                  <tr
-                    key={`${role} ${naming.hid}`}
-                    data-role={role}
-                    data-contact={naming.contact.name}
-                    data-source={source}
-                    className={inherited ? "inherited" : undefined}
-                  >
-                    <td>{carrierRoleOne(role)}</td>
-                    <ContactCells contact={naming.contact} inherited={inherited} />
-                    <td className="number">{naming.priority}</td>
-                    <td data-testid="contact-source">
-                      {inherited ? (
-                        <>
-                          From the carrier{" "}
-                          {carrier ? (
-                            <Link className="value-link" to={vendorPath(carrier.hid)}>
-                              {carrier.name}
-                            </Link>
-                          ) : null}
-                        </>
-                      ) : (
-                        "Named here"
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
-
-interface SiteRow {
-  entry: SiteRoleContacts;
-  naming: NamedContact;
-}
-
-/** The site contacts of one side, by role, each with the level it came from. */
-function SiteContacts(props: {
-  circuit: Circuit;
-  side: Side;
-  choices: readonly Choice[] | undefined;
-}) {
-  const { circuit, side, choices } = props;
-  const { at } = sideOf(circuit, side);
-  const entries = circuit.effective.site_contacts?.[side] ?? [];
-  const rows: SiteRow[] = entries.flatMap((entry) =>
-    entry.value.map((naming) => ({ entry, naming })),
-  );
-  const sorting = useSorting(rows, {
-    role: (row) => choiceLabel(choices, CONTACT_ROLE_LIST, row.entry.role),
-    contact: (row) => row.naming.contact.name,
-    organization: (row) => row.naming.contact.organization,
-    email: (row) => row.naming.contact.email,
-    phone: (row) => row.naming.contact.phone,
-    priority: (row) => row.naming.priority,
-    source: (row) => siteSourceText(row.entry, at),
-  });
-  const id = `site-contacts-${side}`;
-  return (
-    <section aria-labelledby={id} data-testid={id}>
-      <h3 id={id}>Site contacts of the {sideLabel(side)}</h3>
-      {at ? (
-        <p className="hint">
-          For each role, those of its location, {at.path}, as the location has them, with the level
-          they came from. Where the circuit names its own for this side in a role, it has those
-          instead.
-        </p>
-      ) : (
-        <p className="hint">
-          This side has no location: it has only the contacts the circuit names for it.
-        </p>
-      )}
-      {rows.length === 0 ? (
-        <p className="muted">No site contact.</p>
-      ) : (
-        <div className="scroll">
-          <table>
-            <caption className="visually-hidden">
-              The site contacts of the {sideLabel(side)} of {circuit.name}
-            </caption>
-            <thead>
-              <tr>
-                <SortTh sort={sorting} column="role">
-                  Role
-                </SortTh>
-                <SortTh sort={sorting} column="contact">
-                  Contact
-                </SortTh>
-                <SortTh sort={sorting} column="organization">
-                  Organization
-                </SortTh>
-                <SortTh sort={sorting} column="email">
-                  Email
-                </SortTh>
-                <SortTh sort={sorting} column="phone">
-                  Telephone
-                </SortTh>
-                <SortTh sort={sorting} column="priority" className="number">
-                  Priority
-                </SortTh>
-                <SortTh sort={sorting} column="source">
-                  Source
-                </SortTh>
-              </tr>
-            </thead>
-            <tbody>
-              {sorting.rows.map(({ entry, naming }) => {
-                const inherited = entry.source !== "own";
-                return (
-                  <tr
-                    key={`${entry.role} ${naming.hid}`}
-                    data-role={entry.role}
-                    data-contact={naming.contact.name}
-                    data-source={entry.source}
-                    className={inherited ? "inherited" : undefined}
-                  >
-                    <td>{choiceLabel(choices, CONTACT_ROLE_LIST, entry.role)}</td>
-                    <ContactCells contact={naming.contact} inherited={inherited} />
-                    <td className="number">{naming.priority}</td>
-                    <td data-testid="contact-source">
-                      {inherited ? (
-                        <Link className="value-link" to={contactSourcePath(entry)}>
-                          {siteSourceText(entry, at)}
-                        </Link>
-                      ) : (
-                        "Named here"
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** The role of a naming in words: one of the carrier's two, or one of the contact_role list. */
-function namingRole(
-  naming: Pick<Naming, "side" | "role">,
-  choices: readonly Choice[] | undefined,
-): string {
-  return naming.side === null
-    ? carrierRoleOne(naming.role)
-    : choiceLabel(choices, CONTACT_ROLE_LIST, naming.role);
-}
-
-/** Where a naming stands: with the carrier's, or among the site contacts of a side. */
-function namingWhere(side: Side | null): string {
-  return side === null ? "The carrier's" : `Site, ${sideLabel(side)}`;
-}
-
-/** The contacts the circuit names of its own: those of the carrier's, and of each side. */
-function OwnNamings(props: CircuitContactsProps) {
   const { circuit, choices, mayEdit, onChanged, onReload } = props;
   // 0.9.27: a contact that someone else removed from it meanwhile is said above the table, and
   // the circuit is read again, so that the row goes (P-386).
   const removed = useRemoved(onReload);
   const removing = useAction(undefined, undefined, removed.heard);
-  const namings = circuit.contacts ?? [];
-  const sorting = useSorting(namings, {
-    where: (naming) => namingWhere(naming.side),
-    role: (naming) => namingRole(naming, choices),
-    contact: (naming) => naming.contact.name,
-    priority: (naming) => naming.priority,
+  const rows = contactRows(circuit, choices);
+  const sorting = useSorting(rows, {
+    for: (row) => contactFor(row.side),
+    role: (row) => row.roleText,
+    contact: (row) => row.naming.contact.name,
+    organization: (row) => row.naming.contact.organization,
+    phone: (row) => row.naming.contact.phone ?? row.naming.contact.phone2,
+    email: (row) => row.naming.contact.email,
+    priority: (row) => row.naming.priority,
+    source: (row) => row.from,
   });
+  const changes = mayEdit && rows.some((row) => row.own !== null);
 
-  async function remove(naming: Naming) {
+  async function remove(row: ContactRow, naming: Naming) {
     const result = await removing.run(() =>
       api.request("delete", "/api/v1/circuits/{hid}/contacts/{link_hid}", {
         path: { hid: circuit.hid, link_hid: naming.hid },
@@ -377,32 +123,28 @@ function OwnNamings(props: CircuitContactsProps) {
     );
     if (result.ok) {
       onChanged(
-        `${naming.contact.name} is no longer ${namingRole(naming, choices).toLowerCase()} of ${circuit.name}.`,
+        `${naming.contact.name} is no longer ${row.roleText.toLowerCase()} of ${circuit.name}.`,
       );
     }
   }
 
   return (
-    <section aria-labelledby="own-contacts" data-testid="own-contacts">
-      <h3 id="own-contacts">Named of its own</h3>
-      <p className="hint">
-        A contact named here for the carrier&apos;s role stands in place of the carrier&apos;s in
-        that role. One named for a side and a role stands in place of what the location gives that
-        side in that role.
-      </p>
+    <section aria-labelledby="circuit-contacts" data-testid="circuit-contacts">
+      <h2 id="circuit-contacts">Contacts</h2>
       <Problem error={removing.error} />
       <Problem error={removed.error} />
-      {namings.length === 0 ? (
-        <p className="muted">It names nobody of its own.</p>
+      {rows.length === 0 ? (
+        <p className="muted">No contact on record, here, at the carrier or at a side.</p>
       ) : (
         <div className="scroll">
-          <table>
+          <table className="contacts-in-force" data-testid="contacts-in-force">
             <caption className="visually-hidden">
-              The contacts {circuit.name} names of its own
+              The contacts in force for {circuit.name}, of the carrier and of each side, each with
+              where it came from
             </caption>
             <thead>
               <tr>
-                <SortTh sort={sorting} column="where">
+                <SortTh sort={sorting} column="for">
                   For
                 </SortTh>
                 <SortTh sort={sorting} column="role">
@@ -411,70 +153,146 @@ function OwnNamings(props: CircuitContactsProps) {
                 <SortTh sort={sorting} column="contact">
                   Contact
                 </SortTh>
+                <SortTh sort={sorting} column="organization">
+                  Organization
+                </SortTh>
+                <SortTh sort={sorting} column="phone">
+                  Telephone
+                </SortTh>
+                <SortTh sort={sorting} column="email">
+                  Email
+                </SortTh>
                 <SortTh sort={sorting} column="priority" className="number">
                   Priority
                 </SortTh>
-                {mayEdit && <th scope="col">Change</th>}
+                <SortTh sort={sorting} column="source">
+                  Source
+                </SortTh>
+                {changes && <th scope="col">Change</th>}
               </tr>
             </thead>
             <tbody>
-              {sorting.rows.map((naming) => (
-                <tr
-                  key={naming.hid}
-                  data-contact={naming.contact.name}
-                  data-side={naming.side ?? ""}
-                  data-role={naming.role}
-                >
-                  <td>{namingWhere(naming.side)}</td>
-                  <td>{namingRole(naming, choices)}</td>
-                  <th scope="row">
-                    <Link to={`/contacts/${encodeURIComponent(naming.contact.hid)}`}>
-                      {naming.contact.name}
-                    </Link>
-                    {naming.contact.record_status !== "active" && (
-                      <span className="badge t-badge t-attention" data-mark="contact-status">
-                        {optionLabel(RECORD_STATUSES, naming.contact.record_status)}
-                      </span>
-                    )}
-                  </th>
-                  <td className="number">{naming.priority}</td>
-                  {mayEdit && (
-                    <td className="row-actions">
-                      <PriorityForm
-                        what={`${naming.contact.name} as ${namingRole(naming, choices).toLowerCase()}`}
-                        naming={naming}
-                        save={(priority, version) =>
-                          api.request("patch", "/api/v1/circuits/{hid}/contacts/{link_hid}", {
-                            path: { hid: circuit.hid, link_hid: naming.hid },
-                            body: { row_version: version, priority },
-                          })
-                        }
-                        onChanged={onChanged}
-                        onReload={onReload}
-                        onRemoved={removed.heard}
-                      />
-                      <ConfirmButton
-                        label="Remove"
-                        title={removeFrom(naming.contact.name, circuit.name)}
-                        confirmLabel="Remove the naming"
-                        onConfirm={() => remove(naming)}
-                        disabled={removing.busy}
-                      >
-                        <p>
-                          The contact record itself stays. Should the circuit name nobody left in
-                          this role, it has the carrier&apos;s, or the location&apos;s, again.
-                        </p>
-                      </ConfirmButton>
+              {sorting.rows.map((row) => {
+                const { naming, own } = row;
+                const inherited = row.source !== "own";
+                return (
+                  <tr
+                    key={`${row.side} ${row.role} ${naming.hid}`}
+                    data-for={row.side ?? "carrier"}
+                    data-role={row.role}
+                    data-contact={naming.contact.name}
+                    data-source={row.source}
+                    className={inherited ? "inherited" : undefined}
+                  >
+                    <td className="nowrap">{contactFor(row.side)}</td>
+                    <td>{row.roleText}</td>
+                    <ContactCells contact={naming.contact} inherited={inherited} />
+                    <td className="number">{naming.priority}</td>
+                    <td data-testid="contact-source">
+                      {row.fromPath ? (
+                        <Link className="value-link" to={row.fromPath}>
+                          {row.from}
+                        </Link>
+                      ) : (
+                        row.from
+                      )}
                     </td>
-                  )}
-                </tr>
-              ))}
+                    {changes && (
+                      <td className="row-actions">
+                        {own && (
+                          <>
+                            <PriorityForm
+                              what={`${naming.contact.name} as ${row.roleText.toLowerCase()}`}
+                              naming={own}
+                              save={(priority, version) =>
+                                api.request("patch", "/api/v1/circuits/{hid}/contacts/{link_hid}", {
+                                  path: { hid: circuit.hid, link_hid: own.hid },
+                                  body: { row_version: version, priority },
+                                })
+                              }
+                              onChanged={onChanged}
+                              onReload={onReload}
+                              onRemoved={removed.heard}
+                            />
+                            <ConfirmButton
+                              label="Remove"
+                              title={removeFrom(naming.contact.name, circuit.name)}
+                              confirmLabel="Remove the naming"
+                              onConfirm={() => remove(row, own)}
+                              disabled={removing.busy}
+                            >
+                              <p>
+                                The contact record itself stays. Should the circuit name nobody left
+                                in this role, it has the carrier&apos;s, or the location&apos;s,
+                                again.
+                              </p>
+                            </ConfirmButton>
+                          </>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
-      {mayEdit && <NameCircuitContact circuit={circuit} choices={choices} onChanged={onChanged} />}
+      <WhereTheyComeFrom circuit={circuit} />
+      {mayEdit && (
+        <>
+          <OpensForms of={[["contact", "Name a contact"]]} />
+          <OpenedForm name="contact" id="name-circuit-contact" title="Name a contact">
+            <NameCircuitContact circuit={circuit} choices={choices} onChanged={onChanged} />
+          </OpenedForm>
+        </>
+      )}
     </section>
+  );
+}
+
+/** How the contacts of a circuit are found, for who asks why one is there or is not. */
+function WhereTheyComeFrom({ circuit }: { circuit: Circuit }) {
+  const lists: Record<CarrierRole, CarrierContacts | null | undefined> = {
+    account_manager: circuit.effective.account_managers,
+    support_contact: circuit.effective.support_contacts,
+  };
+  const carrier = circuit.carrier?.name ?? null;
+  return (
+    <details className="where-from" data-testid="contact-sources">
+      <summary>Where these come from</summary>
+      <p className="hint">
+        Each role is taken by itself, and what is inherited is shown lighter. The carrier&apos;s
+        contacts are those that the circuit&apos;s primary carrier names. Those of a side are its
+        location&apos;s, with the level they came from. Where the circuit names a contact of its own
+        for a role, its own stand in place of all the others in that role. The number and the
+        address of a support desk are those of its contact record.
+      </p>
+      <ul className="plain-list">
+        {CARRIER_CONTACT_ROLES.map(({ value, label }) => {
+          const list = lists[value] ?? { value: [], source: "none" as const, source_hid: null };
+          return (
+            <li key={value} data-role={value} data-source={list.source}>
+              <strong>{label}:</strong> {carrierSourceText(list, carrier)}
+            </li>
+          );
+        })}
+        {SIDES.map(({ value, label }) => {
+          const { at } = sideOf(circuit, value);
+          const roles = circuit.effective.site_contacts?.[value] ?? [];
+          return (
+            <li key={value} data-side={value}>
+              <strong>{label}:</strong>{" "}
+              {at
+                ? roles.length > 0
+                  ? `as its location, ${at.path}, has them`
+                  : `no site contact, here or at its location, ${at.path}`
+                : "no location, so it has only the contacts the circuit names for it"}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
@@ -521,82 +339,81 @@ function NameCircuitContact(props: {
     );
     if (!result.ok) return;
     onChanged(
-      `${result.value.contact.name} is now named as ${namingRole(result.value, choices).toLowerCase()} of ${circuit.name}.`,
+      `${result.value.contact.name} is now named as ${contactRole(result.value.side, result.value.role, choices).toLowerCase()} of ${circuit.name}.`,
     );
     setContact("");
     setPriority("");
   }
 
+  useUnsaved(contact !== "" || priority.trim() !== "");
+
   return (
-    <section aria-labelledby="name-circuit-contact" className="panel t-panel">
-      <h3 id="name-circuit-contact">Name a contact</h3>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={known} />
-        <div className="fields">
-          <ContactField
-            label="Contact"
-            name="contact_hid"
-            value={contact}
-            onChange={setContact}
-            blank={NO_CONTACT_CHOSEN}
-            disabled={action.busy}
-            error={refused.contact_hid}
-            hint="A contact record, made under Contacts. A retired one is not offered."
-          />
-          <SelectField
-            label="For"
-            name="side"
-            value={side}
-            onChange={(next) => {
-              setSide(next === "a" || next === "z" ? next : "");
-              setRole("");
-            }}
-            disabled={action.busy}
-            error={refused.side}
-          >
-            <option value="">The carrier: its account team or support desk</option>
-            {SIDES.map((one) => (
-              <option key={one.value} value={one.value}>
-                A site contact of the {one.label}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Role"
-            name="role"
-            value={role}
-            onChange={setRole}
-            required
-            disabled={action.busy}
-            error={refused.role}
-          >
-            <option value="">Choose a role</option>
-            {roles.map((one) => (
-              <option key={one.value} value={one.value}>
-                {one.label}
-              </option>
-            ))}
-          </SelectField>
-          <TextField
-            label="Priority"
-            name="priority"
-            value={priority}
-            onChange={setPriority}
-            inputMode="numeric"
-            maxLength={4}
-            autoComplete="off"
-            disabled={action.busy}
-            error={refused.priority ?? (badPriority ? WHOLE_NUMBER : undefined)}
-            hint="1 is listed first. Left blank, after the last one of the side and role."
-          />
-        </div>
-        <p className="actions">
-          <button type="submit" className="t-primary" disabled={action.busy || !ready}>
-            Name the contact
-          </button>
-        </p>
-      </form>
-    </section>
+    <form onSubmit={submit} className="stack" noValidate>
+      <Problem error={action.error} shown={known} />
+      <div className="fields">
+        <ContactField
+          label="Contact"
+          name="contact_hid"
+          value={contact}
+          onChange={setContact}
+          blank={NO_CONTACT_CHOSEN}
+          disabled={action.busy}
+          error={refused.contact_hid}
+          hint="A contact record, made under Contacts. A retired one is not offered."
+        />
+        <SelectField
+          label="For"
+          name="side"
+          value={side}
+          onChange={(next) => {
+            setSide(next === "a" || next === "z" ? next : "");
+            setRole("");
+          }}
+          disabled={action.busy}
+          error={refused.side}
+        >
+          <option value="">The carrier: its account team or support desk</option>
+          {SIDES.map((one) => (
+            <option key={one.value} value={one.value}>
+              A site contact of the {one.label}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Role"
+          name="role"
+          value={role}
+          onChange={setRole}
+          required
+          disabled={action.busy}
+          error={refused.role}
+        >
+          <option value="">Choose a role</option>
+          {roles.map((one) => (
+            <option key={one.value} value={one.value}>
+              {one.label}
+            </option>
+          ))}
+        </SelectField>
+        <TextField
+          label="Priority"
+          name="priority"
+          value={priority}
+          onChange={setPriority}
+          inputMode="numeric"
+          maxLength={4}
+          autoComplete="off"
+          disabled={action.busy}
+          error={refused.priority ?? (badPriority ? WHOLE_NUMBER : undefined)}
+          hint="1 is listed first. Left blank, after the last one of the side and role."
+        />
+      </div>
+      <p className="actions">
+        <button type="submit" className="t-primary" disabled={action.busy || !ready}>
+          Name the contact
+        </button>
+      </p>
+    </form>
   );
 }
 
@@ -668,11 +485,11 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
                 <SortTh sort={sorting} column="organization">
                   Organization
                 </SortTh>
-                <SortTh sort={sorting} column="email">
-                  Email
-                </SortTh>
                 <SortTh sort={sorting} column="phone">
                   Telephone
+                </SortTh>
+                <SortTh sort={sorting} column="email">
+                  Email
                 </SortTh>
                 <SortTh sort={sorting} column="priority" className="number">
                   Priority

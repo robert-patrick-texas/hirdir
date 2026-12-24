@@ -18,10 +18,10 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { detailsAt } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { hold } from "./slow";
-import { region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 import { ofPath } from "./tableActionSteps";
 
@@ -199,7 +199,7 @@ async function setElsewhere(
 
 /** Save the notes of Details, which reads the record of the page again. */
 async function saveDetails(page: Page, box: Box, text: string) {
-  const details = region(page, "Details").locator("form");
+  const details = (await detailsAt(page, box.page)).locator("form");
   const saved = answer(page, "PATCH", box.record);
   const reread = answer(page, "GET", box.reread);
   await details.getByLabel("Notes", { exact: true }).fill(text);

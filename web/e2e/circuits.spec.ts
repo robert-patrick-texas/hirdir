@@ -13,6 +13,7 @@
 // changed that another file reads. The setting `circuit_cost_side` is read, not changed.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openCircuitForm, openDetails } from "./itemSteps";
 import { importFile, openGroup, openItem, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -158,7 +159,7 @@ test("S47: a circuit between two locations, with both carriers and a router at e
   await expect(page.getByTestId("segments").locator(`tr[data-segment="${loop}"]`)).toBeVisible();
 
   // A router at each end, chosen from the inventory and connected together.
-  const connect = region(page, "Connect devices");
+  const connect = await openCircuitForm(page, "Connect devices");
   await connect.getByLabel("Side of what is chosen next").selectOption("a");
   await connect.getByLabel("Add an item").fill(eastRouter);
   await connect
@@ -287,7 +288,7 @@ test("the parts of a circuit changed: a segment, the devices, a refused value, r
 
   // A pair of routers in a group shares the circuit at its Z side.
   await openCircuit(page, linkId, link);
-  const connect = region(page, "Connect devices");
+  const connect = await openCircuitForm(page, "Connect devices");
   await connect.getByLabel("Side of what is chosen next").selectOption("z");
   await connect.getByLabel("Add a device group").fill(pair);
   await connect
@@ -343,7 +344,7 @@ test("the parts of a circuit changed: a segment, the devices, a refused value, r
   await expect(segments.locator("tr[data-segment]")).toHaveCount(0);
 
   // A rate above the port speed is refused by the server, under its field, with its reason.
-  const details = region(page, "Details");
+  const details = await openDetails(page);
   await details.getByLabel("Rate down (Mbps)").fill("2000");
   await details.getByRole("button", { name: "Save" }).click();
   await expect(details.getByLabel("Rate down (Mbps)")).toHaveAttribute("aria-invalid", "true");

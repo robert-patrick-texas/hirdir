@@ -151,13 +151,15 @@ interface InForceValueProps {
   agreement: { hid: string; name: string } | null;
   /** The value as the page shows it, when it is more than its text: a link, several lines. */
   children?: ReactNode;
+  /** The same of the agreement's value that this one stands in place of. */
+  overridden?: ReactNode;
 }
 
 /**
  * One value of a contract as it is in force, with how it stands: its own, inherited from
  * its agreement, or its own in place of what the agreement has.
  */
-export function InForceValue({ value, agreement, children }: InForceValueProps) {
+export function InForceValue({ value, agreement, children, overridden }: InForceValueProps) {
   const shown = children ?? value.text;
   if (value.standing === "none") {
     return (
@@ -180,7 +182,7 @@ export function InForceValue({ value, agreement, children }: InForceValueProps) 
         {shown}
         <span className="muted"> · Set here </span>
         <span className="badge t-badge t-attention mark">Overrides</span>{" "}
-        <span className="inherited">{value.overridden}</span>
+        <span className="inherited">{overridden ?? value.overridden}</span>
         {agreement && (
           <span className="muted">
             {" "}

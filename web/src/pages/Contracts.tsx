@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
@@ -20,6 +20,7 @@ import { SelectField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
 import { NO_CAUSE, Notice, Problem, StaleCause } from "../components/Problem";
+import { DialledText } from "../components/Reach";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { Renew } from "../components/Renew";
 import { RenewScope } from "../components/RenewScope";
@@ -592,6 +593,48 @@ export function ContractDetail() {
         // A change of the contract that was read before its next term began is refused
         // as stale from that day: the forms of the record say so where it has one.
         <StaleCause value={() => staleCause(record, today())}>
+          <InForce
+            key={`in-force ${record.hid}`}
+            contract={record}
+            mayEdit={open}
+            onChanged={changed}
+            onReload={contract.reload}
+          >
+            <dt>Covers today</dt>
+            <dd data-testid="covers-today">
+              {record.covers_today ? (
+                "Yes"
+              ) : (
+                <>
+                  No
+                  <span className="muted">
+                    {" "}
+                    · it covers while it is active and its status is Active, within its period, or
+                    while its renewal is pending
+                  </span>
+                </>
+              )}
+            </dd>
+            <dt>Items covered today</dt>
+            <dd data-testid="covered-items">
+              <Link to={coveredItemsPath(record.hid)}>{plural(record.covered_items, "item")}</Link>
+            </dd>
+            <dt>Items in scope</dt>
+            <dd data-testid="items-in-scope">
+              {plural(record.items_in_scope, "item")}
+              <span className="muted"> · those whose coverage under it has not ended</span>
+            </dd>
+          </InForce>
+          <ContractContacts
+            of="contract"
+            record={record}
+            name={record.number}
+            agreement={record.agreement}
+            mayEdit={mayEdit}
+            onChanged={changed}
+            onReload={contract.reload}
+          />
+          {/* What a person comes for stands above, and the rest of the contract here (P-402). */}
           <section aria-labelledby="contract-facts">
             <h2 id="contract-facts">The contract</h2>
             <dl className="facts" data-testid="contract-facts">
@@ -619,7 +662,13 @@ export function ContractDetail() {
                     {" "}
                     · the term has ended and the renewal is in procurement. Support still holds: go
                     through the account manager
-                    {accountManager ? ` (${accountManager})` : ""} before calling the support line.
+                    {accountManager && (
+                      <>
+                        {" ("}
+                        <DialledText text={accountManager} />)
+                      </>
+                    )}{" "}
+                    before calling the support line.
                   </span>
                 )}
                 <EndsWithTermMark contract={record} />
@@ -709,32 +758,6 @@ export function ContractDetail() {
                   </dd>
                 </>
               )}
-              <dt>Covers today</dt>
-              <dd data-testid="covers-today">
-                {record.covers_today ? (
-                  "Yes"
-                ) : (
-                  <>
-                    No
-                    <span className="muted">
-                      {" "}
-                      · it covers while it is active and its status is Active, within its period, or
-                      while its renewal is pending
-                    </span>
-                  </>
-                )}
-              </dd>
-              <dt>Items covered today</dt>
-              <dd data-testid="covered-items">
-                <Link to={coveredItemsPath(record.hid)}>
-                  {plural(record.covered_items, "item")}
-                </Link>
-              </dd>
-              <dt>Items in scope</dt>
-              <dd data-testid="items-in-scope">
-                {plural(record.items_in_scope, "item")}
-                <span className="muted"> · those whose coverage under it has not ended</span>
-              </dd>
               <dt>Purchase reference</dt>
               <dd>{record.purchase_reference || <Dash />}</dd>
               <dt>Annual cost{money}</dt>
@@ -753,22 +776,6 @@ export function ContractDetail() {
               <dd className="mono">{record.hid}</dd>
             </dl>
           </section>
-          <InForce
-            key={`in-force ${record.hid}`}
-            contract={record}
-            mayEdit={open}
-            onChanged={changed}
-            onReload={contract.reload}
-          />
-          <ContractContacts
-            of="contract"
-            record={record}
-            name={record.number}
-            agreement={record.agreement}
-            mayEdit={mayEdit}
-            onChanged={changed}
-            onReload={contract.reload}
-          />
           {open && (
             <InAgreement
               key={`agreement ${record.hid}`}
@@ -886,7 +893,19 @@ interface ChangeProps {
 
 interface InForceProps extends ChangeProps {
   mayEdit: boolean;
+  /** What it covers, as more terms of the list: they stand after its period. */
+  children: ReactNode;
 }
+
+/** The order of the page of a contract (P-402): its end first, and after its cover whom to call. */
+const PERIOD: readonly Inherited[] = ["ends_on", "starts_on"];
+const WHOM: readonly Inherited[] = [
+  "support_contact",
+  "support_url",
+  "support_level",
+  "account_manager",
+  "reseller_hid",
+];
 
 /**
  * The period of a contract and whom to ask, as they are in force: each its own, or had
@@ -894,7 +913,7 @@ interface InForceProps extends ChangeProps {
  * the server answers beside it. An override is given up here, and the agreement then
  * speaks again.
  */
-function InForce({ contract, mayEdit, onChanged, onReload }: InForceProps) {
+function InForce({ contract, mayEdit, onChanged, onReload, children }: InForceProps) {
   const action = useAction(contract.row_version, contract.hid);
   const from = contract.agreement;
 
@@ -910,9 +929,53 @@ function InForce({ contract, mayEdit, onChanged, onReload }: InForceProps) {
     }
   }
 
+  function shown(field: Inherited) {
+    const label = INHERITED.find((one) => one.field === field)?.label ?? field;
+    const value = inForce(contract, field);
+    // Free text that names a person: a telephone number in it dials.
+    const named = field === "account_manager" || field === "support_contact";
+    return (
+      <div key={field} className="fact-row" data-field={field} data-standing={value.standing}>
+        <dt>{label}</dt>
+        <dd>
+          <InForceValue
+            value={value}
+            agreement={from}
+            {...(named ? { overridden: <DialledText text={value.overridden} /> } : {})}
+          >
+            {field === "support_url" ? (
+              <SupportLink url={value.text} />
+            ) : field === "reseller_hid" ? (
+              effectiveLabel(contract.effective.reseller_hid)
+            ) : named ? (
+              <DialledText text={value.text} />
+            ) : undefined}
+          </InForceValue>
+          {mayEdit && from && value.standing === "override" && (
+            <button
+              type="button"
+              className="again"
+              disabled={action.busy}
+              onClick={() => giveUp(field, label)}
+            >
+              Have the agreement&apos;s again
+              <span className="visually-hidden">: {label.toLowerCase()}</span>
+            </button>
+          )}
+        </dd>
+      </div>
+    );
+  }
+
   return (
     <section aria-labelledby="in-force">
       <h2 id="in-force">Period, and whom to ask</h2>
+      <Problem error={action.error} onReload={onReload} />
+      <dl className="facts" data-testid="contract-in-force">
+        {PERIOD.map(shown)}
+        {children}
+        {WHOM.map(shown)}
+      </dl>
       {from ? (
         <p>
           What the contract leaves blank comes from{" "}
@@ -927,39 +990,6 @@ function InForce({ contract, mayEdit, onChanged, onReload }: InForceProps) {
           agreement fills in what the contract leaves blank.
         </p>
       )}
-      <Problem error={action.error} onReload={onReload} />
-      <dl className="facts" data-testid="contract-in-force">
-        {INHERITED.map(({ field, label }) => {
-          const value = inForce(contract, field);
-          return (
-            <div key={field} className="fact-row" data-field={field} data-standing={value.standing}>
-              <dt>{label}</dt>
-              <dd>
-                <InForceValue value={value} agreement={from}>
-                  {field === "support_url" ? (
-                    <SupportLink url={value.text} />
-                  ) : field === "reseller_hid" ? (
-                    effectiveLabel(contract.effective.reseller_hid)
-                  ) : field === "account_manager" || field === "support_contact" ? (
-                    <Lines text={value.text} />
-                  ) : undefined}
-                </InForceValue>
-                {mayEdit && from && value.standing === "override" && (
-                  <button
-                    type="button"
-                    className="again"
-                    disabled={action.busy}
-                    onClick={() => giveUp(field, label)}
-                  >
-                    Have the agreement&apos;s again
-                    <span className="visually-hidden">: {label.toLowerCase()}</span>
-                  </button>
-                )}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
     </section>
   );
 }

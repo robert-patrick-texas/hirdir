@@ -15,6 +15,7 @@
 // changed that another file reads.
 
 import { expect, type Page } from "@playwright/test";
+import { openCircuitForm } from "./itemSteps";
 import { importFile, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -50,7 +51,7 @@ async function openCircuit(page: Page, enterpriseId: string, name: string, more 
 
 /** Add a cost line on the page of the circuit on show. */
 async function addLine(page: Page, description: string, cost: string) {
-  const form = region(page, "Add a cost line");
+  const form = await openCircuitForm(page, "Add a cost line");
   await form.getByLabel("Line (required)").fill(description);
   await form.getByLabel("Monthly cost (required)").fill(cost);
   await form.getByRole("button", { name: "Add the line" }).click();

@@ -1,7 +1,7 @@
-// The forms of an item's page that a press opens (P-399): the form of details, by Edit or by
-// Change beside a fact, and the four small ones, by a button in their part. Each takes the
-// keyboard as it opens, and stays with what was typed until Close, which gives the keyboard
-// back to the button that opens it.
+// The forms that a press opens on the page of an item (P-399) and of a circuit (P-402): the form
+// of details, by Edit or by Change beside a fact, and the small ones, by a button in their part.
+// Each takes the keyboard as it opens, and stays with what was typed until Close, which asks
+// where something is not saved, and gives the keyboard back to the button that opens it.
 
 import {
   createContext,
@@ -15,8 +15,19 @@ import {
 } from "react";
 import { openPart } from "../lib/parts";
 import { bringIntoView } from "./RecordForm";
+import { Closable } from "./Unsaved";
 
-export type FormName = "details" | "condition" | "observed" | "move" | "standing";
+export type FormName =
+  | "details"
+  // Of an item.
+  | "condition"
+  | "observed"
+  | "move"
+  | "standing"
+  // Of a circuit.
+  | "cost"
+  | "connect"
+  | "contact";
 
 /** That a form was asked for: the field to go to, or "" for its first, and which time it is. */
 interface Asked {
@@ -36,22 +47,33 @@ export function useForms(): Forms {
   return useContext(FormsOfPage);
 }
 
-/** The part each small form is in, by the id of its heading. The form of details is in none. */
+/** The part each form is in, by the id of its heading; blank for one that is in no part. */
 const PART_OF: Readonly<Record<FormName, string>> = {
   details: "",
   condition: "doing",
   observed: "doing",
   move: "lifecycle",
   standing: "lifecycle",
+  cost: "costs",
+  connect: "devices",
+  contact: "",
 };
 
-/** The form that an address asks for by the id of its heading. */
+/** The form of an item that an address asks for by the id of its heading. */
 export const FORM_AT: Readonly<Record<string, FormName>> = {
   details: "details",
   "set-condition": "condition",
   "set-observed": "observed",
   move: "move",
   "standing-form": "standing",
+};
+
+/** The same for a circuit. */
+export const CIRCUIT_FORM_AT: Readonly<Record<string, FormName>> = {
+  details: "details",
+  "cost-form": "cost",
+  "connect-devices": "connect",
+  "name-circuit-contact": "contact",
 };
 
 export function ItemForms({ children }: { children: ReactNode }) {
@@ -134,12 +156,9 @@ export function OpenedForm(props: OpenedFormProps) {
   return (
     <section aria-labelledby={id} className="panel t-panel" ref={section}>
       <Heading id={id}>{title}</Heading>
-      {children}
-      <p className="form-close">
-        <button type="button" onClick={() => close(name)}>
-          Close
-        </button>
-      </p>
+      <Closable title={title} onClose={() => close(name)}>
+        {children}
+      </Closable>
     </section>
   );
 }

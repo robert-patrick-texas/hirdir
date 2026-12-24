@@ -1,5 +1,7 @@
 // 0.9.8: what the audit trail on show knows of the records its events name (P-240).
 
+import { formatValue } from "./format";
+
 // What the filters of the Audit page suggest: every action and every kind of record that
 // this release writes to the trail, which tests/unit/test_audit_filters.py holds them to
 // (0.9.33, P-397). The server matches whatever is typed, listed here or not.
@@ -95,6 +97,71 @@ export const RECORD_TYPES: readonly string[] = [
   "vendor",
   "vendor_contact",
 ];
+
+// How many fields a line of the trail names, and how long a value in it may be.
+const FIELDS_NAMED = 3;
+const VALUE_SHOWN = 40;
+
+/** The name of a field in words: `a_location_hid` is "a location". */
+function fieldWords(field: string): string {
+  return field.replace(/_hid$/, "").replaceAll("_", " ");
+}
+
+/** A value short enough for a line, or null: no list, no record and no HID. */
+function shortValue(value: unknown): string | null {
+  if (value !== null && value !== undefined && typeof value === "object") return null;
+  const text = formatValue(value);
+  return text.length > VALUE_SHOWN || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-/.test(text) ? null : text;
+}
+
+/**
+ * What an event changed, as one line of words (P-402): the one field with what it was and what
+ * it is, or the names of the fields, the first of them with its value where it names the record.
+ * The values are on demand beneath it.
+ */
+export function changesWords(
+  changes: ReadonlyArray<Readonly<Record<string, unknown>>> | null | undefined,
+): string {
+  const named = (changes ?? []).flatMap(
+    (change): Array<Readonly<Record<string, unknown>>> =>
+      typeof change.field === "string" && change.field !== ""
+        ? [change]
+        : Object.entries(change).map(([field, value]) => ({ field, new: value })),
+  );
+  const words = named.map((change) => {
+    const field = fieldWords(String(change.field));
+    const [was, is] = [shortValue(change.old), shortValue(change.new)];
+    if (is === null || change.new === null || change.new === undefined) return field;
+    if (NAMES.has(String(change.field)) && !change.old) return `${field} ${is}`;
+    return named.length === 1 && was !== null && "old" in change
+      ? `${field}: ${was} → ${is}`
+      : field;
+  });
+  // What names the record comes first.
+  const order = [...words.keys()].sort(
+    (one, other) =>
+      Number(NAMES.has(String(named[other]?.field))) - Number(NAMES.has(String(named[one]?.field))),
+  );
+  // A name with its value takes the room of two fields.
+  const hasName = named.some((change) => NAMES.has(String(change.field)));
+  const shown = order
+    .slice(0, hasName ? FIELDS_NAMED - 1 : FIELDS_NAMED)
+    .map((place) => words[place]);
+  const more = words.length - shown.length;
+  return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
+}
+
+/** The fields that name a record. */
+const NAMES: ReadonlySet<string> = new Set([
+  "name",
+  "hostname",
+  "number",
+  "label",
+  "username",
+  "title",
+  "file_name",
+  "key",
+]);
 
 /** The action of the event in which an Admin deleted a record. */
 const DELETE = "delete";

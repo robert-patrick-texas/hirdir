@@ -16,6 +16,7 @@ import { fieldErrors } from "../lib/problems";
 import { linked, RECORD_TYPE, type RecordSystem, type SystemsOf, systemPath } from "../lib/systems";
 import { ConfirmButton } from "./ConfirmButton";
 import { TextField } from "./Field";
+import { Part } from "./Part";
 import { Notice, Problem } from "./Problem";
 import { ChangedMeanwhile, useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
@@ -76,12 +77,15 @@ export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOther
   const removed = useRemoved(found.reload);
   const rows = linked(found.data ?? [], mayEdit);
   if (rows.length === 0 && !found.error && !removed.error) return null;
-  const Heading = level === 2 ? "h2" : "h3";
   return (
-    <section aria-labelledby="external-systems" data-testid="in-other-systems">
-      <Heading id="external-systems" ref={openers.opener("heading")} tabIndex={-1}>
-        External systems
-      </Heading>
+    <Part
+      id="external-systems"
+      title="External systems"
+      level={level}
+      value={`${rows.length}`}
+      headingRef={openers.opener("heading")}
+      data-testid="in-other-systems"
+    >
       <Problem error={found.error} />
       <Problem error={removed.error} />
       <Notice text={done} />
@@ -100,7 +104,7 @@ export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOther
         onReload={found.reload}
         onRemoved={removed.heard}
       />
-    </section>
+    </Part>
   );
 }
 

@@ -27,7 +27,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
-import { openDetails } from "./itemSteps";
+import { detailsAt, openDetails } from "./itemSteps";
 import { expectKeyboardOn, open, press, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, read } from "./retiredSteps";
@@ -150,8 +150,7 @@ for (const { what, make: made } of LONG) {
       await page.setViewportSize(size);
       for (const { at, field } of places) {
         await page.goto(at);
-        if (at.includes("/items/")) await openDetails(page);
-        const form = region(page, "Details").locator("form");
+        const form = (await detailsAt(page, at)).locator("form");
         const box = form.locator(`[name="${field}"]`);
         const save = form.getByRole("button", { name: "Save", exact: true });
         for (const by of ["Enter", "Space", "a pointer"]) {
@@ -652,8 +651,7 @@ test("after a save the form offers an owner and a tag made meanwhile, and stays 
   ].entries()) {
     await page.goto(at);
     await settled();
-    if (at.includes("/items/")) await openDetails(page);
-    const form = region(page, "Details").locator("form");
+    const form = (await detailsAt(page, at)).locator("form");
     const name = `Made meanwhile ${suffix} ${field}`;
     // Named after no field: the tag is offered in the forms of every other file.
     const tag = `${suffix}-tag-${made}`;

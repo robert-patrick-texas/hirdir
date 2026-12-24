@@ -211,7 +211,7 @@ function Models({ models, money, choices }: ModelsProps) {
         <p className="muted">No model of this vendor has an item in view.</p>
       ) : (
         <div className="scroll">
-          <table data-testid="portfolio-models">
+          <table data-testid="portfolio-models" className="wrap-heads many-columns">
             <caption>
               One row for each model that has items in view, with the dates of the model. Covered
               until is the first day that the cover of one of its covered items runs out.

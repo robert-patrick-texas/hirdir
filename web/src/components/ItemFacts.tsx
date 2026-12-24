@@ -21,18 +21,17 @@ import {
   watcherNote,
   watchers,
   withinSite,
-  withNumbers,
 } from "../lib/itemPage";
 import { onlineText, standingOf } from "../lib/lifecycle";
 import { choiceLabel } from "../lib/options";
 import { type PlaceEffective, placePath } from "../lib/places";
-import { mailtoHref, telHref } from "../lib/product";
 import { stackOf } from "../lib/stacks";
 import { HealthMark, ObservedText } from "./Health";
 import { ReviewMark } from "./HostFacts";
 import { ChangeLink } from "./ItemForms";
 import { readEffective } from "./PlaceInForce";
 import { Problem } from "./Problem";
+import { ContactReach, DialledText } from "./Reach";
 import { Time } from "./Time";
 
 type Item = Schemas["ItemOut"];
@@ -56,30 +55,6 @@ function Inherited() {
   return <span className="muted"> · inherited</span>;
 }
 
-/** A contact as a link, then its number, which is a link that dials it, or else its address. */
-function Contact(props: {
-  contact: Pick<Schemas["ContactRef"], "hid" | "name" | "email" | "phone" | "phone2">;
-}) {
-  const { hid, name, email, phone, phone2 } = props.contact;
-  const number = phone || phone2;
-  const dial = number ? telHref(number) : null;
-  return (
-    <>
-      <Link to={`/contacts/${encodeURIComponent(hid)}`}>{name}</Link>
-      {number ? (
-        <span className="nowrap"> · {dial === null ? number : <a href={dial}>{number}</a>}</span>
-      ) : (
-        email && (
-          <span>
-            {" · "}
-            <a href={mailtoHref(email)}>{email}</a>
-          </span>
-        )
-      )}
-    </>
-  );
-}
-
 /** What a fact read apart says until it is read, and where it could not be. */
 function late(of: Loaded<unknown>): ReactNode {
   return <span className="muted">{of.error ? "not read" : "…"}</span>;
@@ -93,7 +68,7 @@ function OfSite(props: { site: Loaded<PlaceEffective | null>; roles: readonly st
   if (!found) return <span className="muted">None on record</span>;
   return (
     <>
-      <Contact contact={{ ...found.contact, hid: found.contact.contact_hid }} />
+      <ContactReach contact={{ ...found.contact, hid: found.contact.contact_hid }} />
       {found.otherRole && <span className="muted"> · {found.otherRole}</span>}
     </>
   );
@@ -306,20 +281,9 @@ export function ItemFacts({ item, choices, mayChange }: ItemFactsProps) {
             {first === "" ? null : contract.data === undefined ? (
               late(contract)
             ) : desk.contact ? (
-              <Contact contact={desk.contact} />
+              <ContactReach contact={desk.contact} />
             ) : desk.text ? (
-              <span className="lines">
-                {withNumbers(desk.text).map((piece) => {
-                  const dial = piece.number ? telHref(piece.text) : null;
-                  return dial === null ? (
-                    piece.text
-                  ) : (
-                    <a key={piece.text} className="nowrap" href={dial}>
-                      {piece.text}
-                    </a>
-                  );
-                })}
-              </span>
+              <DialledText text={desk.text} />
             ) : (
               <span className="muted">None on record</span>
             )}

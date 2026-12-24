@@ -38,6 +38,7 @@ import { fieldErrors } from "../lib/problems";
 import { FormFields } from "./FormFields";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
+import { useUnsaved } from "./Unsaved";
 
 /**
  * Bring a refusal to the reader. A form can be longer than the window, with its button at
@@ -165,6 +166,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
   useHeldInView(form);
+  useUnsaved(holdsChange(built));
 
   // The page read the record again: what was typed since the form took it stays. 0.9.23:
   // one that comes while a save is under way waits for the answer, which says whether a

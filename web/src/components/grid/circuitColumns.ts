@@ -116,7 +116,7 @@ export function circuitColumns(choices: readonly Choice[] | undefined): GridColu
       kind: "choice",
       value: (circuit) => choiceLabel(choices, CIRCUIT_TYPE_LIST, circuit.circuit_type),
       choices: choiceFilterOptions(choices, CIRCUIT_TYPE_LIST),
-      width: 140,
+      width: 130,
     },
     {
       // Written short by the server; the port speed is what it filters and sorts by.
@@ -126,7 +126,7 @@ export function circuitColumns(choices: readonly Choice[] | undefined): GridColu
       field: "port_mbps",
       value: (circuit) => circuit.speed,
       hint: speedHint,
-      width: 170,
+      width: 140,
     },
     {
       id: "carrier.name",
@@ -143,7 +143,8 @@ export function circuitColumns(choices: readonly Choice[] | undefined): GridColu
       kind: "text",
       value: (circuit) => circuit.carrier_circuit_id,
       mono: true,
-      width: 170,
+      // A person reads it out to the carrier: whole, with the box of its filter beside it (P-402).
+      width: 210,
     },
     ...SIDES.map(
       ({ value: side, label }): GridColumn<Circuit> => ({

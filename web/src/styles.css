@@ -830,6 +830,23 @@ table.wrap-heads thead th {
   white-space: normal;
 }
 
+/* A table of many columns, whole on a laptop (P-402). */
+.many-columns :is(th, td) {
+  padding-inline: 0.35rem;
+}
+
+/* An event takes one line where its words are short: the ID of its record stands after the kind
+   of the record, whole (P-402). */
+.audit .hid {
+  display: inline-block;
+  margin-left: 0.5rem;
+  white-space: nowrap;
+}
+
+.audit summary {
+  cursor: pointer;
+}
+
 /* What a setting is for and what it takes are sentences: an example in one, an address
    or a time zone, breaks where the column needs it to rather than widen the table. */
 .settings-table td.prose {
@@ -891,8 +908,8 @@ td:where(:not(.row-form > td)) .field-check {
 
 /* --- the grid --------------------------------------------------------------------- */
 
-/* A page with a grid uses the whole width of the window. */
-main:has(.grid-page) {
+/* A page with a grid uses the whole width of the window, and so does the audit trail. */
+main:has(.grid-page, .audit) {
   max-width: none;
 }
 
@@ -3997,4 +4014,92 @@ dialog.person-dialog {
 
 .form-close {
   margin: 0.5rem 0 0;
+}
+
+/* --- one circuit: whom to call, first (P-402) --------------------------------------- */
+
+/* The link back stands on the line of the title, before it. */
+.circuit-head h1 {
+  overflow-wrap: anywhere;
+}
+
+/* The A side, the carrier and the Z side, one above the other until there is room for three. */
+.circuit-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  clear: left;
+  margin: 0.35rem 0 0.5rem;
+}
+
+.circuit-band > :where(section) {
+  margin: 0;
+  padding: 0.3rem 0.7rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+.circuit-band :where(h2) {
+  margin: 0 0 0.15rem;
+  font-size: 1rem;
+}
+
+.circuit-band .facts {
+  gap: 0.1rem 0.75rem;
+  margin: 0;
+}
+
+.band-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  align-items: baseline;
+}
+
+/* An ID that is read out to the carrier is never cut: a long one takes a second line. */
+.circuit-band :where(dd) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A name goes to the next line whole, and is broken only where it is longer than that. */
+.circuit-band :where(dd) > :where(a) {
+  display: inline-block;
+}
+
+@media (min-width: 64rem) {
+  .circuit-band {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+
+.circuit-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.circuit-figures dt {
+  color: var(--ink-secondary);
+  font-size: 0.85rem;
+}
+
+.circuit-figures dd {
+  margin: 0;
+}
+
+/* Eight columns, each contact on one line on a laptop where its words are short. */
+.contacts-in-force :is(th, td) {
+  padding: 0.25rem 0.4rem;
+}
+
+/* The two numbers of a contact, one above the other. */
+.numbers {
+  display: grid;
+  justify-items: start;
+}
+
+.where-from {
+  margin: 0 0 0.75rem;
 }

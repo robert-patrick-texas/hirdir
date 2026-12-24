@@ -22,6 +22,7 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { queried } from "./answers";
+import { openCircuitForm } from "./itemSteps";
 import { make, session } from "./referenceSteps";
 import { count, openItem, region } from "./structure";
 import { createAccount, expectClean, mark, signIn, test, watch } from "./support";
@@ -181,7 +182,10 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   await save.click();
   await expect(order.getByText("Required.")).toBeVisible();
   await expect(priority).toHaveAttribute("aria-invalid", "true");
+  // Close asks first, as something typed is not saved (P-402).
   await order.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close without saving" }).click();
+  await expect(order).toHaveCount(0);
 
   // The filter box of the list finds the circuit by a segment's ID, as a search does.
   await page.goto("./circuits");
@@ -207,7 +211,7 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
   await page.goto(made.circuit);
 
   // Two routers, each on its side: the interface of one is known, the other's is not yet.
-  const connect = region(page, "Connect devices");
+  const connect = await openCircuitForm(page, "Connect devices");
   for (const [side, hostname] of [
     ["a", east],
     ["z", west],

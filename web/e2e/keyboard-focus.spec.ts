@@ -30,7 +30,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
-import { openDetails, openItemForm } from "./itemSteps";
+import { detailsAt, openCircuitForm, openDetails, openItemForm } from "./itemSteps";
 import { expectKeyboardOn, keyboardOn, open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { hold } from "./slow";
@@ -167,8 +167,7 @@ for (const kind of DETAILS) {
     await page.goto(at);
     // What comes above a field once it was taken would push it out of the window.
     await settled();
-    if (at.includes("/items/")) await openDetails(page);
-    const form = region(page, "Details").locator("form");
+    const form = (await detailsAt(page, at)).locator("form");
     const field = form.locator(`[name="${kind.field}"]`);
     const value = kind.field === "time_zone" ? "America/Chicago" : `${suffix}-one`;
     await field.fill(value);
@@ -327,7 +326,7 @@ test("a pointer gets no ring where none was: Save, a device chosen, Apply and Cl
   await expect(ring).toHaveCount(0);
 
   await page.goto(`./circuits/${link}`);
-  const connect = region(page, "Connect devices");
+  const connect = await openCircuitForm(page, "Connect devices");
   await connect.getByLabel("Add an item").fill(`${pointed}-2`);
   await connect.getByRole("button", { name: new RegExp(`^${pointed}-2`) }).click();
   await expect(page.getByTestId("devices-to-connect").locator("tbody tr")).toHaveCount(1);
@@ -395,7 +394,7 @@ for (const { what, box, path, type } of [
     }
     const { seen, settled } = await open(page, account);
     await page.goto(`./circuits/${hid}`);
-    const connect = region(page, "Connect devices");
+    const connect = await openCircuitForm(page, "Connect devices");
     const pending = page.getByTestId("devices-to-connect").locator("tbody tr");
     const search = connect.getByLabel(box);
     await search.focus();

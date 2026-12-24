@@ -194,7 +194,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
       {records.data && (
         <>
           <div className="scroll">
-            <table data-testid="capacity-records">
+            <table data-testid="capacity-records" className="wrap-heads many-columns">
               <caption className="visually-hidden">
                 The records of the balance, in resource units, newest week first until you press a
                 header

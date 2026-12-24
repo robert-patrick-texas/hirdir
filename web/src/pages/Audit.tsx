@@ -15,6 +15,7 @@ import {
   ACTOR_KINDS,
   actorKindOf,
   actorLabel,
+  changesWords,
   deletedRecords,
   isDeleted,
   RECORD_TYPES,
@@ -261,7 +262,7 @@ export function Audit() {
                       <td className="nowrap">
                         <Time at={event.at} />
                       </td>
-                      <td>
+                      <td className="nowrap">
                         {/* The user who did it: an Admin opens the user's page (P-240);
                             0.9.17: an agent's change, with its person (P-316). */}
                         <Actor event={event} admin={admin} />
@@ -278,12 +279,16 @@ export function Audit() {
                         {deleted && <span className="muted"> · deleted</span>}
                       </td>
                       <td>
+                        {/* One line in words, with the values on demand (P-402). */}
                         {changes.length > 0 && (
-                          <ul className="changes">
-                            {keyed(changes).map(({ key, line }) => (
-                              <li key={key}>{line}</li>
-                            ))}
-                          </ul>
+                          <details>
+                            <summary>{changesWords(event.changes)}</summary>
+                            <ul className="changes">
+                              {keyed(changes).map(({ key, line }) => (
+                                <li key={key}>{line}</li>
+                              ))}
+                            </ul>
+                          </details>
                         )}
                       </td>
                     </tr>

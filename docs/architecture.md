@@ -1228,9 +1228,10 @@ A run is as long as its longest file, so a file holds only scenarios that build 
 another. The scenarios of 0.4.0 were one file and are three for that reason,
 `minor-items.spec.ts`, `stack.spec.ts` and `wireless.spec.ts`: each loads the catalog,
 the owners and the items it needs, and what they do alike is in `web/e2e/structure.ts`.
-The parts of an item's page are closed when a person opens it (P-399). `signIn` opens every
-one of them for the scenarios of other subjects, which open a form of that page by
-`web/e2e/itemSteps.ts`; `item-page.spec.ts` alone looks at the page as a person finds it.
+The parts of the page of an item and of a circuit are closed when a person opens it (P-399,
+P-402). `signIn` opens every one of them for the scenarios of other subjects, which open a form
+of those pages by `web/e2e/itemSteps.ts`; `item-page.spec.ts` and `circuit-page.spec.ts` alone
+look at the pages as a person finds them.
 The scenarios of places, of 0.5.0, were one file of four minutes, the longest of the
 suite, and are three since 0.9.6: `geography.spec.ts` lays out the places, their
 contacts and the move of a site; `geography-plans.spec.ts` makes an owner outside the

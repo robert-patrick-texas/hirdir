@@ -1,8 +1,7 @@
-// Circuits (P-145 to P-154): the grid of circuits, the form for a new one, and the page
-// of each, with its sides, where it counts, its segments, its cost lines, its devices,
-// its contacts and its groups.
+// Circuits (P-145 to P-154): the grid of circuits, the form for a new one, and the page of
+// each, which says whom to call first (P-402).
 
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
@@ -17,7 +16,12 @@ import {
   WhereItCounts,
 } from "../components/CircuitParts";
 import { CircuitsGrid } from "../components/CircuitsGrid";
+import { CircuitBand, CircuitFigures, CircuitHead } from "../components/CircuitTop";
+import { History } from "../components/History";
 import { InOtherSystems } from "../components/InOtherSystems";
+import { CIRCUIT_FORM_AT, ItemForms, OpenedForm, useForms } from "../components/ItemForms";
+import type { MoreChoice } from "../components/MoreMenu";
+import { PartLines } from "../components/Part";
 import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { References } from "../components/References";
@@ -41,7 +45,7 @@ import {
   switchesOf,
   zDateHint,
 } from "../lib/circuits";
-import { useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { type Loaded, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import {
   EVERY,
   useChoices,
@@ -52,8 +56,9 @@ import {
   whole,
   withCurrent,
 } from "../lib/lists";
-import { choiceOptions, optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "../lib/options";
+import { choiceOptions, SETTABLE_STATUSES } from "../lib/options";
 import { ownerOption } from "../lib/owners";
+import { goToButton, openPart, useAddressedPart } from "../lib/parts";
 import type { FieldSpec, FormValues, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { LOADING, saved, TAG_HINT } from "../lib/words";
@@ -479,11 +484,9 @@ export function Circuits() {
   );
 }
 
-/** Circuits → one circuit. */
+/** Circuits → one circuit: whom to call first, and one line for each other part (P-402). */
 export function CircuitDetail() {
   const { hid = "" } = useParams();
-  const { user } = useAuth();
-  const mayEdit = allows(user.role, "inventory");
   const circuit = useLoad(`circuit ${hid}`, (signal) =>
     api.request("get", "/api/v1/circuits/{hid}", { path: { hid }, signal }),
   );
@@ -497,107 +500,154 @@ export function CircuitDetail() {
     circuit.reload();
   }
 
-  const open = mayEdit && record !== undefined && record.record_status !== "retired";
+  const said = (
+    <>
+      <Problem error={circuit.error} />
+      <Problem error={choices.error} />
+      <Notice text={done} />
+    </>
+  );
   return (
     <>
       <CircuitsNav />
       <p className="crumbs">
         <Link to="/circuits">Circuits</Link>
       </p>
-      <h1>
-        {record ? record.name : "Circuit"}
-        {record?.speed && <span className="badge t-badge">{record.speed}</span>}
-        {record && record.record_status !== "active" && (
-          <span className="badge t-badge t-attention" data-testid="circuit-status">
-            {optionLabel(RECORD_STATUSES, record.record_status)}
-          </span>
-        )}
-      </h1>
-      <Problem error={circuit.error} />
-      <Problem error={choices.error} />
-      <Notice text={done} />
-      {circuit.loading && !record && <UnderWay words={LOADING} />}
-      {record && (
-        <>
-          <CircuitFacts circuit={record} choices={choices.data} />
-          <CircuitSides circuit={record} />
-          <WhereItCounts
-            key={`counts ${record.hid}`}
+      {record ? (
+        // Another circuit begins with its own parts closed, and its own forms.
+        <ItemForms key={record.hid}>
+          <CircuitPage
             circuit={record}
-            mayEdit={open}
-            onChanged={changed}
-            onReload={circuit.reload}
-          />
-          <CircuitSegments
-            circuit={record}
-            choices={choices.data}
-            mayEdit={open}
-            onChanged={changed}
             read={circuit}
-          />
-          <CircuitCosts circuit={record} mayEdit={open} onChanged={changed} read={circuit} />
-          <CircuitDevices circuit={record} mayEdit={open} onChanged={changed} read={circuit} />
-          <CircuitContacts
-            circuit={record}
             choices={choices.data}
-            mayEdit={open}
+            said={said}
             onChanged={changed}
-            onReload={circuit.reload}
           />
-          <CircuitGroupsOf circuit={record} />
-          {/* 0.9.0: its own references, as a letter of authorization (P-158). */}
-          <References
-            key={`references ${record.hid}`}
-            holder={{ kind: "circuit", hid: record.hid }}
-            mayEdit={mayEdit}
-          />
-          {/* 0.9.20: its links into external systems, as a carrier's portal (P-341). */}
-          <InOtherSystems
-            key={`systems ${record.hid}`}
-            kind="circuits"
-            hid={record.hid}
-            whose={record.name}
-            mayEdit={open}
-          />
-          {open && (
-            <CircuitDetails
-              key={`details ${record.hid}`}
-              circuit={record}
-              onSaved={() => changed(saved("Circuit"))}
-              onReload={circuit.reload}
-            />
-          )}
-          {mayEdit && (
-            <Retire
-              key={`status ${record.hid}`}
-              record={record}
-              what="circuit"
-              name={record.name}
-              retired={record.record_status === "retired"}
-              about="Lists and circuit costs leave out a retired circuit, unless asked to show it. Its segments, cost lines, devices and contacts stay on record, and its groups still list it."
-              // 0.9.18: by the dates of the side its cost counts at (P-320 (4)).
-              retiredAbout={retiredText(record)}
-              // A refusal to bring it back, of a place or a carrier network that is
-              // retired, is of the record as a whole.
-              labels={{ record_status: "" }}
-              retire={() =>
-                api.request("post", "/api/v1/circuits/{hid}/retire", {
-                  path: { hid: record.hid },
-                  body: { row_version: record.row_version },
-                })
-              }
-              bringBack={() =>
-                api.request("patch", "/api/v1/circuits/{hid}", {
-                  path: { hid: record.hid },
-                  body: { row_version: record.row_version, record_status: "active" },
-                })
-              }
-              onChanged={changed}
-              onReload={circuit.reload}
-            />
-          )}
+        </ItemForms>
+      ) : (
+        <>
+          <h1>Circuit</h1>
+          {said}
+          {circuit.loading && <UnderWay words={LOADING} />}
         </>
       )}
+    </>
+  );
+}
+
+interface CircuitPageProps {
+  circuit: Circuit;
+  /** The circuit as the page reads it. */
+  read: Loaded<Circuit>;
+  choices: readonly Choice[] | undefined;
+  /** What was refused and what was done, under the head of the page. */
+  said: ReactNode;
+  onChanged: (text: string) => void;
+}
+
+function CircuitPage({ circuit, read, choices, said, onChanged }: CircuitPageProps) {
+  const { user } = useAuth();
+  const { asked, open } = useForms();
+  const inventory = allows(user.role, "inventory");
+  const retired = circuit.record_status === "retired";
+  const mayEdit = inventory && !retired;
+  const parts = { circuit, mayEdit, onChanged, read };
+  const more: MoreChoice[] = [
+    ...(mayEdit
+      ? [
+          { label: "Add a cost line", act: () => open("cost") },
+          { label: "Connect devices", act: () => open("connect") },
+          { label: "Name a contact", act: () => open("contact") },
+          { label: "Retire", act: () => goToButton("retire") },
+        ]
+      : []),
+    ...(inventory && retired ? [{ label: "Bring back", act: () => goToButton("retire") }] : []),
+  ];
+
+  useAddressedPart((id) => {
+    const form = CIRCUIT_FORM_AT[id];
+    if (form && mayEdit) {
+      open(form);
+      return true;
+    }
+    const heading = openPart(id);
+    heading?.scrollIntoView({ block: "start" });
+    return heading !== null;
+  });
+
+  return (
+    <>
+      <CircuitHead circuit={circuit} choices={choices} mayEdit={mayEdit} more={more} />
+      {said}
+      <CircuitBand circuit={circuit} choices={choices} />
+      <CircuitFigures circuit={circuit} />
+      {mayEdit && asked.details && (
+        <CircuitDetails
+          circuit={circuit}
+          onSaved={() => onChanged(saved("Circuit"))}
+          onReload={read.reload}
+        />
+      )}
+      <CircuitContacts
+        circuit={circuit}
+        choices={choices}
+        mayEdit={mayEdit}
+        onChanged={onChanged}
+        onReload={read.reload}
+      />
+      <PartLines>
+        <CircuitDevices {...parts} />
+        <CircuitSegments {...parts} choices={choices} />
+        <CircuitCosts {...parts} />
+        <CircuitGroupsOf circuit={circuit} />
+        {/* 0.9.0: its own references, as a letter of authorization (P-158). */}
+        <References holder={{ kind: "circuit", hid: circuit.hid }} mayEdit={inventory} />
+        {/* 0.9.20: its links into external systems, as a carrier's portal (P-341). */}
+        <InOtherSystems kind="circuits" hid={circuit.hid} whose={circuit.name} mayEdit={mayEdit} />
+        <CircuitSides circuit={circuit} />
+        <WhereItCounts
+          circuit={circuit}
+          mayEdit={mayEdit}
+          onChanged={onChanged}
+          onReload={read.reload}
+        />
+        {inventory && (
+          <Retire
+            record={circuit}
+            what="circuit"
+            name={circuit.name}
+            retired={retired}
+            about="Lists and circuit costs leave out a retired circuit, unless asked to show it. Its segments, cost lines, devices and contacts stay on record, and its groups still list it."
+            // 0.9.18: by the dates of the side its cost counts at (P-320 (4)).
+            retiredAbout={retiredText(circuit)}
+            // A refusal to bring it back, of a place or a carrier network that is
+            // retired, is of the record as a whole.
+            labels={{ record_status: "" }}
+            retire={() =>
+              api.request("post", "/api/v1/circuits/{hid}/retire", {
+                path: { hid: circuit.hid },
+                body: { row_version: circuit.row_version },
+              })
+            }
+            bringBack={() =>
+              api.request("patch", "/api/v1/circuits/{hid}", {
+                path: { hid: circuit.hid },
+                body: { row_version: circuit.row_version, record_status: "active" },
+              })
+            }
+            onChanged={onChanged}
+            onReload={read.reload}
+          />
+        )}
+        <CircuitFacts circuit={circuit} choices={choices} />
+        {/* Last, as it grows with each change, and would push what stands beneath it. */}
+        <History of="circuit" hid={circuit.hid} version={circuit.row_version}>
+          <p className="hint">
+            The changes of the circuit itself. Its segments, cost lines, devices and contacts are
+            records of their own, whose changes are in <Link to="/audit">Audit</Link>.
+          </p>
+        </History>
+      </PartLines>
     </>
   );
 }
@@ -624,8 +674,7 @@ function CircuitDetails({ circuit, onSaved, onReload }: CircuitDetailsProps) {
       }
     : undefined;
   return (
-    <section aria-labelledby="details">
-      <h2 id="details">Details</h2>
+    <OpenedForm name="details" id="details" title="Details" level={2} ready={ready}>
       <Problem error={error} />
       {!ready && <UnderWay words={LOADING} />}
       {ready && (
@@ -640,6 +689,6 @@ function CircuitDetails({ circuit, onSaved, onReload }: CircuitDetailsProps) {
           onReload={onReload}
         />
       )}
-    </section>
+    </OpenedForm>
   );
 }
