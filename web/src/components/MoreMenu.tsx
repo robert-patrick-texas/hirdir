@@ -46,20 +46,30 @@ export function MoreMenu({
     [],
   );
 
+  const close = useCallback(() => {
+    setOpen(false);
+    button.current?.focus();
+  }, []);
+
   // A press anywhere else closes the menu, and the keyboard goes where the press puts it.
+  // Escape closes it wherever the keyboard is, as after a press on the title of a group.
   useEffect(() => {
     if (!open) return;
     const pressed = (event: PointerEvent) => {
       if (!within(event.target)) setOpen(false);
     };
+    const escaped = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      close();
+      event.preventDefault();
+    };
     document.addEventListener("pointerdown", pressed);
-    return () => document.removeEventListener("pointerdown", pressed);
-  }, [open, within]);
-
-  function close() {
-    setOpen(false);
-    button.current?.focus();
-  }
+    document.addEventListener("keydown", escaped);
+    return () => {
+      document.removeEventListener("pointerdown", pressed);
+      document.removeEventListener("keydown", escaped);
+    };
+  }, [open, within, close]);
 
   function onKeyDown(event: KeyboardEvent) {
     const links = [...(panel.current?.querySelectorAll("a") ?? [])];
@@ -73,11 +83,6 @@ export function MoreMenu({
       );
     };
     let to: number;
-    if (event.key === "Escape" && open) {
-      close();
-      event.preventDefault();
-      return;
-    }
     if (at < 0) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       flushSync(() => setOpen(true));

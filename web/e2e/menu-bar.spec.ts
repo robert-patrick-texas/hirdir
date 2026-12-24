@@ -364,6 +364,21 @@ test("P-398: the menu under More works by the keyboard", async ({ page, account 
   await expect(link("Addresses")).toBeFocused();
 });
 
+test("P-398: Escape closes the menu after a press on the title of a group, which takes the keyboard", async ({
+  page,
+  account,
+}) => {
+  await signIn(page, account);
+  await more(page).click();
+  const groups = menuBar(page).getByRole("link", { name: "Groups", exact: true });
+  await menuBar(page).getByText("Records", { exact: true }).click();
+  await expect(groups).toBeVisible();
+  await expect(more(page)).not.toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(groups).toHaveCount(0);
+  await expect(more(page)).toBeFocused();
+});
+
 test("P-398: a person with View-only has every page, and one with Inventory", async ({
   browser,
   playwright,
