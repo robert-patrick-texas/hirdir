@@ -20,6 +20,10 @@ export function MoreMenu({ choices, of }: { choices: readonly MoreChoice[]; of: 
 
   useEffect(() => {
     if (!open) return;
+    // Where the menu would pass the left side of a narrow window, it opens to the right.
+    if ((menu.current?.getBoundingClientRect().left ?? 0) < 0) {
+      menu.current?.classList.add("t-menu-from-left");
+    }
     menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !box.current?.contains(event.target)) setOpen(false);

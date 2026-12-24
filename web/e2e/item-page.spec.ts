@@ -280,6 +280,13 @@ test("The forms open from Edit, Change, More and their buttons, and Close gives 
     await expect(focused).toBeFocused();
     await expect(focused).toBeInViewport();
   }
+  // In a narrow window the menu is within it, on whichever side of More there is room.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await more.click();
+  for (const choice of await menu.getByRole("menuitem").all()) {
+    await expect(choice).toBeInViewport({ ratio: 1 });
+  }
+  await noSidewaysScroll(page);
   await expectClean(page, seen);
 });
 
