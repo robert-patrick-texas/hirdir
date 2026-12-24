@@ -264,6 +264,11 @@ test("P-398: More holds the other pages in groups, says which of them is on show
     ["System", "Admin", "About"],
   ]);
 
+  // A screen reader hears each list by the name of its group.
+  for (const name of ["Records", "Buying", "Tools", "System"]) {
+    await expect(menuBar(page).getByRole("list", { name, exact: true })).toBeVisible();
+  }
+
   // The button closes what it opened, and so does a press anywhere else.
   const groups = menuBar(page).getByRole("link", { name: "Groups", exact: true });
   await expect(groups).toBeVisible();

@@ -57,7 +57,9 @@ async function send(page: Page, file: ReturnType<typeof contacts>) {
   await page.goto("./import");
   await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
   await page.getByLabel("File", { exact: true }).setInputFiles(file);
-  await expect(page.getByLabel("Records", { exact: true })).toHaveValue("contacts");
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue(
+    "contacts",
+  );
   const previewed = answer(page, "POST", "/imports/preview");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   const answered = await previewed;

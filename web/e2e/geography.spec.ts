@@ -444,7 +444,9 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
   // lists of countries and states of 0.9.18, first, and the IDs in external systems of
   // 0.9.20, last, are among what a file may hold, in the order they are loaded.
   await page.goto("./import");
-  await expect(page.getByLabel("Records").locator("option")).toHaveText([
+  await expect(
+    page.getByRole("combobox", { name: "Records", exact: true }).locator("option"),
+  ).toHaveText([
     "As the file says",
     "Countries",
     "States",

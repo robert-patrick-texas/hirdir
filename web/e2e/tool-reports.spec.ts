@@ -121,7 +121,9 @@ async function preview(page: Page, report: Report): Promise<Locator> {
     mimeType: "text/csv",
     buffer: csvOf(report.rows),
   });
-  await expect(page.getByLabel("Records")).toHaveValue(report.records);
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue(
+    report.records,
+  );
   if (report.mode) await page.getByLabel("Mode").selectOption({ label: report.mode });
   if (report.from) await page.getByLabel("Read from").selectOption({ label: report.from });
   if (report.complete) {
@@ -240,7 +242,9 @@ test("a file of device groups that a tool reports registers them, and one that i
   await signIn(page, account);
   // Not offered for a kind of record no tool reports.
   await page.goto("./import");
-  await page.getByLabel("Records").selectOption({ label: "Members of device groups" });
+  await page
+    .getByRole("combobox", { name: "Records", exact: true })
+    .selectOption({ label: "Members of device groups" });
   await expect(page.getByLabel("Read from")).toHaveCount(0);
 
   await preview(page, {

@@ -146,8 +146,11 @@ export function MoreMenu({
       <ul className="more-pages t-popup" id={id} ref={panel} hidden={!open}>
         {groups.map(({ title, pages }) => (
           <li key={title}>
-            <span className="t-menu-title">{title}</span>
-            <ul>
+            {/* A screen reader hears it as the name of the list. */}
+            <span className="t-menu-title" aria-hidden="true">
+              {title}
+            </span>
+            <ul aria-label={title}>
               {pages.map((page) => (
                 <li key={page.to}>
                   <NavLink

@@ -63,7 +63,9 @@ async function send(page: Page, file: ReturnType<typeof contacts>): Promise<Job>
   await page.goto("./import");
   await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
   await page.getByLabel("File", { exact: true }).setInputFiles(file);
-  await expect(page.getByLabel("Records", { exact: true })).toHaveValue("contacts");
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue(
+    "contacts",
+  );
   const previewed = answer(page, "POST", "/imports/preview");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   const answered = await previewed;
@@ -206,7 +208,9 @@ test("a tool's file names its first unmatched rows, and then those further on th
       mimeType: "text/csv",
       buffer: Buffer.from(`${rows.join("\n")}\n`, "utf8"),
     });
-    await expect(page.getByLabel("Records")).toHaveValue("device_groups");
+    await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue(
+      "device_groups",
+    );
     await page.getByLabel("Mode").selectOption({ label: "Update only" });
     await page.getByLabel("Read from").selectOption({ label: systemName });
     await page.getByRole("button", { name: "Preview", exact: true }).click();
@@ -255,7 +259,9 @@ test("Reading the file… is heard: its region is on the page, empty, before the
       `name,email\nImport Waiting ${suffix} Reading,iw-${suffix}-reading@example.org\n`,
     ),
   });
-  await expect(page.getByLabel("Records", { exact: true })).toHaveValue("contacts");
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue(
+    "contacts",
+  );
   const letGo = await hold(page, "POST", "**/api/v1/imports/preview**");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   const reading = page.getByText("Reading the file…", { exact: true });

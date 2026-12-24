@@ -396,7 +396,7 @@ async function importReport(page: Page, file: string, names: string[], complete:
       ...names.map((name) => [vendorName, vmPid, name, `vm-${name}`]),
     ]),
   });
-  await expect(page.getByLabel("Records")).toHaveValue("items");
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue("items");
   // The box shows once a system is chosen, unticked.
   await expect(page.getByLabel("This file is everything it reports")).toHaveCount(0);
   await page.getByLabel("Read from").selectOption({ label: system });

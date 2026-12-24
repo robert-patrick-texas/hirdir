@@ -101,7 +101,7 @@ export async function importFile(
     buffer: csv(header, rows),
   });
   // The name of the file suggested what it holds, the new kinds of record among them.
-  await expect(page.getByLabel("Records")).toHaveValue(entity);
+  await expect(page.getByRole("combobox", { name: "Records", exact: true })).toHaveValue(entity);
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   const job = page.getByTestId("import-job");
   await expect(job).toHaveAttribute("data-status", "previewed", waiting);
