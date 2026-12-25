@@ -4,6 +4,7 @@ import { api, type Schemas } from "../api";
 import type { ApiError } from "../api/client";
 import { useAuth } from "../auth";
 import { useArrange } from "../components/Arrange";
+import { Unsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { CheckField, SelectField, TextField } from "../components/Field";
 import { Notice, Problem } from "../components/Problem";
@@ -383,6 +384,7 @@ function ChoiceRow(props: ChoiceRowProps) {
             <button type="button" onClick={close}>
               Cancel
             </button>
+            <Unsaved holds={dirty} saving={action.busy} />
           </>
         ) : (
           <button
@@ -460,6 +462,7 @@ function NewChoice({ list, after, onCreated }: NewChoiceProps) {
           <button type="submit" className="t-primary" disabled={action.busy || value.trim() === ""}>
             Add value
           </button>
+          <Unsaved holds={value !== "" || label !== ""} saving={action.busy} />
         </p>
       </form>
     </section>

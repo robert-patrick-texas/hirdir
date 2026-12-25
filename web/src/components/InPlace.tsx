@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -88,13 +89,22 @@ function useInPlace({ value, record, save, reload }: InPlaceProps) {
   // Set where Enter, Escape or Undo closes the box, or takes a button away: the value takes
   // the keyboard. Whoever leaves the box has it elsewhere.
   const [landed, setLanded] = useState({ count: 0 });
+  // Who waits for the change that was under way: until it is refused, or the record read again.
+  const waiters = useRef<Array<() => void>>([]);
+  function told() {
+    for (const tell of waiters.current.splice(0)) tell();
+  }
+  const heard = useEffectEvent(told);
   useEffect(
     () =>
       hearChanges((what) => {
         if (what === "sent") setSaid(null);
+        if (what === "refused") heard();
       }),
     [],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told at each newer version.
+  useEffect(() => told, [version]);
   useEffect(() => {
     if (landed.count > 0 && keyboardLost()) button.current?.focus({ preventScroll: true });
   }, [landed]);
@@ -144,7 +154,24 @@ function useInPlace({ value, record, save, reload }: InPlaceProps) {
   const store = (next: string, left = false) => once(sent(next, version, left, false));
   const putBack = ({ value, version }: Undo) => once(sent(value, version, false, true));
 
-  return { stored, ahead, open, setOpen, said, action, button, close, store, putBack, out, unsent };
+  /** Wait for the change that kept this one from being sent. */
+  const other = () => new Promise<void>((tell) => waiters.current.push(tell));
+
+  return {
+    stored,
+    ahead,
+    open,
+    setOpen,
+    said,
+    action,
+    button,
+    close,
+    store,
+    putBack,
+    out,
+    unsent,
+    other,
+  };
 }
 
 /** What Undo sends: the value that was there, at the version that the save was answered with. */
@@ -154,6 +181,23 @@ interface Undo {
 }
 
 type InPlace = ReturnType<typeof useInPlace>;
+
+/**
+ * Save the box as its page goes. A value that was not sent, as another change was under way, is
+ * sent once that is done: nobody has refused it.
+ */
+function useSettled(at: InPlace, save: () => Promise<boolean>): () => Promise<boolean> {
+  const latest = useRef(save);
+  useEffect(() => {
+    latest.current = save;
+  });
+  return async () => {
+    if (await latest.current()) return true;
+    if (!at.unsent.current) return false;
+    await at.other();
+    return latest.current();
+  };
+}
 
 /**
  * Hear that the box is left: not where the keyboard stays in it, or goes to a button that
@@ -414,9 +458,14 @@ export function TextInPlace(props: TextInPlaceProps) {
     return true;
   }
   const left = useLeft(() => void send(true));
+  const settle = useSettled(at, () => send(true));
   useAskedFirst(
     asked(at),
-    { name: label, settle: () => send(true), unsaved: () => at.open && typed.trim() !== stored },
+    {
+      name: () => label,
+      settle,
+      unsaved: () => at.open && typed.trim() !== stored,
+    },
     () => intoView(box.current ?? at.button.current),
   );
 
@@ -632,9 +681,14 @@ export function ListInPlace(props: ListInPlaceProps) {
     return leaving.current;
   }
   const left = useLeft(() => void leaveOnce());
+  const settle = useSettled(at, leaveOnce);
   useAskedFirst(
     asked(at),
-    { name: label, settle: leaveOnce, unsaved: () => at.open && (touched || marked !== null) },
+    {
+      name: () => label,
+      settle,
+      unsaved: () => at.open && (touched || marked !== null),
+    },
     () => {
       intoView(box.current ?? at.button.current);
       setListed(false);

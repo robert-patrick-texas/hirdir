@@ -64,6 +64,7 @@ import { useSorting } from "../lib/useSorting";
 import { LOADING, retireWhat, saved, WHOLE_NUMBER } from "../lib/words";
 import { useArrange } from "./Arrange";
 import { CircuitsHere } from "./CircuitConnections";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckField, SelectField, TextField } from "./Field";
 import { InOtherSystems } from "./InOtherSystems";
@@ -1016,6 +1017,7 @@ function Assign(props: {
           <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             {none ? "Say there is none" : "Assign contact"}
           </button>
+          <Unsaved holds={contact !== "" || typed !== "" || none} saving={action.busy} />
         </p>
       </form>
     </section>
@@ -1142,6 +1144,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
           <button type="submit" className="t-primary" disabled={action.busy || wanted === now}>
             Move {levelLabel(level).toLowerCase()}
           </button>
+          <Unsaved holds={wanted !== now} saving={action.busy} />
         </p>
       </form>
     </section>

@@ -118,16 +118,19 @@ export function useAskedFirst(asked: boolean, box: Box, stayed: () => void): voi
   const settle = useEffectEvent(box.settle);
   const unsaved = useEffectEvent(box.unsaved);
   const stays = useEffectEvent(stayed);
-  const { name, form } = box;
+  const name = useEffectEvent(box.name);
+  const { form } = box;
+  const where = useEffectEvent(() => form?.() ?? null);
+  const isForm = form !== undefined;
   useEffect(() => {
     if (!asked) return;
     return askFirst({
-      name,
-      ...(form === undefined ? {} : { form }),
+      name: () => name(),
+      ...(isForm ? { form: () => where() } : {}),
       settle: () => settle(),
       unsaved: () => unsaved(),
     });
-  }, [asked, name, form]);
+  }, [asked, isForm]);
   const held = useSyncExternalStore(waiting.subscribe, waiting.get, waiting.get);
   const here = asked && held?.stayed === true;
   useEffect(() => {

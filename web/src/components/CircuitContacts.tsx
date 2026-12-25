@@ -32,7 +32,7 @@ import { useSorting } from "../lib/useSorting";
 import { NO_CONTACT_CHOSEN, removeFrom, WHOLE_NUMBER } from "../lib/words";
 import { type OrderedList, useArrange } from "./Arrange";
 import { Dash } from "./CircuitParts";
-import { CloseButton, useUnsaved } from "./Closing";
+import { CloseButton, Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { SelectField, TextField } from "./Field";
@@ -381,11 +381,6 @@ function NameCircuitContact(props: {
     setPriority("");
   }
 
-  useUnsaved(
-    contact !== "" || priority.trim() !== "" || side !== kept.side || role !== kept.role,
-    action.busy,
-  );
-
   return (
     <form onSubmit={submit} className="stack" noValidate>
       <Problem error={action.error} shown={known} />
@@ -452,6 +447,12 @@ function NameCircuitContact(props: {
           Name the contact
         </button>
         <CloseButton />
+        <Unsaved
+          holds={
+            contact !== "" || priority.trim() !== "" || side !== kept.side || role !== kept.role
+          }
+          saving={action.busy}
+        />
       </p>
     </form>
   );
@@ -684,6 +685,7 @@ function NameVendorContact(props: {
           <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             Name the contact
           </button>
+          <Unsaved holds={contact !== "" || priority.trim() !== ""} saving={action.busy} />
         </p>
       </form>
     </section>

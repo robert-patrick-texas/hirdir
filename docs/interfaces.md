@@ -6182,8 +6182,17 @@ not saved there is one question, which names them all. Where a field only
 looks for something, and the person follows a link that it found, nothing is asked. While the save
 of the form is out, the page waits for its answer, as it does for a box: stored, the next page
 opens, and refused, the page asks. A value that was not sent, as another change was under way, is
-sent as its box is left again. Where the session ends, the sign-in page comes at once, and what
-was not saved is lost.
+sent as its box is left again, and the way to another page waits for both. Where the session ends,
+the sign-in page comes at once, and what was not saved is lost.
+
+0.9.35: the forms that stand on their page, and those that make a record, are behind the gate too
+(P-406): New item, the details of a vendor, Assign a contact, the renewal of a contract. They ask
+the same question. They have no Close: Cancel, where a form has it, drops what was typed at once. A form with nothing typed, or with what was typed put back, asks nothing.
+The form of a record that was just made is not asked about as the page of that record opens, and
+no form of a record that was just deleted is. Not behind the gate are what only looks for
+something or shows it another way, as a filter, a search, a report's settings and Try; the sign-in
+page and the boxes of an access code; a file chosen for an import or as a new edition; and
+the choices that a press sends at once.
 
 0.9.27: the buttons that one action serves for every row of a table take the version of
 the row pressed too (P-386 (2)). They are Make primary of an address, Return to its default

@@ -15,6 +15,7 @@ import { useRules, useSystemsOf } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
 import { MEMBER_FIELDS, madeStackText, makeStackText, refusedRows } from "../lib/stacks";
 import { goingOn } from "../lib/systems";
+import { Unsaved } from "./Closing";
 import { TextField } from "./Field";
 import { MemberPicker } from "./MemberPicker";
 import { Problem } from "./Problem";
@@ -41,7 +42,8 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
   const systems = useSystemsOf("items", item.hid);
   const { goes, stays } = goingOn(systems.data);
   const name = itemName(item);
-  const [stackName, setStackName] = useState(item.name || item.hostname || "");
+  const own = item.name || item.hostname || "";
+  const [stackName, setStackName] = useState(own);
   const [pending, setPending] = useState<PendingMember[]>([]);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<ReadonlyArray<{ item_hid: string }>>([]);
@@ -138,6 +140,11 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={stackName !== own || pending.length > 0}
+            saving={action.busy}
+            done={action.done}
+          />
         </p>
       </form>
     </section>

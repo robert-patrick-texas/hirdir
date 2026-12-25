@@ -13,6 +13,7 @@ import { useAuth } from "../auth";
 import { Addresses, ManagementAddresses } from "../components/Addresses";
 import { BringBackElsewhere, refusedForItsPlace } from "../components/BringBack";
 import { ConnectedCircuits } from "../components/CircuitConnections";
+import { Unsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import {
   FromAbove,
@@ -116,6 +117,7 @@ import {
   type FormValues,
   formOf,
   type Option,
+  touched,
 } from "../lib/patch";
 import { pickLabel } from "../lib/pick";
 import { nameOf, placePath } from "../lib/places";
@@ -841,6 +843,7 @@ function NewGroup({ onCancel, onCreated }: NewGroupProps) {
     type: "stack",
     record_status: "active",
   }));
+  const [first] = useState(values);
   const type = typeof values.type === "string" ? values.type : "stack";
   const specs = useMemo(() => groupSpecs(lists, null, type), [lists, type]);
   const [pending, setPending] = useState<PendingMember[]>([]);
@@ -949,6 +952,11 @@ function NewGroup({ onCancel, onCreated }: NewGroupProps) {
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={touched(specs, first, values).length > 0 || pending.length > 0}
+            saving={action.busy}
+            done={action.done}
+          />
         </p>
       </form>
     </section>
@@ -1955,6 +1963,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
               Clear master seen
             </button>
           )}
+          <Unsaved holds={chosen !== stored} saving={action.busy} />
         </p>
       </form>
     </section>
@@ -2085,6 +2094,7 @@ function AddMembers({ group, current, taken, onCancel, onAdded }: AddMembersProp
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved holds={pending.length > 0 || joined !== ""} saving={action.busy} />
         </p>
       </form>
     </section>
@@ -2217,6 +2227,7 @@ function EndMembership({
           <button type="button" onClick={onClose} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved holds={day !== today() || item !== null} saving={action.busy} />
         </p>
       </form>
     </section>

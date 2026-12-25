@@ -14,6 +14,7 @@ import { useSystemsOf } from "../lib/lists";
 import { withNote } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { linked, RECORD_TYPE, type RecordSystem, type SystemsOf, systemPath } from "../lib/systems";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { TextField } from "./Field";
 import { Part, unreadText } from "./Part";
@@ -354,6 +355,7 @@ function ExternalIdForm(props: ExternalIdFormProps) {
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved holds={id !== (held?.external_id ?? "")} saving={action.busy} />
         </p>
       </form>
     </section>

@@ -44,6 +44,7 @@ import {
 import { useSorting } from "../lib/useSorting";
 import { removeFrom, saved } from "../lib/words";
 import { AskFirst } from "./AskFirst";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckGroupField, SelectField, TextField } from "./Field";
 import { LinkedSystems, SystemLinks } from "./InOtherSystems";
@@ -787,6 +788,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
               Remove only a registration made by mistake, such as with the wrong system. It is gone,
               and the audit trail keeps what it was. A true registration that has ended gets the
               status Removed instead, and stays on record.
+              <Unsaved holds={!unchanged} saving={action.busy} />
             </p>
           </ConfirmButton>
         </p>

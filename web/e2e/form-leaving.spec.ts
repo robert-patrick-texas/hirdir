@@ -6,6 +6,9 @@
 //   in the field that had it. Leave without saving goes where the person was going. With nothing
 //   unsaved nothing is asked. The browser asks in its own words before it loads the page again.
 //
+// 0.9.35: so for the forms that stand on their page from the start, and those that make a record
+// (P-406). What was just made or deleted is never asked about.
+//
 // The file keeps the rules of support.ts: an Admin of its own, and its mark in every name.
 
 import { expect, type Page } from "@playwright/test";
@@ -234,5 +237,199 @@ test("so do the small forms of an item and of a circuit, one question for two fo
   await expect(dialog).toContainText("What is typed or chosen in Add a cost line, and");
   await leave.click();
   await expect(page).toHaveURL(/\/vendors\//);
+  await expectClean(page, seen);
+});
+
+test("a new item typed is asked about, and one that is made is not, whatever its form still holds", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(90_000);
+  const { seen, settled } = await open(page, account);
+  const { dialog, stay } = question(page);
+  const away = page.getByRole("link", { name: "Home", exact: true }).first();
+  await page.goto("./items");
+  await settled();
+  const form = page.getByRole("region", { name: "New item", exact: true });
+  const name = form.getByLabel("Name", { exact: true });
+  const LIST = /\/items(\?.*)?$/;
+  await page.getByRole("button", { name: "New item", exact: true }).click();
+
+  // Typed, it is asked about: Cancel puts the keyboard back.
+  await name.fill(`${id}-one`);
+  await away.click();
+  await expect(dialog).toContainText("What is typed or chosen in New item, and not saved");
+  await stay.click();
+  await expect(page).toHaveURL(LIST);
+  await expect(name).toBeFocused();
+
+  // Put back, nothing is asked.
+  await name.fill("");
+  await away.click();
+  await expect(page).not.toHaveURL(LIST);
+  await expect(dialog).toHaveCount(0);
+
+  // Made by the second button, what the next one shares is nothing typed.
+  await page.goto("./items");
+  await page.getByRole("button", { name: "New item", exact: true }).click();
+  await name.fill(`${id}-two`);
+  await form.getByLabel("Lifecycle state").selectOption({ index: 1 });
+  await form.getByRole("button", { name: "Create and add another like it" }).click();
+  await expect(form.getByTestId("enter-as-another")).toBeVisible();
+  await expect(name).toHaveValue("");
+  await expect(form.getByLabel("Lifecycle state")).not.toHaveValue("");
+  await name.fill(`${id}-next`);
+  await away.click();
+  await expect(dialog).toContainText("chosen in New item, and");
+  await stay.click();
+  await name.fill("");
+  await away.click();
+  await expect(page).not.toHaveURL(LIST);
+  await expect(dialog).toHaveCount(0);
+
+  // Made by the first, the page of the item opens, also with words left in a search.
+  await page.goto("./items");
+  await page.getByRole("button", { name: "New item", exact: true }).click();
+  await name.fill(`${id}-three`);
+  await form.locator('input[type="search"]').first().fill("left");
+  const making = await hold(page, "POST", ofPath("/items"));
+  await form.getByRole("button", { name: "Create item", exact: true }).click();
+  await expect.poll(making.asked).toBe(1);
+  making();
+  await expect(page.getByRole("heading", { level: 1, name: `${id}-three` })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
+});
+
+test("the forms that stand on a page ask one question, wait for a save, and are lost with the session", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  const name = `Example Vendor ${id}`;
+  const { hid } = await make(request, headers, "/vendors", { name });
+  const path = `/vendors/${hid}`;
+  const { seen, settled } = await open(page, account);
+  const { dialog, stay, leave } = question(page);
+  const HERE = new RegExp(`${path}$`);
+  const away = page.getByRole("link", { name: "Home", exact: true }).first();
+  // With nothing typed, nothing is asked.
+  await page.goto(`.${path}`);
+  await settled();
+  await away.click();
+  await expect(page).not.toHaveURL(HERE);
+  await page.evaluate(() => window.history.back());
+  await expect(page).toHaveURL(HERE);
+  await settled();
+  const details = page.getByRole("region", { name: "Details", exact: true });
+  const contact = page.getByRole("region", { name: "Name a contact", exact: true });
+  const notes = details.getByLabel("Notes", { exact: true });
+  const priority = contact.getByLabel("Priority");
+
+  // Two forms, one question. Forward, Sign out and the browser ask too.
+  await priority.fill("2");
+  await notes.fill("Mine");
+  await away.click();
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog).toContainText(
+    /chosen in (Details and Name a contact|Name a contact and Details), and/,
+  );
+  await stay.click();
+  await expect(notes).toBeFocused();
+  await priority.fill("");
+  await page.evaluate(() => window.history.forward());
+  await expect(dialog).toContainText("chosen in Details, and");
+  await expect(page).toHaveURL(HERE);
+  await stay.click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(dialog).toBeVisible();
+  await stay.click();
+  let asked = "";
+  page.once("dialog", (one) => {
+    asked = one.type();
+    void one.dismiss();
+  });
+  await page.evaluate(() => window.location.reload());
+  await expect.poll(() => asked).toBe("beforeunload");
+
+  // A save that is out is waited for: refused, the page asks, and stored, the next page opens.
+  await change(request, headers, "patch", path, { review_status: "unreviewed" });
+  let saving = await hold(page, "PATCH", ofPath(path));
+  const save = details.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect.poll(saving.asked).toBe(1);
+  await away.click();
+  await expect(details.getByTestId("page-waits")).toHaveText("Saving…");
+  await expect(dialog).toHaveCount(0);
+  saving();
+  await expect(dialog).toBeVisible();
+  await stay.click();
+  await page.unrouteAll({ behavior: "wait" });
+  await details.getByRole("button", { name: "Reload" }).click();
+  await settled();
+  await notes.fill("Mine, again");
+  saving = await hold(page, "PATCH", ofPath(path));
+  await save.click();
+  await expect.poll(saving.asked).toBe(1);
+  await away.click();
+  saving();
+  await expect(page).not.toHaveURL(HERE);
+  await expect(dialog).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
+  expect((await read<{ notes: string }>(request, headers, path)).notes).toBe("Mine, again");
+
+  // Leave without saving goes.
+  await page.goto(`.${path}`);
+  await notes.fill("Thrown away");
+  await away.click();
+  await leave.click();
+  await expect(page).not.toHaveURL(HERE);
+
+  // The session ended elsewhere: the sign-in page comes at once.
+  await page.goto(`.${path}`);
+  await settled();
+  await notes.fill("Lost");
+  const ended = await request.post("./api/v1/auth/sign-out-everywhere", { headers });
+  expect(ended.ok()).toBe(true);
+  await save.click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expectClean(page, seen, ["409 PATCH", "401 PATCH"]);
+});
+
+test("a group that is made, and one that is deleted, are not asked about", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { hid } = await make(request, headers, "/user-groups", { name: `Team ${id}` });
+  const { seen, settled } = await open(page, account);
+  const { dialog } = question(page);
+  await page.goto("./groups");
+  await settled();
+  await page.getByRole("button", { name: "New group", exact: true }).click();
+  const form = page.getByRole("region", { name: "New group", exact: true });
+  await form.getByLabel(/^Name/).fill(`Stack ${id}`);
+  await form.getByRole("button", { name: "Create group", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Stack ${id}` })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  await page.goto(`./admin/groups/${hid}`);
+  await settled();
+  await page
+    .getByRole("region", { name: "Name and description" })
+    .getByLabel("Description")
+    .fill("Typed for nothing");
+  await page.getByRole("button", { name: /^Delete/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Delete/ })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/groups$/);
+  await expect(dialog).toHaveCount(0);
   await expectClean(page, seen);
 });

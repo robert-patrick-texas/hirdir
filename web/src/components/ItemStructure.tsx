@@ -22,6 +22,7 @@ import { CHILDREN_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
 import { useSorting } from "../lib/useSorting";
 import { LOADING, saved } from "../lib/words";
+import { Unsaved } from "./Closing";
 import { TextField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
 import { NewItem } from "./NewItem";
@@ -217,6 +218,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
               >
                 Cancel
               </button>
+              <Unsaved holds={chosen !== null || positionChanged} saving={action.busy} />
             </p>
           </form>
         </section>
@@ -605,6 +607,7 @@ function ReplacementLine({ item, entry, choices, mayRemove, onRemoved }: Replace
             >
               Cancel
             </button>
+            <Unsaved holds={reason.trim() !== ""} saving={action.busy} />
           </p>
         </form>
       )}

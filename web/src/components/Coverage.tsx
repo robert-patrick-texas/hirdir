@@ -49,6 +49,7 @@ import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
 import { LOADING } from "../lib/words";
 import { BeforeRefusal } from "./BeforeRefusal";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContractField } from "./ContractField";
 import { TextField } from "./Field";
@@ -806,6 +807,10 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
           <button type="button" onClick={onClose} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={[contract, starts, ends].some((one) => one !== "")}
+            saving={action.busy}
+          />
         </p>
       </form>
     </section>
@@ -1515,6 +1520,10 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={pending.length > 0 || starts !== "" || ends !== ""}
+            saving={action.busy}
+          />
         </p>
       </form>
     </section>

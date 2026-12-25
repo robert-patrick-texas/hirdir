@@ -17,6 +17,7 @@ import type { CapacityRecord } from "../lib/trend";
 import { useServerSort } from "../lib/useServerSort";
 import { LOADING, saved } from "../lib/words";
 import { NO_WEEK, TrendGraph } from "./CapacityTrend";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { TextAreaField, TextField } from "./Field";
 import { Pager } from "./Pager";
@@ -114,6 +115,7 @@ function RecordNow({ onRecorded }: { onRecorded: (text: string) => void }) {
           <button type="submit" className="t-primary" disabled={action.busy}>
             Record the balance now
           </button>
+          <Unsaved holds={note.trim() !== ""} saving={action.busy} />
         </p>
       </div>
     </form>

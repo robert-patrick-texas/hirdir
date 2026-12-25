@@ -38,6 +38,7 @@ import { fieldErrors } from "../lib/problems";
 import { takers } from "../lib/systems";
 import { type Chosen, chosenCount, type GridView } from "../lib/transfer";
 import { POLL_MS, useJob } from "../lib/useJob";
+import { Unsaved } from "./Closing";
 import { CheckField, CheckGroupField, SelectField } from "./Field";
 import { FormFields } from "./FormFields";
 import { GoesOnTrying } from "./GoesOnTrying";
@@ -564,6 +565,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
             <button type="button" onClick={onClose} disabled={busy}>
               Cancel
             </button>
+            <Unsaved holds={!built.empty} saving={busy} />
           </p>
           <p className="hint">
             Serial number, asset tag, MAC address, name, hostname and FQDN tell one item from

@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { Addresses, ManagementAddresses } from "../components/Addresses";
 import { BringBackElsewhere, refusedForItsPlace } from "../components/BringBack";
 import { ConnectedCircuits } from "../components/CircuitConnections";
-import { CloseButton, useUnsaved } from "../components/Closing";
+import { CloseButton, Unsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { ItemCoverage } from "../components/Coverage";
 import { FromAbove, InheritedFrom, OwnerNote, PlaceNote } from "../components/Descent";
@@ -1212,7 +1212,6 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   const dispositions = dispositionsIn(rules, target, item.disposition);
   const known = ["to", "reason", "disposition", "expected_online", "force"];
   const refused = fieldErrors(action.error, known).shown;
-  useUnsaved(force || [to, reason, disposition, online].some((one) => one !== ""), action.busy);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1344,6 +1343,10 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
             Move
           </button>
           <CloseButton />
+          <Unsaved
+            holds={force || [to, reason, disposition, online].some((one) => one !== "")}
+            saving={action.busy}
+          />
         </p>
       </form>
     </>

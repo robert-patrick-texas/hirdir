@@ -55,7 +55,7 @@ import { fieldErrors } from "../lib/problems";
 import { dateValue, decimalValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
 import { saved } from "../lib/words";
-import { Closable, CloseButton, useUnsaved } from "./Closing";
+import { Closable, CloseButton, Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { SelectField, TextAreaField, TextField } from "./Field";
 import { TextInPlace } from "./InPlace";
@@ -1032,10 +1032,6 @@ function CostForm({ circuit, line, onDone, onReload, onRemoved }: CostFormProps)
     [notes, line?.notes],
     [vendor, line ? line.vendor_hid : kept],
   ];
-  useUnsaved(
-    typed.some(([now, was]) => now !== (was ?? "")),
-    action.busy,
-  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1197,6 +1193,7 @@ function CostForm({ circuit, line, onDone, onReload, onRemoved }: CostFormProps)
           {line ? "Save the line" : "Add the line"}
         </button>
         <CloseButton />
+        <Unsaved holds={typed.some(([now, was]) => now !== (was ?? ""))} saving={action.busy} />
       </p>
     </form>
   );
@@ -1220,7 +1217,6 @@ function EndLine(props: {
   const action = useAction(line.row_version, line.hid, onRemoved);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
   const [form, refusedNow] = useShownRefusal();
-  useUnsaved(day !== (line.ends_on ?? today()), action.busy);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1264,6 +1260,7 @@ function EndLine(props: {
           End the line
         </button>
         <CloseButton />
+        <Unsaved holds={day !== (line.ends_on ?? today())} saving={action.busy} />
       </p>
     </form>
   );
@@ -1558,7 +1555,6 @@ function ConnectDevices({
   const [side, setSide] = useState<Side>("a");
   const [pending, setPending] = useState<PendingDevice[]>([]);
   const action = useAction();
-  useUnsaved(pending.length > 0, action.busy);
   const taken = [...connectedHids(circuit.devices ?? []), ...pending.map((device) => device.hid)];
   const rows = useSorting(pending, {
     device: (device) => device.name,
@@ -1725,6 +1721,7 @@ function ConnectDevices({
                 : `Connect ${pending.length} devices`}
           </button>
           <CloseButton />
+          <Unsaved holds={pending.length > 0} saving={action.busy} />
         </p>
       </form>
     </>

@@ -17,6 +17,7 @@ import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
 import { NO_CONTACT_CHOSEN, WHOLE_NUMBER } from "../lib/words";
 import { useArrange } from "./Arrange";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { Dash } from "./ContractParts";
@@ -387,6 +388,7 @@ function NameContact(props: {
           <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             Name the contact
           </button>
+          <Unsaved holds={contact !== "" || typed !== ""} saving={action.busy} />
         </p>
       </form>
     </section>

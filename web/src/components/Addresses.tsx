@@ -24,6 +24,7 @@ import { fieldErrors } from "../lib/problems";
 import type { SortColumns } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
 import { LOADING, saved } from "../lib/words";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckField, SelectField, TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
@@ -483,6 +484,7 @@ function NewAddress({ holder, networks, primaries, onCancel, onCreated }: NewAdd
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved holds={address.trim() !== "" || network !== ""} saving={action.busy} />
         </p>
         <p className="hint">
           Make the network under <Link to="/networks">Networks</Link> first.

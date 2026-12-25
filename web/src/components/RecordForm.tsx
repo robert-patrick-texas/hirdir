@@ -35,7 +35,7 @@ import {
   withNote,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
-import { CloseButton, useUnsaved } from "./Closing";
+import { CloseButton, Unsaved } from "./Closing";
 import { FormFields } from "./FormFields";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
@@ -166,8 +166,6 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
   useHeldInView(form);
-  // Where the form can be closed: also while a save is out, which may yet be refused.
-  useUnsaved(holdsChange(built), saving !== null);
 
   // The page read the record again: what was typed since the form took it stays. 0.9.23:
   // one that comes while a save is under way waits for the answer, which says whether a
@@ -301,6 +299,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         </button>
         <CloseButton />
         {saving !== null && <UnderWay words="Saving…" inline />}
+        <Unsaved holds={holdsChange(built)} saving={saving !== null} />
       </p>
     </form>
   );
@@ -451,7 +450,7 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
   const { another } = props;
   const [values, setValues] = useState<FormValues>(() => ({ ...formOf(specs), ...start }));
   // What it began with, to tell what a person typed or chose since.
-  const [first] = useState(values);
+  const [first, setFirst] = useState(values);
   // How many were made by the second button: each puts the keyboard in its field.
   const [again, setAgain] = useState(0);
   const [found, setFound] = useState<Record<string, string>>({});
@@ -459,7 +458,6 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
   const sent = sentNames(specs);
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
-  useUnsaved(touched(specs, first, values).length > 0, action.busy);
   const headingId = `new-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const section = useRef<HTMLElement>(null);
 
@@ -500,7 +498,10 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
       const kept = Object.fromEntries(
         next.keep.filter((name) => name in values).map((name) => [name, values[name]]),
       ) as FormValues;
-      setValues({ ...formOf(specs), ...start, ...kept });
+      const following = { ...formOf(specs), ...start, ...kept };
+      setValues(following);
+      setFirst(following);
+      action.clear();
       setAgain((count) => count + 1);
       next.onCreated(result.value);
     }
@@ -542,6 +543,11 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
           ) : (
             <CloseButton />
           )}
+          <Unsaved
+            holds={touched(specs, first, values).length > 0}
+            saving={action.busy}
+            done={action.done}
+          />
         </p>
         {another && again > 0 && (
           <p className="hint" data-testid="enter-as-another">

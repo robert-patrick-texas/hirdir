@@ -22,6 +22,7 @@ import {
   sizeText,
 } from "../lib/references";
 import { removeFrom, saved as savedText } from "../lib/words";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { SelectField } from "./Field";
 import { Problem } from "./Problem";
@@ -375,6 +376,7 @@ function PutOn({ reference, level, onChanged, onRemoved }: PartProps) {
               ? "Put it on these records"
               : `Put it on ${plural(picked.length, "record")}`}
           </button>
+          <Unsaved holds={picked.length > 0} saving={action.busy} />
         </p>
       </form>
     </section>

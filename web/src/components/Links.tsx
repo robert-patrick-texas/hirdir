@@ -19,6 +19,7 @@ import {
   sameLinks,
 } from "../lib/links";
 import { fieldErrors } from "../lib/problems";
+import { Unsaved } from "./Closing";
 import { TextField } from "./Field";
 import { Problem } from "./Problem";
 
@@ -265,6 +266,7 @@ function LinksEditor({ links, record, save, onSaved, onCancel, onReload }: Links
         <button type="button" onClick={onCancel} disabled={action.busy}>
           Cancel
         </button>
+        <Unsaved holds={!unchanged} saving={action.busy} />
       </p>
     </form>
   );

@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useMatch, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
+import { Unsaved } from "../components/Closing";
 import { CheckField, SelectField, TextAreaField, TextField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
@@ -1359,6 +1360,10 @@ function Receive({
             <button type="button" onClick={onClose} disabled={action.busy}>
               Cancel
             </button>
+            <Unsaved
+              holds={[typed, count, location].some((one) => one !== "")}
+              saving={action.busy}
+            />
           </p>
         </form>
       )}

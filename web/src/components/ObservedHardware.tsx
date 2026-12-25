@@ -26,6 +26,7 @@ import {
 import { withNote } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
+import { Unsaved } from "./Closing";
 import { TextField } from "./Field";
 import { ReviewMark } from "./HostFacts";
 import { Part } from "./Part";
@@ -433,6 +434,14 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={[
+              [vendor, seen.vendor],
+              [pid, seen.pid],
+              [serial, seen.serial_number],
+            ].some(([now, was]) => now !== (was ?? ""))}
+            saving={action.busy}
+          />
         </p>
       </form>
     </section>

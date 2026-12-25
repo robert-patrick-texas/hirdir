@@ -47,6 +47,7 @@ import {
   withFirstKinds,
 } from "../lib/references";
 import { LOADING } from "../lib/words";
+import { Unsaved } from "./Closing";
 import { TextAreaField, TextField } from "./Field";
 import { Part, unreadText } from "./Part";
 import { PictureViewer } from "./PictureViewer";
@@ -633,6 +634,7 @@ function AddFiles(props: AddFilesProps) {
             <button type="submit" className="t-primary" disabled={busy || ready.length === 0}>
               {busy ? "Uploading…" : `Upload ${plural(ready.length, "file")}`}
             </button>
+            <Unsaved holds={ready.length > 0} saving={busy} />
           </p>
         )}
       </form>
@@ -759,6 +761,10 @@ function AddLink({ holder, choices, onAdded, level }: AddLinkProps) {
           >
             Cancel
           </button>
+          <Unsaved
+            holds={[title, kind, url, notes].some((one) => one !== "")}
+            saving={action.busy}
+          />
         </p>
       </form>
     </section>

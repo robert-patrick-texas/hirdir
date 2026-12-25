@@ -24,9 +24,10 @@ import {
 import { today } from "../lib/format";
 import { useAction } from "../lib/hooks";
 import { NOTICE } from "../lib/notice";
-import { buildPatch, type FormValue, type FormValues, formOf, read } from "../lib/patch";
+import { buildPatch, type FormValue, type FormValues, formOf, read, touched } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { amountText } from "../lib/summary";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { FormFields } from "./FormFields";
 import { Problem } from "./Problem";
@@ -284,6 +285,10 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
             >
               Cancel
             </button>
+            <Unsaved
+              holds={touched(RENEW_SPECS, start(), values).length > 0}
+              saving={action.busy}
+            />
           </p>
           {scope && <div data-testid="renew-follows">{scope}</div>}
         </form>
