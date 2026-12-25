@@ -67,9 +67,7 @@ describe("whole", () => {
       now.splice(from, 1);
       now.splice(to, 0, { hid: "NEW" });
     });
-    const items = await whole(read);
-    expect(items).toEqual(list);
-    expect(items).toHaveLength(EVERY + 5);
+    expect(await whole(read)).toEqual(list);
     expect(asked).toEqual([0, EVERY - 1, 0, EVERY - 1]);
   });
 
