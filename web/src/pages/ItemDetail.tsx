@@ -26,7 +26,13 @@ import {
   useAddressed,
   useForms,
 } from "../components/ItemForms";
-import { ItemLocation, ItemOperator, ItemOwner, ItemText } from "../components/ItemInPlace";
+import {
+  ItemLocation,
+  ItemOperator,
+  ItemOwner,
+  ItemText,
+  ItemWatch,
+} from "../components/ItemInPlace";
 import { Memberships, MinorItems, Place, Replacement } from "../components/ItemStructure";
 import { ItemTop } from "../components/ItemTop";
 import { LinkList } from "../components/Links";
@@ -201,7 +207,6 @@ export function ItemDetail() {
     item.reload();
   }
 
-  const record = item.data;
   const said = (
     <>
       <Problem error={item.error} />
@@ -210,23 +215,10 @@ export function ItemDetail() {
       <Created />
     </>
   );
-  if (!record) {
-    return (
-      <>
-        <p className="crumbs">
-          <Link to="/items">Items</Link>
-        </p>
-        <h1>Item</h1>
-        {said}
-        {item.loading && <UnderWay words={LOADING} />}
-      </>
-    );
-  }
   return (
     // Another item begins with its own parts closed, and its own forms.
-    <ItemForms key={record.hid}>
+    <ItemForms key={hid}>
       <ItemPage
-        item={record}
         read={item}
         choices={choices.data}
         rules={rules.data ?? []}
@@ -238,7 +230,6 @@ export function ItemDetail() {
 }
 
 interface ItemPageProps {
-  item: Item;
   /** The item as the page reads it. */
   read: Loaded<Item>;
   choices: readonly Choice[] | undefined;
@@ -248,17 +239,14 @@ interface ItemPageProps {
   onChanged: (text: string, parts?: SaidPart[]) => void;
 }
 
-function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps) {
-  const { user } = useAuth();
-  const { asked, open } = useForms();
-  const inventory = allows(user.role, "inventory");
-  const admin = allows(user.role, "admin");
-  const retired = item.record_status === "retired";
-  const mayEdit = inventory && !retired;
-  const states = useMemo(() => stateNames(rules), [rules]);
-  const onReload = read.reload;
+/**
+ * The page before the item is read and after it. What it says stands in one place of the page
+ * through both, so that a live region is there once, and is heard (P-411).
+ */
+function ItemPage({ read, choices, rules, said, onChanged }: ItemPageProps) {
+  const item = read.data;
   // The external systems that show on it: their links at the top, and what may watch it.
-  const systems = useSystemsOf("items", item.hid);
+  const systems = useSystemsOf("items", item?.hid ?? null);
   // 0.9.20: the form that replaces the item is opened from its own section, and from what
   // was seen of its hardware (P-336). 0.9.33: it stays while the item is read again, as every
   // form of the page does, and goes once the item is replaced (P-397).
@@ -269,11 +257,71 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
     setReplacing(true);
   }
 
+  return (
+    <>
+      {item ? (
+        <>
+          <ItemHead item={item} systems={systems} onReplace={replace} />
+          {/* 0.9.6: what a minor item is and where, under its heading (P-216). */}
+          <MinorLine item={item} choices={choices} />
+        </>
+      ) : (
+        <>
+          <p className="crumbs">
+            <Link to="/items">Items</Link>
+          </p>
+          <h1>Item</h1>
+        </>
+      )}
+      {said}
+      {item ? (
+        <ItemParts
+          item={item}
+          read={read}
+          systems={systems}
+          choices={choices}
+          rules={rules}
+          replacing={replacing}
+          setReplacing={setReplacing}
+          onReplace={replace}
+          onChanged={onChanged}
+        />
+      ) : (
+        read.loading && <UnderWay words={LOADING} />
+      )}
+    </>
+  );
+}
+
+/** What the person may do with the item. */
+function useMay(item: Item) {
+  const { user } = useAuth();
+  const inventory = allows(user.role, "inventory");
+  const retired = item.record_status === "retired";
+  return {
+    inventory,
+    admin: allows(user.role, "admin"),
+    retired,
+    mayEdit: inventory && !retired,
+  };
+}
+
+interface ItemHeadProps {
+  item: Item;
+  systems: ReturnType<typeof useSystemsOf>;
+  /** Open the form that replaces the item. */
+  onReplace: () => void;
+}
+
+/** The top of the page, with what can be done with the item. */
+function ItemHead({ item, systems, onReplace }: ItemHeadProps) {
+  const { open } = useForms();
+  const { inventory, admin, retired, mayEdit } = useMay(item);
   const more: MoreChoice[] = [
     ...(mayEdit
       ? [
           { label: "Move to another state", act: () => open("move") },
-          { label: "Replace", act: replace },
+          { label: "Replace", act: onReplace },
           { label: "Retire", act: () => goToButton("retire") },
         ]
       : []),
@@ -281,14 +329,27 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
     ...(admin ? [{ label: "Delete", act: () => goToButton("delete-record") }] : []),
   ];
 
+  return <ItemTop item={item} systems={systems} mayEdit={mayEdit} more={more} />;
+}
+
+interface ItemPartsProps extends ItemHeadProps, Omit<ItemPageProps, "said"> {
+  replacing: boolean;
+  setReplacing: (open: boolean) => void;
+}
+
+/** What stands under the head of the page and what the page says. */
+function ItemParts(props: ItemPartsProps) {
+  const { item, read, systems, choices, rules, onChanged } = props;
+  const { replacing, setReplacing, onReplace } = props;
+  const { asked } = useForms();
+  const { inventory, admin, mayEdit } = useMay(item);
+  const states = useMemo(() => stateNames(rules), [rules]);
+  const onReload = read.reload;
+
   useAddressed(FORM_AT, mayEdit);
 
   return (
     <>
-      <ItemTop item={item} systems={systems} mayEdit={mayEdit} more={more} />
-      {/* 0.9.6: what a minor item is and where, under its heading (P-216). */}
-      <MinorLine item={item} choices={choices} />
-      {said}
       <ItemFacts
         item={item}
         systems={systems.data}
@@ -345,7 +406,7 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
           item={item}
           read={read}
           mayEdit={mayEdit}
-          onReplace={replace}
+          onReplace={onReplace}
           onChanged={onChanged}
         />
         <Registrations
@@ -449,7 +510,7 @@ interface FactsProps {
 }
 
 function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
-  // 0.9.34: eight of them are changed where they stand (P-401).
+  // 0.9.34: eight of them are changed where they stand (P-401). 0.9.36: Watch too (P-408).
   const own = { item, mayChange, reload: onReload };
   const { catalog } = item;
   // The owner in force: an item with none of its own has the owner of the item it is
@@ -698,13 +759,11 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
             </span>
           )}
         </Fact>
-        {/* 0.9.27: how a monitor watches it, changed where its intent is (P-389). */}
-        <Fact
-          label="Watch"
-          change={mayChange && item.lifecycle_state !== null && "watch"}
-          form="standing"
-        >
-          <span data-testid="watch-fact">{watchLabel(item.watch)}</span>
+        {/* 0.9.27: how a monitor watches it (P-389). */}
+        <Fact label="Watch">
+          <div data-testid="watch-fact">
+            <ItemWatch {...own} />
+          </div>
         </Fact>
         <Fact label="Management address">
           <ManagementAddresses addresses={item.addresses} />

@@ -29,6 +29,8 @@ interface Way extends Held {
 const boxes = new Set<Box>();
 const hearers = new Set<() => void>();
 let held: Way | null = null;
+// What is told once the person stays, of the way that waits.
+let told: Array<() => void> = [];
 // While the way is taken, what it does to go is not asked about again.
 let going = false;
 
@@ -50,7 +52,7 @@ export function askFirst(box: Box): () => void {
     boxes.delete(box);
     if (boxes.size > 0) return;
     globalThis.removeEventListener?.("beforeunload", askBrowser);
-    if (held?.stayed) hold(null);
+    stayHere();
   };
 }
 
@@ -86,6 +88,8 @@ export async function leaveFor(go: () => void): Promise<void> {
   else {
     const named = kept.map(({ name, form }) => ({ name: name(), form: form !== undefined }));
     hold({ ...held, stayed: true, kept: named });
+    // Only a form asks whether to stay: at a box the page has stayed already.
+    if (!named.some((box) => box.form)) tellStayed();
   }
 }
 
@@ -94,9 +98,24 @@ export function onTheWay(): boolean {
   return held !== null && !held.stayed;
 }
 
+/**
+ * Tell once the person stays on the page, where a way was just asked for and waits. Nothing is
+ * told where they go: the next page has its own words (P-411).
+ */
+export function onceStayed(tell: () => void): void {
+  if (held !== null) told.push(tell);
+}
+
+function tellStayed(): void {
+  const all = told;
+  told = [];
+  for (const tell of all) tell();
+}
+
 /** Take the way that waits, whatever is not saved: the boxes are done, or the person chose to. */
 export function leaveNow(): void {
   const way = held;
+  told = [];
   hold(null);
   if (way) goOn(way.go);
 }
@@ -119,7 +138,9 @@ export function goOn(go: () => void): void {
 
 /** Forget a way that was not taken, as its box is saved now, or was put back. */
 export function stayHere(): void {
-  if (held?.stayed) hold(null);
+  if (!held?.stayed) return;
+  hold(null);
+  tellStayed();
 }
 
 /** The way that waits, for what a box says of it. */

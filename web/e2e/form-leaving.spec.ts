@@ -12,6 +12,7 @@
 // The file keeps the rules of support.ts: an Admin of its own, and its mark in every name.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { expectHeard, listen } from "./heard";
 import { openCircuitForm, openItemForm, openPart, part } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
@@ -691,6 +692,7 @@ test("a person who stays for another form is told what was made", async ({
     vendor_hid: vendor.hid,
   });
   const land = await make(request, headers, "/regions", { name: `Region ${id}` });
+  await listen(page.context());
   const { seen, settled } = await open(page, account);
   const { dialog, stay } = question(page);
 
@@ -705,6 +707,7 @@ test("a person who stays for another form is told what was made", async ({
   await expect(dialog).toContainText("chosen in Details, and");
   await stay.click();
   await expect(page.getByText(`Contract CN-${id} created.`)).toBeVisible();
+  await expectHeard(page, `Contract CN-${id} created.`);
   await expect(contract).toHaveCount(0);
   await expect(page.getByRole("link", { name: `CN-${id}` })).toBeVisible();
   await expect(details.getByLabel("Support level")).toHaveValue("8x5");
@@ -722,6 +725,140 @@ test("a person who stays for another form is told what was made", async ({
   await expect(dialog).toBeVisible();
   await stay.click();
   await expect(page.getByText(`Site Site ${id} created.`)).toBeVisible();
+  await expectHeard(page, `Site Site ${id} created.`);
   await expect(area.getByLabel("Code", { exact: true })).toHaveValue("RIVER");
+  await expectClean(page, seen);
+});
+
+test("a purchase line that is chosen and not saved is asked about, and Cancel drops it", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: `Vendor ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: vendor.hid,
+    pid: `PID-${id}`,
+  });
+  await make(request, headers, "/purchase-requests", {
+    reference: `REQ-${id}`,
+    status: "ordered",
+    lines: [{ catalog_entry_hid: model.hid, quantity: 2 }],
+  });
+  const line = `REQ-${id}/1`;
+  const host = `${id}-sw`;
+  const { hid } = await make(request, headers, "/items", { hostname: host });
+  const path = `/items/${hid}`;
+  const { seen, settled } = await open(page, account);
+  const { dialog, stay, leave } = question(page);
+  const items = page
+    .getByRole("navigation", { name: "Path to the item" })
+    .getByRole("link", { name: "Items" });
+  const LIST = /\/items(\?.*)?$/;
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name: host })).toBeVisible();
+  await settled();
+  const purchase = part(page, "Purchase");
+  const opens = purchase.getByRole("button", { name: "Name the line it arrived on" });
+  const form = page.getByTestId("set-purchase-line");
+  const box = form.getByLabel("Purchase line", { exact: true });
+  const chosen = form.getByTestId("chosen-purchase_line_hid");
+  const patches: string[] = [];
+  page.on("request", (one) => {
+    if (one.method() === "PATCH") patches.push(one.url());
+  });
+  const choose = async () => {
+    await opens.click();
+    await box.fill(line);
+    // Enter in the search looks, and sends nothing.
+    await box.press("Enter");
+    await form.getByRole("button", { name: new RegExp(`^${line} · `) }).click();
+    await expect(chosen).toContainText(line);
+  };
+
+  // Chosen: the way to another page asks. Cancel in the form drops it, and nothing is asked.
+  await choose();
+  await items.click();
+  await expect(dialog).toContainText("What is typed or chosen in Purchase, and not saved");
+  await stay.click();
+  await expect(chosen).toContainText(line);
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  expect(patches).toEqual([]);
+  await items.click();
+  await expect(page).toHaveURL(LIST);
+  await expect(dialog).toHaveCount(0);
+
+  // Left without saving, the item has no line.
+  await page.goBack();
+  await choose();
+  await items.click();
+  await leave.click();
+  await expect(page).toHaveURL(LIST);
+  const stored = await read<{ purchase_line_hid: string | null }>(request, headers, path);
+  expect(stored.purchase_line_hid).toBeNull();
+
+  // Saved, nothing is asked, also where the link is pressed while the save is out.
+  await page.goBack();
+  await choose();
+  await settled();
+  const saving = await hold(page, "PATCH", ofPath(path));
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(saving.asked).toBe(1);
+  await items.click();
+  saving();
+  await expect(page).toHaveURL(LIST);
+  await expect(dialog).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId("item-purchase-line")).toContainText(line);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
+});
+
+test("the form of the purchase line takes the keyboard, and gives it back to its button", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: `Vendor ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: vendor.hid,
+    pid: `PID-${id}`,
+  });
+  await make(request, headers, "/purchase-requests", {
+    reference: `REQ-${id}`,
+    status: "ordered",
+    lines: [{ catalog_entry_hid: model.hid, quantity: 2 }],
+  });
+  const { hid } = await make(request, headers, "/items", { hostname: `${id}-sw` });
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./items/${hid}`);
+  await settled();
+  const purchase = part(page, "Purchase");
+  const opens = purchase.getByRole("button", { name: /^Name (the|another) line/ });
+  const form = page.getByTestId("set-purchase-line");
+  const box = form.getByLabel("Purchase line", { exact: true });
+  // The page as it comes leaves the keyboard alone.
+  await expect(opens).toBeAttached();
+  await expect(opens).not.toBeFocused();
+
+  await opens.press("Enter");
+  await expect(box).toBeFocused();
+  await form.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(opens).toBeFocused();
+
+  await opens.press("Enter");
+  await box.fill(`REQ-${id}/1`);
+  await form.getByRole("button", { name: new RegExp(`^REQ-${id}/1 · `) }).press("Enter");
+  await expect(form.getByTestId("chosen-purchase_line_hid")).toContainText(`REQ-${id}/1`);
+  await expect(box).toBeFocused();
+  await form.getByRole("button", { name: "Save", exact: true }).press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId("item-purchase-line")).toContainText(`REQ-${id}/1`);
+  await settled();
+  await expect(opens).toBeFocused();
   await expectClean(page, seen);
 });

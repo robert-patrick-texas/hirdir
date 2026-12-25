@@ -101,7 +101,11 @@ test("the question before an IPv6 address is removed keeps to a window 360 pixel
   await page.setViewportSize({ width: 360, height: 740 });
   await openItem(page, hostname);
   const row = region(page, "Addresses").getByRole("row").filter({ hasText: address });
-  await row.getByRole("button", { name: "Remove", exact: true }).click();
+  // 0.9.36: no dialog stands in a paragraph, where HTML allows none (P-411).
+  await expect(page.locator("dialog").first()).toBeAttached();
+  await expect(page.locator("p dialog")).toHaveCount(0);
+  const remove = row.getByRole("button", { name: "Remove", exact: true });
+  await remove.click();
   const dialog = page.getByRole("dialog", { name: `Remove the address ${address}?` });
   await expect(dialog).toBeVisible();
   await keepsToWindow(dialog);
@@ -110,6 +114,7 @@ test("the question before an IPv6 address is removed keeps to a window 360 pixel
   });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
+  await expect(remove).toBeFocused();
   await expectClean(page, seen);
 });
 

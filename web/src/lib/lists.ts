@@ -226,9 +226,14 @@ export function useRefreshAfterChanges(refresh: () => void): void {
   }, [refresh]);
 }
 
-/** The external systems that show on a record, read again after each change on its page. */
-export function useSystemsOf(of: SystemsOf, hid: string): Loaded<RecordSystem[]> {
-  const found = useLoad(`systems of ${of} ${hid}`, (signal) => systemsOf(of, hid, signal));
+/**
+ * The external systems that show on a record, read again after each change on its page. None is
+ * asked for while the page has not read the record, whose HID is then null.
+ */
+export function useSystemsOf(of: SystemsOf, hid: string | null): Loaded<RecordSystem[]> {
+  const found = useLoad(`systems of ${of} ${hid}`, async (signal) =>
+    hid === null ? [] : systemsOf(of, hid, signal),
+  );
   useRefreshAfterChanges(found.refresh);
   return found;
 }

@@ -68,9 +68,13 @@ export function Geography() {
   const tree = useShown(read, { ...view, search }, BOXES);
 
   /** Go on to a place just made, in the same view (P-204). */
-  function openMade(at: "region" | "site" | "location", made: { hid: string; name: string }) {
+  function openMade(
+    at: "region" | "site" | "location",
+    made: { hid: string; name: string },
+    stayed?: (words: string) => void,
+  ) {
     const kind = { region: "Region", site: "Site", location: "Location" }[at];
-    goToMade(kind, made.name, `${placePath(at, made.hid)}${search}`);
+    goToMade(kind, made.name, `${placePath(at, made.hid)}${search}`, stayed);
   }
 
   function openSite(site: string, open = true) {
