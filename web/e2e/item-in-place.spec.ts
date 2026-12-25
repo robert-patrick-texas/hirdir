@@ -55,7 +55,7 @@ async function records(request: APIRequestContext, headers: Headers) {
     location_hid: room,
   });
   const card = await add("/items", { name: `${id}-card`, parent_item_hid: chassis });
-  return { room, other, owner, services, operator, second, chassis, card };
+  return { site, room, other, owner, services, operator, second, chassis, card };
 }
 
 interface Item {
@@ -271,15 +271,25 @@ test("a location that is looked for is taken once it is found: not by Enter befo
   expect(await now()).toBe(made.other);
   await settled();
 
-  // Its whole path is certain, though the box is left before the search has answered.
+  // Its whole path is certain, though the box is left before the search has answered: of a room
+  // that the page has not seen yet.
+  const third = await make(request, headers, "/locations", {
+    name: `Room 3 ${id}`,
+    site_hid: made.site,
+  });
   await location.open.click();
-  await location.box.fill(whole.replace("Room 2", "Room 1"));
-  const saved = answer(page, "PATCH", path);
+  const looking = await hold(page, "POST", /\/api\/v1\/locations\/query$/);
+  await location.box.fill(whole.replace("Room 2", "Room 3"));
   await page.keyboard.press("Tab");
+  await expect.poll(looking.asked).toBeGreaterThan(0);
+  expect(sent).toHaveLength(1);
+  const saved = answer(page, "PATCH", path);
+  looking();
   expect((await saved).status()).toBe(200);
-  await expect(shown(facts, "location_hid")).toContainText("Room 1");
-  expect(await now()).toBe(made.room);
+  await expect(shown(facts, "location_hid")).toContainText("Room 3");
+  expect(await now()).toBe(third.hid);
   expect(sent).toHaveLength(2);
+  await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
 });
 
