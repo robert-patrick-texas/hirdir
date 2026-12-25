@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { Balance } from "../components/CapacityBalance";
 import { CapacityTrend } from "../components/CapacityRecords";
 // 0.8.0: Try, the what-if of the capacity report (P-156).
 import { CapacityTry } from "../components/CapacityTry";
+import { Created, useGoToMade } from "../components/Created";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
 import { Notice, Problem } from "../components/Problem";
@@ -439,7 +440,7 @@ function useLineLists(choices: readonly Choice[] | undefined, line: CapacityLine
 export function Capacity() {
   useTitle("Capacity");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   const [adding, setAdding] = useState(false);
@@ -492,7 +493,7 @@ export function Capacity() {
             specs={specs}
             start={{ side: "supply", effect: "add", quantity: "1", record_status: "active" }}
             create={(body) => api.request("post", "/api/v1/capacity-lines", { body })}
-            onCreated={(line) => navigate(capacityLinePath(line.hid))}
+            onCreated={(line) => goToMade("Capacity line", line.name, capacityLinePath(line.hid))}
             onCancel={() => setAdding(false)}
             submitLabel="Create line"
           />
@@ -565,6 +566,7 @@ export function CapacityLineDetail() {
       <Problem error={line.error} />
       <Problem error={choices.error ?? error} />
       <Notice text={done} />
+      <Created />
       {line.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

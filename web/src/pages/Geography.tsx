@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
-import { Created, createdState, useCreated } from "../components/Created";
+import { Created, useGoToMade } from "../components/Created";
 import { FindPlace } from "../components/FindPlace";
 import { NewPlace, PlaceDetail } from "../components/PlaceParts";
 import { Problem } from "../components/Problem";
@@ -44,21 +44,11 @@ const BOXES = ["filter"] as const;
  * so the page does not wait for every rack of every site. The view the counts are of,
  * a filter of the item list and the two switches, is in the address of the page.
  */
-/** A place just made, as the page that shows it says so (P-204). */
-function placeMade(
-  level: "region" | "site" | "location",
-  made: { hid: string; name: string },
-  search: string,
-) {
-  const kind = { region: "Region", site: "Site", location: "Location" }[level];
-  return createdState({ kind, name: made.name, to: `${placePath(level, made.hid)}${search}` });
-}
-
 export function Geography() {
   useTitle("Geography");
   const { level, hid = "" } = useParams();
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params, setParams] = useSearchParams();
   const view: TreeView = viewOfParams(params);
   const search = params.toString() ? `?${params.toString()}` : "";
@@ -69,7 +59,6 @@ export function Geography() {
   // The sites whose inside is on show.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const chosen = isLevel(level) && hid !== "" ? { level, hid } : null;
-  const created = useCreated();
   const query = treeQuery(view, { locations: false });
   const read = useLoad(`tree ${JSON.stringify(query)}`, (signal) =>
     api.request("get", "/api/v1/geography/tree", { query, signal }),
@@ -77,6 +66,12 @@ export function Geography() {
   // After a change the tree is counted again, and stays on show meanwhile.
   useReloadOn(turn, read.reload);
   const tree = useShown(read, { ...view, search }, BOXES);
+
+  /** Go on to a place just made, in the same view (P-204). */
+  function openMade(at: "region" | "site" | "location", made: { hid: string; name: string }) {
+    const kind = { region: "Region", site: "Site", location: "Location" }[at];
+    goToMade(kind, made.name, `${placePath(at, made.hid)}${search}`);
+  }
 
   function openSite(site: string, open = true) {
     setOpened((was) => {
@@ -92,7 +87,7 @@ export function Geography() {
     <div className="geography">
       <h1>Geography</h1>
       {/* 0.9.6: a place made here is said to be, with a link to it (P-204). */}
-      <Created made={created} />
+      <Created />
       <p>
         Where things are: regions, their sites, and the locations in each site. Each place shows the
         items and components at or beneath it. A chosen place shows what it has in force: its
@@ -117,10 +112,7 @@ export function Geography() {
           onCreated={(made) => {
             setAdding(false);
             setTurn((count) => count + 1);
-            navigate(
-              { pathname: placePath("region", made.hid), search },
-              { state: placeMade("region", made, search) },
-            );
+            openMade("region", made);
           }}
         />
       )}
@@ -154,12 +146,7 @@ export function Geography() {
               mayEdit={mayEdit}
               onTreeChanged={() => setTurn((count) => count + 1)}
               onSite={openSite}
-              onCreated={(madeLevel, made) =>
-                navigate(
-                  { pathname: placePath(madeLevel, made.hid), search },
-                  { state: placeMade(madeLevel, made, search) },
-                )
-              }
+              onCreated={openMade}
             />
           ) : (
             <p className="muted" data-testid="no-place">

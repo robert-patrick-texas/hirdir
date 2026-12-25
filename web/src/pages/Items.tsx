@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { BulkEdit } from "../components/BulkEdit";
 import { CoverItems } from "../components/Coverage";
+import { useGoToMade } from "../components/Created";
 import { GroupsNamed } from "../components/GroupsNamed";
 import { DataGrid, type GridAction } from "../components/grid/DataGrid";
 import { itemColumns, itemIsDimmed, MAJOR_ITEMS } from "../components/grid/itemColumns";
@@ -38,7 +39,7 @@ interface Rows {
 export function Items() {
   useTitle("Items");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const location = useLocation();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
@@ -95,7 +96,10 @@ export function Items() {
         <NewItem
           states={states}
           onCancel={() => setAdding(false)}
-          onCreated={(item) => navigate(`/items/${encodeURIComponent(item.hid)}`)}
+          onCreated={(item) => {
+            const { to, text } = madeLink(item);
+            goToMade("Item", text, to);
+          }}
           onAnother={(item) => {
             setMade(item);
             setDone("Created");

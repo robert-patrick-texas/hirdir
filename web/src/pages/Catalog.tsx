@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
-import { Created, createdState, useCreated } from "../components/Created";
+import { Created, useGoToMade } from "../components/Created";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
 import { Links } from "../components/Links";
@@ -357,7 +357,7 @@ function entrySpecs(lists: {
 export function Catalog() {
   useTitle("Catalog");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   const [adding, setAdding] = useState(false);
@@ -374,9 +374,7 @@ export function Catalog() {
           onCancel={() => setAdding(false)}
           onCreated={(entry) => {
             const to = `/catalog/${encodeURIComponent(entry.hid)}`;
-            // 0.9.6: its page says it was created (P-204).
-            const name = `${entry.vendor.name} ${entry.pid}`;
-            navigate(to, { state: createdState({ kind: "Catalog entry", name, to }) });
+            goToMade("Catalog entry", `${entry.vendor.name} ${entry.pid}`, to);
           }}
         />
       )}
@@ -462,7 +460,6 @@ export function CatalogEntryDetail() {
   );
   const choices = useChoices();
   const [done, setDone] = useState("");
-  const created = useCreated();
   const record = entry.data;
   useTitle(record ? `${record.vendor.name} ${record.pid}` : "Catalog entry");
 
@@ -487,7 +484,7 @@ export function CatalogEntryDetail() {
       <Problem error={entry.error} />
       <Problem error={choices.error} />
       <Notice text={done} />
-      <Created made={created} />
+      <Created />
       {entry.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

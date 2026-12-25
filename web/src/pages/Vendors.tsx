@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { VendorContacts } from "../components/CircuitContacts";
 import { CircuitsGrid } from "../components/CircuitsGrid";
+import { Created, useGoToMade } from "../components/Created";
 import { CIRCUIT_GROUP_COLUMNS } from "../components/grid/circuitColumns";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
@@ -109,7 +110,7 @@ const SPECS: FieldSpec[] = [
 export function Vendors() {
   useTitle("Vendors");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   const [adding, setAdding] = useState(false);
@@ -127,7 +128,9 @@ export function Vendors() {
           specs={SPECS}
           start={{ review_status: "reviewed" }}
           create={(body) => api.request("post", "/api/v1/vendors", { body })}
-          onCreated={(vendor) => navigate(`/vendors/${encodeURIComponent(vendor.hid)}`)}
+          onCreated={(vendor) =>
+            goToMade("Vendor", vendor.name, `/vendors/${encodeURIComponent(vendor.hid)}`)
+          }
           onCancel={() => setAdding(false)}
           submitLabel="Create vendor"
         />
@@ -185,6 +188,7 @@ export function VendorDetail() {
       </h1>
       <Problem error={vendor.error} />
       <Notice text={done} />
+      <Created />
       {vendor.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

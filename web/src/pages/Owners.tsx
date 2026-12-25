@@ -1,9 +1,10 @@
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { useArrange } from "../components/Arrange";
 import { ConfirmButton } from "../components/ConfirmButton";
+import { Created, useGoToMade } from "../components/Created";
 import { SelectField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
@@ -145,7 +146,7 @@ function ownerSpecs(tags: readonly string[], current: Owner | null = null): Fiel
 export function Owners() {
   useTitle("Owners");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   const [adding, setAdding] = useState(false);
@@ -161,7 +162,9 @@ export function Owners() {
           specs={specs}
           start={{ record_status: "active" }}
           create={(body) => api.request("post", "/api/v1/owners", { body })}
-          onCreated={(owner) => navigate(`/owners/${encodeURIComponent(owner.hid)}`)}
+          onCreated={(owner) =>
+            goToMade("Owner", owner.label, `/owners/${encodeURIComponent(owner.hid)}`)
+          }
           onCancel={() => setAdding(false)}
           submitLabel="Create owner"
         />
@@ -241,6 +244,7 @@ export function OwnerDetail() {
       <Problem error={owner.error} />
       <Problem error={tags.error} />
       <Notice text={done} />
+      <Created />
       {owner.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

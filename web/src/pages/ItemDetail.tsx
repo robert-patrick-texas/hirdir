@@ -8,6 +8,7 @@ import { ConnectedCircuits } from "../components/CircuitConnections";
 import { CloseButton, useUnsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { ItemCoverage } from "../components/Coverage";
+import { Created } from "../components/Created";
 import { FromAbove, InheritedFrom, OwnerNote, PlaceNote } from "../components/Descent";
 import { CheckField, SelectField } from "../components/Field";
 import { HealthWithReasons, Observation, ObservedText } from "../components/Health";
@@ -206,6 +207,7 @@ export function ItemDetail() {
       <Problem error={item.error} />
       <Problem error={choices.error ?? rules.error} />
       <Notice {...done} />
+      <Created />
     </>
   );
   if (!record) {

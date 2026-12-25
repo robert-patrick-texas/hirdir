@@ -4265,7 +4265,10 @@ What 0.9.6 changes:
   new value without a word (P-202). 0.9.33: a network or an address saved under a new name
   is said to be saved by the new one, and so are a tag, a country, a state and the contact
   of an account (P-397). A page that has
-  made a record says so, with a link to it (P-204).
+  made a record says so, with a link to it (P-204). 0.9.35: so does the page that a create
+  opens, for every kind of record that has a page: "Circuit ISP-1 created.", by the name the
+  page has for the record. Back and Forward bring the words again with that page. The next
+  change takes them away (P-405).
 - **Every grid.** Coming back to a list from a record shows the page it was on, where
   it was scrolled to, with the row that was opened marked; a new filter or sort begins
   at the top (P-203). The preview of a bulk edit speaks of the bulk edit, and the export
