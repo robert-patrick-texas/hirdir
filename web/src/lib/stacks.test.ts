@@ -11,7 +11,7 @@ import {
   leavingBody,
   leavingPreset,
   leavingText,
-  madeStackText,
+  madeStackParts,
   makeStackGoes,
   makeStackText,
   memberText,
@@ -446,9 +446,11 @@ describe("a switch that stands alone made a stack (P-243)", () => {
   });
 
   it("says what was made, with how many more members", () => {
-    expect(madeStackText("s1", "sw1", 0)).toBe("The stack s1 was made of sw1, member 1.");
-    expect(madeStackText("s1", "sw1", 1)).toBe(
-      "The stack s1 was made of sw1, member 1, with 1 more member.",
-    );
+    const stack = { to: "/groups/GRP-000001", text: "s1" };
+    const text = (more: number) => saidWords(madeStackParts(stack, "sw1", more));
+    expect(text(0)).toBe("The stack s1 was made of sw1, member 1.");
+    expect(text(1)).toBe("The stack s1 was made of sw1, member 1, with 1 more member.");
+    expect(text(2)).toBe("The stack s1 was made of sw1, member 1, with 2 more members.");
+    expect(madeStackParts(stack, "sw1", 0)).toContain(stack);
   });
 });

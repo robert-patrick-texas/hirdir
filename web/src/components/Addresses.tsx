@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import {
@@ -18,7 +18,7 @@ import {
   typedFamily,
 } from "../lib/addresses";
 import { type Removed, useAction, useLoad, useRemoved } from "../lib/hooks";
-import { EVERY, useNetworkOptions } from "../lib/lists";
+import { EVERY, useNetworkOptions, useRefreshAfterChanges } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import type { SortColumns } from "../lib/sort";
@@ -104,6 +104,14 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       signal,
     }),
   );
+  // 0.9.36: read again after a change elsewhere on the page too, as Make it a stack moves the
+  // addresses to the stack (P-409). Not while the form of an address is open: it would go with
+  // its row, and what is typed in it.
+  const { refresh } = addresses;
+  const readAgain = useCallback(() => {
+    if (editing === "") refresh();
+  }, [editing, refresh]);
+  useRefreshAfterChanges(readAgain);
   const networks = useNetworkOptions();
   const rows = addresses.data?.items ?? [];
   // 0.9.27: an address that someone else removed meanwhile is said above the table, and the
@@ -275,7 +283,10 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           }}
           onReload={addresses.reload}
           onRemoved={removed.heard}
-          onClose={() => setEditing("")}
+          onClose={() => {
+            setEditing("");
+            refresh();
+          }}
         />
       )}
       {/* 0.9.25: offered once the addresses are read, so that the new one is offered as the

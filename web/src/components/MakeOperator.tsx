@@ -6,6 +6,7 @@
 // over 40 characters, opens the label and the colour here at once, said in plain words,
 // rather than offering a press that must fail; and a label the server does not take,
 // another operator's, opens them too, with the refusal at the field and nothing lost.
+// 0.9.36: the page it was made from says so too, for a person who stays there (P-409).
 
 import { type FormEvent, useId, useRef, useState } from "react";
 import { api } from "../api";
@@ -13,6 +14,7 @@ import { readColour } from "../lib/colour";
 import { useAction } from "../lib/hooks";
 import { labelProblem, refusedField } from "../lib/onboarding";
 import { operatorPath } from "../lib/operators";
+import { type SaidPart, saidWords } from "../lib/stacks";
 import { Unsaved } from "./Closing";
 import { ColourField, NEXT_COLOUR_HINT, readColours, useNextColour } from "./ColourPicker";
 import { useGoToMade } from "./Created";
@@ -26,9 +28,11 @@ interface MakeOperatorProps {
   label: string;
   /** The person, as the button's words name them. */
   who: string;
+  /** 0.9.36: it was made: what the page says of it, which reads the person again (P-409). */
+  onMade: (text: string, parts: SaidPart[]) => void;
 }
 
-export function MakeOperator({ contactHid, label: proposed, who }: MakeOperatorProps) {
+export function MakeOperator({ contactHid, label: proposed, who, onMade }: MakeOperatorProps) {
   const goToMade = useGoToMade();
   const action = useAction();
   // Open where the name is no label, or once the server refused the label or the colour:
@@ -39,6 +43,8 @@ export function MakeOperator({ contactHid, label: proposed, who }: MakeOperatorP
   const [colour, setColour] = useState<string | null>(null);
   // Held at once, before the page draws the button as busy: a second press sends nothing.
   const out = useRef(false);
+  // Made: no second one is offered while the page reads the person again.
+  const [made, setMade] = useState(false);
 
   async function make(sent: { label: string; colour: () => Promise<string | null> }) {
     if (out.current) return;
@@ -60,7 +66,12 @@ export function MakeOperator({ contactHid, label: proposed, who }: MakeOperatorP
       if (refusedField(result.error.fields)) setOpen(true);
       return;
     }
-    goToMade("Operator", result.value.label, operatorPath(result.value.hid));
+    const operator = { to: operatorPath(result.value.hid), text: result.value.label };
+    // Said here too, for a person who stays for what is typed in another form (P-409).
+    const said = ["Operator ", operator, " created."];
+    setMade(true);
+    onMade(saidWords(said), said);
+    goToMade("Operator", operator.text, operator.to);
   }
 
   function press() {
@@ -76,6 +87,7 @@ export function MakeOperator({ contactHid, label: proposed, who }: MakeOperatorP
     });
   }
 
+  if (made) return null;
   return (
     <div className="make-operator" data-testid="make-operator">
       <Problem error={action.error} shown={open ? ["label", "colour"] : []} />

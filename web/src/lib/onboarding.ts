@@ -247,6 +247,18 @@ export function behindOperator(operators: readonly Schemas["OperatorBrief"][]): 
 }
 
 /**
+ * 0.9.36: what the parts of a person's page that read the person for themselves are read again
+ * on: its version, and the operators it stands behind, as one made of it leaves the version as
+ * it was (P-409).
+ */
+export function personTurn(person: {
+  row_version: number;
+  operators: readonly { hid: string }[];
+}): string {
+  return [person.row_version, ...person.operators.map(({ hid }) => hid)].join(" ");
+}
+
+/**
  * What a list of users is narrowed to: a gap (P-280), no contact or no operator, or,
  * since 0.9.14, the retired accounts by themselves (P-292), which the list leaves out
  * until they are asked for. 0.9.17: the list with no gap is Active users, every account

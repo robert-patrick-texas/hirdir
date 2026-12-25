@@ -36,11 +36,13 @@ import {
   contactsAddress,
   operatorLabelOf,
   operatorsCell,
+  personTurn,
 } from "../lib/onboarding";
 import { optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
 import { kindPath } from "../lib/preview";
 import { allows } from "../lib/roles";
+import type { SaidPart } from "../lib/stacks";
 import { useSorting } from "../lib/useSorting";
 import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved, TAG_HINT } from "../lib/words";
 
@@ -312,7 +314,7 @@ export function ContactDetail() {
     api.request("get", "/api/v1/contacts/{hid}", { path: { hid }, signal }),
   );
   const tags = useTags();
-  const [done, setDone] = useState("");
+  const [done, setDone] = useState<{ text: string; parts?: SaidPart[] }>({ text: "" });
   const record = contact.data;
   useTitle(record ? record.name : "Contact");
   const specs = useMemo(
@@ -324,8 +326,8 @@ export function ContactDetail() {
     [tags.data, record],
   );
 
-  function changed(text: string) {
-    setDone(text);
+  function changed(text: string, parts?: SaidPart[]) {
+    setDone(parts ? { text, parts } : { text });
     contact.reload();
     // 0.9.33: the reader's own name stands in the header and on Home (P-397).
     if (user.contact?.hid === hid) auth.refresh();
@@ -346,7 +348,7 @@ export function ContactDetail() {
       </h1>
       <Problem error={contact.error} />
       <Problem error={tags.error} />
-      <Notice text={done} />
+      <Notice {...done} />
       <Created />
       {contact.loading && !record && <UnderWay words={LOADING} />}
       {record && (
@@ -354,7 +356,7 @@ export function ContactDetail() {
           {/* 0.9.17: a name another contact has is said, after a save too (P-315). */}
           <SameName name={record.name} others={record.same_name} whose="contact" />
           {/* 0.9.14: the person it belongs to, operator, contact, user (P-291). */}
-          <PersonChain kind="contact" hid={record.hid} turn={record.row_version} />
+          <PersonChain kind="contact" hid={record.hid} turn={personTurn(record)} />
           <dl className="facts" data-testid="contact-facts">
             <dt>Name</dt>
             <dd>{record.name}</dd>
@@ -412,6 +414,7 @@ export function ContactDetail() {
                   contactHid={record.hid}
                   label={operatorLabelOf(record)}
                   who={record.name}
+                  onMade={changed}
                 />
               )}
             </dd>
@@ -467,7 +470,7 @@ export function ContactDetail() {
  */
 function Assigned({ contact }: { contact: Contact }) {
   const choices = useChoices();
-  const uses = useLoad(`contact-uses ${contact.hid} ${contact.row_version}`, (signal) =>
+  const uses = useLoad(`contact-uses ${contact.hid} ${personTurn(contact)}`, (signal) =>
     api.request("get", "/api/v1/contacts/{hid}/uses", { path: { hid: contact.hid }, signal }),
   );
   const data = uses.data;

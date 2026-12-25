@@ -21,6 +21,8 @@ import {
   knownByHostAlone,
   MEMBER_FIELDS,
   refusedRows,
+  type SaidPart,
+  saidWords,
   stackOf,
 } from "../lib/stacks";
 import { Unsaved } from "./Closing";
@@ -59,7 +61,7 @@ interface StackFactsProps {
   /** Whether the person may change the item: Join a stack is offered then. */
   mayChange: boolean;
   /** Said at the top of the page when the item has joined, which is read again. */
-  onChanged: (text: string) => void;
+  onChanged: (text: string, parts?: SaidPart[]) => void;
   /** 0.9.26: read the item again, as Reload under a stale refusal does (P-381 (2)). */
   onReload: () => void;
   /**
@@ -82,7 +84,7 @@ export function StackFacts({ item, mayChange, onChanged, onReload, nameFix }: St
     <>
       <dt>Stack</dt>
       <dd data-testid="stack-member">
-        <NoStack item={item} onJoined={onChanged} onReload={onReload} nameFix={nameFix} />
+        <NoStack item={item} onChanged={onChanged} onReload={onReload} nameFix={nameFix} />
       </dd>
     </>
   );
@@ -94,26 +96,47 @@ export function StackFacts({ item, mayChange, onChanged, onReload, nameFix }: St
  */
 function NoStack({
   item,
-  onJoined,
+  onChanged,
   onReload,
   nameFix,
 }: {
   item: Item;
-  onJoined: (text: string) => void;
+  onChanged: (text: string, parts?: SaidPart[]) => void;
   onReload: () => void;
   nameFix: ReactNode;
 }) {
   const [making, setMaking] = useState(false);
+  // 0.9.36: the stack made here, until the page has read the item again: no second one is
+  // offered meanwhile (P-409).
+  const [made, setMade] = useState<{ of: Item; to: string; text: string } | null>(null);
   // 0.9.8: a stack takes the host name of the switch it is made of: one known by that
   // alone is given another name first, and Make it a stack is not offered (P-243).
   const hostAlone = knownByHostAlone(item);
+  if (made?.of === item) {
+    return (
+      <>
+        Member 1 of <Link to={made.to}>{made.text}</Link>
+      </>
+    );
+  }
   if (making && !hostAlone) {
-    return <MakeStack item={item} onCancel={() => setMaking(false)} onReload={onReload} />;
+    return (
+      <MakeStack
+        item={item}
+        onCancel={() => setMaking(false)}
+        onMade={(stack, said) => {
+          setMaking(false);
+          setMade({ of: item, ...stack });
+          onChanged(saidWords(said), said);
+        }}
+        onReload={onReload}
+      />
+    );
   }
   return (
     <JoinStack
       item={item}
-      onJoined={onJoined}
+      onJoined={onChanged}
       nameFix={nameFix}
       beside={
         hostAlone ? (

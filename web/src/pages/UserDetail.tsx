@@ -34,7 +34,13 @@ import { appZone, momentIn } from "../lib/format";
 import { useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
 import { userState } from "../lib/linked";
 import { useSettings } from "../lib/lists";
-import { accessCodeHint, behindOperator, briefMark, leastCodeLength } from "../lib/onboarding";
+import {
+  accessCodeHint,
+  behindOperator,
+  briefMark,
+  leastCodeLength,
+  personTurn,
+} from "../lib/onboarding";
 import type { FieldSpec, Option } from "../lib/patch";
 import {
   type PersonChoice,
@@ -46,6 +52,7 @@ import {
 import type { BroughtBack } from "../lib/person";
 import { roleLabel } from "../lib/roles";
 import { dateValue } from "../lib/sort";
+import type { SaidPart } from "../lib/stacks";
 import { useSorting } from "../lib/useSorting";
 import { LOADING, NOBODY_CHOSEN, retireWhat, saved } from "../lib/words";
 
@@ -73,8 +80,9 @@ function UserPage({ hid }: { hid: string }) {
     api.request("get", "/api/v1/users/{hid}", { path: { hid }, signal }),
   );
   useTitle(user.data ? `User ${user.data.username}` : "User");
-  // What a retirement did, and the account brought back with its new code, shown once.
-  const [done, setDone] = useState("");
+  // What a retirement did, or the operator that was made, and the account brought back with its
+  // new code, shown once.
+  const [done, setDone] = useState<{ text: string; parts?: SaidPart[] }>({ text: "" });
   const [back, setBack] = useState<BroughtBack | null>(null);
   const retired = user.data ? userState(user.data) === "Retired" : false;
 
@@ -95,7 +103,7 @@ function UserPage({ hid }: { hid: string }) {
         {retired && <span className="badge t-badge t-attention">Retired</span>}
       </h1>
       <Problem error={user.error} />
-      <Notice text={done} />
+      <Notice {...done} />
       {back && <BroughtBackUser back={back} onDone={() => setBack(null)} />}
       {user.loading && !user.data && <UnderWay words={LOADING} />}
       {user.data && (
@@ -103,10 +111,17 @@ function UserPage({ hid }: { hid: string }) {
           {/* 0.9.14: the person it belongs to, operator, contact, user (P-291). 0.9.17:
               a service account and an agent are no person, and have no chain (review 10). */}
           {user.data.kind === "person" && (
-            <PersonChain kind="user" hid={user.data.hid} turn={user.data.row_version} />
+            <PersonChain kind="user" hid={user.data.hid} turn={personTurn(user.data)} />
           )}
           {/* The reader's own role may be what changed. */}
-          <Facts user={user.data} onRoleChanged={changed} />
+          <Facts
+            user={user.data}
+            onRoleChanged={changed}
+            onOperatorMade={(text, parts) => {
+              setDone({ text, parts });
+              user.reload();
+            }}
+          />
           {retired && (
             <p className="alert t-message" data-testid="user-retired">
               {accountWords(user.data.kind).retiredAlert}
@@ -154,11 +169,11 @@ function UserPage({ hid }: { hid: string }) {
                 return;
               }
               setBack(null);
-              setDone(text);
+              setDone({ text });
               user.reload();
             }}
             onBroughtBack={(answer) => {
-              setDone("");
+              setDone({ text: "" });
               setBack(answer);
               user.reload();
             }}
@@ -241,7 +256,14 @@ function RetireUser({ user, onRetired, onBroughtBack }: RetireUserProps) {
   );
 }
 
-function Facts({ user, onRoleChanged }: { user: User; onRoleChanged: () => void }) {
+interface FactsProps {
+  user: User;
+  onRoleChanged: () => void;
+  /** 0.9.36: an operator was made of the person, for the page to say (P-409). */
+  onOperatorMade: (text: string, parts: SaidPart[]) => void;
+}
+
+function Facts({ user, onRoleChanged, onOperatorMade }: FactsProps) {
   const capped = cappedWords(user);
   return (
     <dl className="facts" data-testid="user-facts">
@@ -345,6 +367,7 @@ function Facts({ user, onRoleChanged }: { user: User; onRoleChanged: () => void 
                   contactHid={user.contact.hid}
                   label={user.username}
                   who={user.username}
+                  onMade={onOperatorMade}
                 />
               )}
             {!user.contact && userState(user) !== "Retired" && (

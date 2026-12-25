@@ -2,7 +2,8 @@
 // The form shows the name the stack will have, the switch's own from the start, says what
 // goes from the switch to the stack, its registrations among it, and lets more switches be chosen, each with the box
 // of a member that joins (P-217). The server makes the stack, moves what it holds for its
-// members, and adds the others; the stack's page is shown afterwards, saying so.
+// members, and adds the others; the stack's page is shown afterwards, saying so. 0.9.36: so
+// does the page of the switch, for a person who stays there (P-409).
 
 import { type FormEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router";
@@ -14,7 +15,14 @@ import { keepKeyboardAt } from "../lib/keyboard";
 import { onTheWay } from "../lib/leaving";
 import { useRules, useSystemsOf } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
-import { MEMBER_FIELDS, madeStackText, makeStackText, refusedRows } from "../lib/stacks";
+import {
+  MEMBER_FIELDS,
+  madeStackParts,
+  makeStackText,
+  refusedRows,
+  type SaidPart,
+  saidWords,
+} from "../lib/stacks";
 import { goingOn } from "../lib/systems";
 import { Unsaved } from "./Closing";
 import { TextField } from "./Field";
@@ -31,12 +39,14 @@ export function madeState(text: string): { made: string } {
 interface MakeStackProps {
   item: Item;
   onCancel: () => void;
+  /** 0.9.36: the stack was made, and what the page of the switch says of it (P-409). */
+  onMade: (stack: { to: string; text: string }, said: SaidPart[]) => void;
   /** 0.9.26: read the item again, as Reload under a stale refusal does (P-381 (2)). */
   onReload: () => void;
 }
 
 /** Make it a stack: the name, what goes to the stack, and more members, sent as one request. */
-export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
+export function MakeStack({ item, onCancel, onMade, onReload }: MakeStackProps) {
   const navigate = useNavigate();
   const rules = useRules();
   // 0.9.20: its registrations with the systems that know the node go to the stack (P-349).
@@ -86,12 +96,13 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
       api.request("post", "/api/v1/items/{hid}/make-stack", { path: { hid: item.hid }, body }),
     );
     if (!result.ok) return;
+    const { hid, name: text } = result.value;
+    const stack = { to: `/groups/${encodeURIComponent(hid)}`, text };
+    const said = madeStackParts(stack, name, built.members.length);
+    // Said here too, for a person who stays for what is typed in another form (P-409).
+    onMade(stack, said);
     // A person who chose another way meanwhile goes there instead (P-406).
-    if (onTheWay()) return;
-    const made = result.value;
-    navigate(`/groups/${encodeURIComponent(made.hid)}`, {
-      state: madeState(madeStackText(made.name, name, built.members.length)),
-    });
+    if (!onTheWay()) navigate(stack.to, { state: madeState(saidWords(said)) });
   }
 
   return (
