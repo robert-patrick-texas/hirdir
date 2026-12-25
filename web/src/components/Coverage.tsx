@@ -16,6 +16,7 @@ import {
   contractLabel,
   contractPath,
   coverageDay,
+  coverageEndProblem,
   coverBatches,
   coverBody,
   endable,
@@ -27,6 +28,7 @@ import {
   RENEWAL_PENDING_NOTE,
   renewalPending,
 } from "../lib/contracts";
+import { effectiveText } from "../lib/effective";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
 import {
@@ -113,6 +115,27 @@ function Dates({ starts, ends, onStarts, onEnds, errors, disabled }: DatesProps)
   );
 }
 
+/**
+ * 0.9.35 (P-404): the end typed, held against the first day of the contract. Gives what to
+ * say at the box, and `refuse`, asked as the form is sent: whether nothing is to be sent. The
+ * words go once the end or the contract is another.
+ */
+function useEarlyEnd(
+  ends: string,
+  contract: Contract | null,
+): [said: Record<string, string>, refuse: () => boolean] {
+  const [refused, setRefused] = useState("");
+  const problem = coverageEndProblem(ends, effectiveText(contract?.effective.starts_on));
+  const now = `${ends} ${contract?.hid}`;
+  return [
+    problem && refused === now ? { ends_on: problem } : {},
+    () => {
+      setRefused(now);
+      return problem !== "";
+    },
+  ];
+}
+
 /** What the page calls the coverage, or the item, of an HID: the name of the item. */
 function namedBy(coverages: readonly Coverage[]): (hid: string) => string {
   return (hid) => {
@@ -136,10 +159,10 @@ interface EndCoverageProps {
   /** 0.9.27: the one coverage to end was removed meanwhile: its table says so (P-386). */
   onRemoved: (error: ApiError) => void;
   /**
-   * 0.9.6 (P-213): the contract's own last day, where the page has it: an end given on
-   * that day changes nothing (D-156).
+   * The contract, once the page has it: an end on its last day changes nothing (P-213,
+   * D-156), and one before its first day is refused (P-404).
    */
-  contractEnds?: string | null;
+  contract: Contract | null;
 }
 
 /**
@@ -154,7 +177,7 @@ export function EndCoverage({
   onClose,
   onReload,
   onRemoved,
-  contractEnds,
+  contract,
 }: EndCoverageProps) {
   const [day, setDay] = useState(() => today());
   // What the server kept of each, and the day it was sent, over every press of the button.
@@ -163,11 +186,17 @@ export function EndCoverage({
   // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
   const [only] = coverages.length === 1 ? coverages : [];
   const action = useAction(only?.row_version, only?.hid, only && onRemoved);
-  const refused = fieldErrors(action.error, ["ends_on"]).shown;
+  const [early, refuseEarly] = useEarlyEnd(day, contract);
+  const refused = { ...fieldErrors(action.error, ["ends_on"]).shown, ...early };
   const [form, refusedNow] = useShownRefusal();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    // An end that every coverage has already is left as it is.
+    if (coverages.some((coverage) => coverage.ends_on !== day) && refuseEarly()) {
+      refusedNow();
+      return;
+    }
     const end = (coverage: Coverage) =>
       api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
         path: { hid: coverage.contract_hid, coverage_hid: coverage.hid },
@@ -204,6 +233,7 @@ export function EndCoverage({
 
   // 0.9.6 (P-213): an end on the contract's own last day is kept as blank by the
   // server, and the coverage follows a renewal: said before anything is sent.
+  const contractEnds = effectiveText(contract?.effective.ends_on);
   const follow = coverages.filter((coverage) => followsOnEnd(coverage, day, contractEnds)).length;
 
   const [first] = coverages;
@@ -314,6 +344,13 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
   });
   const day = today();
   const open = rows.find((row) => row.hid === ending) ?? null;
+  // The contract of the coverage to end: a row holds only its number and its vendor. The
+  // form waits for it, and opens without it where it could not be read.
+  const contract = useLoad(`contract ${open?.contract_hid}`, async (signal) =>
+    open
+      ? api.request("get", "/api/v1/contracts/{hid}", { path: { hid: open.contract_hid }, signal })
+      : null,
+  );
   // 0.9.27: a coverage that someone else removed meanwhile is said above the table, and the
   // coverage is read again, so that its row goes, and the form that ends it (P-386).
   const removed = useRemoved(found.reload);
@@ -550,10 +587,11 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
           for a time; Remove is for one that was a mistake.
         </p>
       )}
-      {mayEdit && open && (
+      {mayEdit && open && (contract.data || contract.error) && (
         <EndCoverage
           key={open.hid}
           coverages={[open]}
+          contract={contract.data ?? null}
           onEnded={changed}
           onClose={() => setEnding(null)}
           onReload={found.reload}
@@ -718,13 +756,15 @@ async function hidsOf(view: GridView, count: number): Promise<string[]> {
  * applied to many items: nothing is written to any of them.
  */
 export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsProps) {
-  const [contract, setContract] = useState("");
+  const [contract, setContract] = useState<Contract | null>(null);
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
   const [covered, setCovered] = useState(0);
   const action = useAction();
   const known = ["contract_hid", "starts_on", "ends_on"];
-  const refused = fieldErrors(action.error, known).shown;
+  const [early, refuseEarly] = useEarlyEnd(ends, contract);
+  const refused = { ...fieldErrors(action.error, known).shown, ...early };
+  const [form, refusedNow] = useShownRefusal();
   const count = chosenCount(rows);
   const whom = what ?? plural(count, "item");
   // The piece one request takes is the setting the server holds to.
@@ -734,6 +774,11 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (!contract) return;
+    if (refuseEarly()) {
+      refusedNow();
+      return;
+    }
     setCovered(0);
     const result = await action.run(async () => {
       const hids = rows.kind === "rows" ? rows.hids : view ? await hidsOf(view, rows.count) : [];
@@ -741,7 +786,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
       let number = "the contract";
       for (const batch of coverBatches(hids, piece)) {
         const made = await api.request("post", "/api/v1/contracts/{hid}/coverage", {
-          path: { hid: contract },
+          path: { hid: contract.hid },
           body: coverBody(batch, starts, ends),
         });
         done += made.length;
@@ -750,7 +795,10 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
       }
       return { done, number };
     });
-    if (!result.ok) return;
+    if (!result.ok) {
+      refusedNow();
+      return;
+    }
     const { done, number } = result.value;
     onCovered(
       `${plural(done, "item is", "items are")} now under ${number}. Nothing was written to ${done === 1 ? "it" : "any of them"}.`,
@@ -768,7 +816,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
         An item under a contract holds only the link: the number, the period and the support level
         it shows are the contract&apos;s.
       </p>
-      <form onSubmit={submit} className="stack" noValidate>
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={action.error} shown={known} labels={{ items: "The items" }} />
         {action.error && covered > 0 && (
           <p className="warning t-message t-warning">
@@ -780,7 +828,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
           <ContractField
             label="Contract"
             name="contract_hid"
-            value={contract}
+            value={contract?.hid ?? ""}
             onChange={setContract}
             blank="No contract chosen"
             disabled={action.busy}
@@ -799,7 +847,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
           <button
             type="submit"
             className="t-primary"
-            disabled={action.busy || contract === "" || count === 0}
+            disabled={action.busy || !contract || count === 0}
           >
             Cover {whom}
           </button>
@@ -1072,11 +1120,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
         <EndCoverage
           key={ending.map((one) => one.hid).join(" ")}
           coverages={ending}
-          contractEnds={
-            typeof contract.effective.ends_on.value === "string"
-              ? contract.effective.ends_on.value
-              : null
-          }
+          contract={contract}
           onEnded={changed}
           onClose={() => setEnding(null)}
           onReload={() => void readAgain(ending)}
@@ -1436,7 +1480,9 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
   const action = useAction();
-  const refused = fieldErrors(action.error, ["starts_on", "ends_on"]).shown;
+  const [early, refuseEarly] = useEarlyEnd(ends, contract);
+  const refused = { ...fieldErrors(action.error, ["starts_on", "ends_on"]).shown, ...early };
+  const [form, refusedNow] = useShownRefusal();
   // The server names an item it refuses by its place in the request.
   const labels: Record<string, string> = { items: "The items" };
   for (const [place, item] of pending.entries()) {
@@ -1446,6 +1492,10 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (refuseEarly()) {
+      refusedNow();
+      return;
+    }
     const result = await action.run(() =>
       api.request("post", "/api/v1/contracts/{hid}/coverage", {
         path: { hid: contract.hid },
@@ -1457,6 +1507,7 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
       }),
     );
     if (result.ok) onAdded(result.value.length);
+    else refusedNow();
   }
 
   return (
@@ -1467,7 +1518,7 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
         cover many items at once, use the item grid: select the rows, or all that match a filter,
         then press Cover with a contract.
       </p>
-      <form onSubmit={submit} className="stack" noValidate>
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={action.error} shown={["starts_on", "ends_on"]} labels={labels} />
         <ItemPicker
           label="Add an item"

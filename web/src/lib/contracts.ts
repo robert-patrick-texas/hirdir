@@ -379,6 +379,17 @@ export function coverBody(
 }
 
 /**
+ * 0.9.35 (P-404): what is wrong with an end given to a coverage, found before it is sent:
+ * it is before the contract's first day in force. The server takes such an end, as the
+ * coverages of an earlier term stay on record. A blank end, or a contract with no first
+ * day, refuses nothing.
+ */
+export function coverageEndProblem(ends: string, contractStarts: string): string {
+  if (ends === "" || contractStarts === "" || ends >= contractStarts) return "";
+  return `The contract starts on ${contractStarts}. Give that day or a later one.`;
+}
+
+/**
  * The most items one request puts under a contract until the setting is read: the
  * default of `max_items_per_request`.
  */
