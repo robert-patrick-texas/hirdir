@@ -88,8 +88,36 @@ async function disable(api: APIRequestContext, headers: Headers, account: Accoun
   expect(answer.status(), await answer.text()).toBe(200);
 }
 
-function range(count: number): number[] {
-  return Array.from({ length: count }, (_, place) => place + 1);
+/** As many numbers of contacts as asked for, the first one after `after`. */
+function range(count: number, after = 0): number[] {
+  return Array.from({ length: count }, (_, place) => after + place + 1);
+}
+
+/**
+ * The second account asks for a large apply and then a small one, which waits behind it, and
+ * is disabled while it waits. On a busy host the answers can take longer than the large file:
+ * the small one has then had its turn, and a further account asks for two files more.
+ */
+async function askedAndDisabled(
+  api: APIRequestContext,
+  asAdmin: Headers,
+): Promise<{ ivy: Account; many: Job; few: Job }> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const after = attempt * 1000;
+    const ivy = await createAccount(api, `e2e-${suffix}-ivy${attempt || ""}`, "inventory");
+    const asIvy = await session(api, ivy);
+    const many = await preview(api, asIvy, `contacts-${suffix}-many.csv`, range(MANY, after));
+    const few = await preview(api, asIvy, `contacts-${suffix}-few.csv`, range(2, after + MANY));
+    const first = await apply(api, asIvy, many);
+    expect(first.status, "an apply waits to be taken up by the background work").toBe("queued");
+    const second = await apply(api, asIvy, few);
+    expect(second.status, "the small file waits behind the large one").toBe("queued");
+    await disable(api, asAdmin, ivy);
+    const path = `./api/v1/imports/${encodeURIComponent(few.hid)}`;
+    const now = (await (await api.get(path, { headers: asAdmin })).json()) as Job;
+    if (now.status === "queued" || now.status === "stopped") return { ivy, many, few };
+  }
+  throw new Error("the small file had its turn before the account was disabled, five times");
 }
 
 /** The rows of the past imports that one account made. */
@@ -115,20 +143,10 @@ test("an apply is followed, left and come back to, and one that stopped is resum
   test.setTimeout(300_000);
   const seen = await watch(page.context());
 
-  // The second account asks for a large apply and then a small one, which waits behind
-  // it, and is disabled while it waits.
-  const ivy = await createAccount(request, `e2e-${suffix}-ivy`, "inventory");
-  const asIvy = await session(request, ivy);
   // Signed in before the files are asked for: a sign-in takes time, and the small file may
   // be applied meanwhile.
   const asAdmin = await session(request, account);
-  const many = await preview(request, asIvy, `contacts-${suffix}-many.csv`, range(MANY));
-  const few = await preview(request, asIvy, `contacts-${suffix}-few.csv`, [MANY + 1, MANY + 2]);
-  const first = await apply(request, asIvy, many);
-  expect(first.status, "an apply waits to be taken up by the background work").toBe("queued");
-  const second = await apply(request, asIvy, few);
-  expect(second.status, "the small file waits behind the large one").toBe("queued");
-  await disable(request, asAdmin, ivy);
+  const { ivy, many, few } = await askedAndDisabled(request, asAdmin);
 
   await signIn(page, account);
 
