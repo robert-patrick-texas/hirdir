@@ -215,18 +215,23 @@ test("so do the small forms of an item and of a circuit, one question for two fo
   const contact = await openCircuitForm(page, "Name a contact");
   await contact.locator('input[type="search"]').first().fill("Dana");
   await away.click();
-  await expect(dialog).toHaveCount(2);
-  await stay.last().click();
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog).toContainText(
+    "What is typed or chosen in Add a cost line and Name a contact, and not saved, is dropped.",
+  );
+  await stay.click();
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(CIRCUIT);
   await expect(cost.getByLabel("Line (required)")).toHaveValue("Local loop");
+  await expect(contact.locator('input[type="search"]').first()).toHaveValue("Dana");
+  await expect(contact.locator('input[type="search"]').first()).toBeFocused();
   // With the second form closed, one is asked about.
   await contact.locator('input[type="search"]').first().fill("");
   await contact.getByRole("button", { name: "Close", exact: true }).click();
   await expect(part(page, "Name a contact")).toHaveCount(0);
   await away.click();
   await expect(dialog).toHaveCount(1);
-  await expect(dialog).toContainText("Add a cost line");
+  await expect(dialog).toContainText("What is typed or chosen in Add a cost line, and");
   await leave.click();
   await expect(page).toHaveURL(/\/vendors\//);
   await expectClean(page, seen);

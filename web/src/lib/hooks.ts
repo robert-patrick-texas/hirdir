@@ -522,6 +522,11 @@ function waitsForAnother(): ApiError {
   return failure;
 }
 
+/** Whether a change was not sent at all: nobody has refused what is in it (P-386, P-401). */
+export function neverSent(error: ApiError): boolean {
+  return unsent.has(error) || tooSoon.has(error);
+}
+
 // What an action of a table has seen after a change sent for no row.
 const NO_ROW = { row: null, version: undefined };
 

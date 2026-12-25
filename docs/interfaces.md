@@ -5520,7 +5520,8 @@ the digits. It dials only what is surely one number (P-402):
   it. `+1 555 0161 (24x7)` dials `+15550161`.
 - A `(0)` after the country is not dialled.
 - Text that may be two numbers, or that has more figures than a number has, stays text:
-  `+1 555 0100 / 0101`, `+1 555 0100 24 hours`.
+  `+1 555 0100 / 0101`, `+1 555 0100 24 hours`, `+1 555 0100 100 seats`.
+- An area code of North America begins with 2 to 9: `PO 123-456-7890` stays text.
 
 ### The menu under More
 
@@ -6176,10 +6177,13 @@ closed or loaded again, the browser asks in its own words.
 A form that a press opened on the page of an item or of a circuit is behind the same gate. It does
 not save by itself, so the page asks where something in it is typed or chosen and not saved: "Leave
 the page without saving?" Leave without saving goes where the person was going. Cancel and Escape
-stay, with the form as it was and the keyboard in the field that had it last. Where a field only
+stay, with the form as it was and the keyboard in the field that had it last. Where several are
+not saved there is one question, which names them all. Where a field only
 looks for something, and the person follows a link that it found, nothing is asked. While the save
 of the form is out, the page waits for its answer, as it does for a box: stored, the next page
-opens, and refused, the page asks.
+opens, and refused, the page asks. A value that was not sent, as another change was under way, is
+sent as its box is left again. Where the session ends, the sign-in page comes at once, and what
+was not saved is lost.
 
 0.9.27: the buttons that one action serves for every row of a table take the version of
 the row pressed too (P-386 (2)). They are Make primary of an address, Return to its default

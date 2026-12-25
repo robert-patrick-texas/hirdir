@@ -13,6 +13,8 @@ interface Read {
 const LEAST = 7;
 const MOST = 15;
 const NORTH_AMERICA: readonly number[] = [8, 11];
+/** An area code of North America begins with 2 to 9: other figures are an order or a contract. */
+const AREA = /^[2-9]/;
 
 /**
  * Read one telephone number at the start of a text, or null where there is none, or where the
@@ -76,7 +78,11 @@ function readNumber(text: string): Read | null {
   const abroad = plus ? digits : digits.startsWith("00") ? digits.slice(2) : null;
   if (abroad !== null) {
     if (abroad.length < LEAST || abroad.length > MOST) return null;
-    if (abroad.startsWith("1") && !NORTH_AMERICA.includes(abroad.length)) return null;
+    if (abroad.startsWith("1")) {
+      if (!NORTH_AMERICA.includes(abroad.length) || !AREA.test(abroad.slice(1))) return null;
+      // Its last group has four figures: fewer are of something else, as "100 seats".
+      if (groups.length > 1 && (groups.at(-1)?.length ?? 0) < 4) return null;
+    }
   }
   if (digits === "" || digits.length > MOST + 2 || (marked && digits.length < LEAST)) return null;
   return { end, href: `tel:${plus ? "+" : ""}${digits}` };
@@ -90,7 +96,7 @@ export function telHref(phone: string): string | null {
 // Where a number within free text may begin: with its country, or as ten digits in the usual
 // groups, with or without the 1 before them. Not in the middle of other figures.
 const BEGINS =
-  /(?<![\p{L}\d]|\d[\s.-])(?:\(?\+\d|00\d|(?:1[ .-])?(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4})/gu;
+  /(?<![\p{L}\d]|\d[\s.-])(?:\(?\+\d|00\d|(?:1[ .-])?(?:\([2-9]\d{2}\) ?|[2-9]\d{2}[ .-])\d{3}[ .-]\d{4})/gu;
 /** The figures and marks that a number is written with, to go past those that are no number. */
 const FIGURES = /^[\d\s().+\-/]*/;
 
@@ -104,7 +110,7 @@ export function withNumbers(text: string): Array<{ text: string; number: boolean
     const read = readNumber(text.slice(from));
     // With no country it is ten figures, or eleven with the 1 before them, and no more.
     const local = !/^\(?(\+|00)/.test(found[0]);
-    if (read === null || (local && read.href.length > "tel:".length + 11)) {
+    if (read === null || (local && !/^tel:1?[2-9]\d{9}$/.test(read.href))) {
       // Not surely a number: nor is any part of the same figures.
       begins.lastIndex = from + Math.max((FIGURES.exec(text.slice(from))?.[0] ?? "").length, 1);
       continue;

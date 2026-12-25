@@ -51,6 +51,9 @@ describe("telHref", () => {
       "*555 0100#",
       "+1 555 010 0100 0101",
       "+1234567890123456",
+      "+1 555 0100 100 seats",
+      "+1 555 0100 100",
+      "+1 123 456 7890",
     ]) {
       expect(telHref(text), text).toBeNull();
     }
@@ -86,5 +89,15 @@ describe("a telephone number in free text", () => {
     expect(numbers("order 12 555 010 0145 7")).toEqual([]);
     expect(numbers("+1 555 0100 24 hours")).toEqual([]);
     expect(numbers("555 010 0145 99")).toEqual([]);
+    // No area code begins with 0 or 1, and a count after a number is no part of it.
+    for (const text of [
+      "PO 123-456-7890",
+      "Contract 100-200-3000",
+      "Order 1-100-200-3000",
+      "+1 555 0100 100 seats",
+      "212-555-0100 1 seat",
+    ]) {
+      expect(numbers(text), text).toEqual([]);
+    }
   });
 });

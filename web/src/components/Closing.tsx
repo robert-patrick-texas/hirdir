@@ -8,12 +8,13 @@ import {
   type RefObject,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { leaveNow, stayHere, waiting } from "../lib/leaving";
+import { keptNames, leaveNow, stayHere, waiting } from "../lib/leaving";
 import { AskFirst } from "./AskFirst";
 import { PageWaits, useAskedFirst } from "./Leaving";
 
@@ -64,6 +65,9 @@ function followsLinkOf(form: HTMLElement | null): boolean {
   return at instanceof HTMLAnchorElement && form?.contains(at) === true;
 }
 
+// The field that had the keyboard last, of the forms of the page.
+let last: HTMLElement | null = null;
+
 interface ClosableProps {
   /** What the form is called, as its heading has it. */
   title: string;
@@ -83,7 +87,7 @@ export function Closable({ title, within, onClose, children }: ClosableProps) {
   const saving = useRef(false);
   // Who waits for the answer to a save that is out.
   const waiters = useRef<Array<() => void>>([]);
-  const [asking, setAsking] = useState<"close" | "page" | null>(null);
+  const [asking, setAsking] = useState(false);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -101,7 +105,7 @@ export function Closable({ title, within, onClose, children }: ClosableProps) {
         });
       },
       leave: () => {
-        if (saving.current || unsaved.current || holdsWords(within.current)) setAsking("close");
+        if (saving.current || unsaved.current || holdsWords(within.current)) setAsking(true);
         else close.current();
       },
     }),
@@ -116,23 +120,27 @@ export function Closable({ title, within, onClose, children }: ClosableProps) {
     if (saving.current) await new Promise<void>((done) => waiters.current.push(done));
     return !loses();
   }
+  const form = useId();
   useAskedFirst(
     true,
     {
+      name: title,
+      form,
       settle,
       unsaved: () => saving.current || unsaved.current || holdsWords(within.current),
     },
-    () => setAsking(loses() ? "page" : null),
+    () => {},
   );
-  // One answer is for the page: where two forms ask, the question of the other goes with it.
+  // The answer is for the page, so there is one question: the first form that is not saved asks
+  // it, and names all that would be lost.
   const way = useSyncExternalStore(waiting.subscribe, waiting.get, waiting.get);
+  const asksForPage = way?.stayed && way.kept.find((box) => box.form)?.form === form;
   // The field that had the keyboard last has it again where the person stays on the page.
-  const last = useRef<HTMLElement | null>(null);
   const [stayed, setStayed] = useState(0);
   useEffect(() => {
     if (stayed === 0) return;
-    last.current?.focus({ preventScroll: true });
-    last.current?.scrollIntoView({ block: "center" });
+    last?.focus({ preventScroll: true });
+    last?.scrollIntoView({ block: "center" });
   }, [stayed]);
   useEffect(() => {
     const form = within.current;
@@ -148,7 +156,7 @@ export function Closable({ title, within, onClose, children }: ClosableProps) {
       closing.leave();
     };
     const onFocus = ({ target }: FocusEvent) => {
-      if (target instanceof HTMLElement && !target.closest("dialog, button")) last.current = target;
+      if (target instanceof HTMLElement && !target.closest("dialog, button")) last = target;
     };
     form.addEventListener("keydown", onKey);
     form.addEventListener("focusin", onFocus);
@@ -160,36 +168,32 @@ export function Closable({ title, within, onClose, children }: ClosableProps) {
   return (
     <>
       <ClosingForm.Provider value={closing}>{children}</ClosingForm.Provider>
-      {asking === "close" && (
+      {asking && (
         <AskFirst
           title="Close the form without saving?"
           confirmLabel="Close without saving"
           onConfirm={() => {
-            setAsking(null);
+            setAsking(false);
             onClose();
           }}
-          onCancel={() => setAsking(null)}
+          onCancel={() => setAsking(false)}
         >
           <p>What is typed or chosen in {title}, and not saved, is dropped.</p>
         </AskFirst>
       )}
       {/* While its save is out, and the way to another page waits for that. */}
       {way && !way.stayed && saving.current && <PageWaits asked />}
-      {asking === "page" && way?.stayed && (
+      {asksForPage && (
         <AskFirst
           title="Leave the page without saving?"
           confirmLabel="Leave without saving"
-          onConfirm={() => {
-            setAsking(null);
-            leaveNow();
-          }}
+          onConfirm={leaveNow}
           onCancel={() => {
-            setAsking(null);
             stayHere();
             setStayed((count) => count + 1);
           }}
         >
-          <p>What is typed or chosen in {title}, and not saved, is dropped.</p>
+          <p>What is typed or chosen in {keptNames(way)}, and not saved, is dropped.</p>
         </AskFirst>
       )}
     </>

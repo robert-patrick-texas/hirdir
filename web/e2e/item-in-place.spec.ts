@@ -18,6 +18,7 @@ import { read } from "./retiredSteps";
 import { hold } from "./slow";
 import { noSidewaysScroll } from "./structure";
 import { createAccount, expectClean, mark, signIn, test, watch } from "./support";
+import { ofPath } from "./tableActionSteps";
 
 let id: string;
 test.beforeEach(() => {
@@ -290,6 +291,76 @@ test("a location that is looked for is taken once it is found: not by Enter befo
   expect(await now()).toBe(third.hid);
   expect(sent).toHaveLength(2);
   await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
+});
+
+test("a value that was not sent, as another change was under way, is sent as its box is left again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  const host = `${id}-sw`;
+  const { hid } = await make(request, headers, "/items", { hostname: host });
+  const { seen, settled } = await open(page, account);
+  const path = `/items/${hid}`;
+  const { all, facts } = await openItem(page, hid, host);
+  await settled();
+  const sent = saves(page, path);
+  const tag = value(all, "Asset tag", host);
+  const NOT_SENT = "Not sent: another change is under way";
+  /** Save an asset tag that the server is slow to take, and answer what lets it go. */
+  const slowly = async (text: string) => {
+    const saving = await hold(page, "PATCH", ofPath(path));
+    await press(tag.open);
+    await tag.box.fill(text);
+    await page.keyboard.press("Enter");
+    await expect.poll(saving.asked).toBe(1);
+    return async () => {
+      saving();
+      await expect(shown(all, "asset_tag")).toContainText(text);
+      await page.unrouteAll({ behavior: "wait" });
+      await settled();
+    };
+  };
+
+  // A value from a list: left again with nothing typed anew, it is saved.
+  let taken = await slowly(`AT-1-${id}`);
+  const condition = value(facts, "Condition", host);
+  await condition.open.click();
+  await condition.box.fill("good");
+  await page.keyboard.press("Tab");
+  await expect(facts.getByText(NOT_SENT)).toBeVisible();
+  await taken();
+  await condition.box.focus();
+  let saved = answer(page, "PATCH", path);
+  await page.keyboard.press("Tab");
+  expect((await saved).status()).toBe(200);
+  await expect(shown(facts, "condition")).toHaveText(/^Good ✎/);
+  await settled();
+
+  // A text, left by a link: the page goes on once it is stored.
+  taken = await slowly(`AT-2-${id}`);
+  const description = value(all, "Description", host);
+  await description.open.click();
+  await description.box.fill("By the door");
+  await page.keyboard.press("Tab");
+  await expect(all.getByText(NOT_SENT)).toBeVisible();
+  await taken();
+  saved = answer(page, "PATCH", path);
+  await page
+    .getByRole("navigation", { name: "Path to the item" })
+    .getByRole("link", { name: "Items" })
+    .click();
+  expect((await saved).status()).toBe(200);
+  await expect(page).toHaveURL(/\/items(\?.*)?$/);
+  expect(sent.map(({ row_version, ...one }) => one)).toEqual([
+    { asset_tag: `AT-1-${id}` },
+    { condition: "good" },
+    { asset_tag: `AT-2-${id}` },
+    { description: "By the door" },
+  ]);
   await expectClean(page, seen);
 });
 

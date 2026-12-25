@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { askFirst, asksFirst, leaveFor, leaveNow, stayHere, waiting } from "./leaving";
+import { askFirst, asksFirst, keptNames, leaveFor, leaveNow, stayHere, waiting } from "./leaving";
 
 let forget: Array<() => void> = [];
 /** A box that is asked, and is answered by hand. */
-function box() {
+function box(name = "Details") {
   let answer: (saved: boolean) => void = () => {};
   const settle = vi.fn(() => new Promise<boolean>((done) => (answer = done)));
-  forget.push(askFirst({ settle, unsaved: () => true }));
+  forget.push(askFirst({ name, settle, unsaved: () => true }));
   return { settle, answer: (saved: boolean) => answer(saved) };
 }
 /** Let what waits on an answer go on. */
@@ -50,6 +50,17 @@ describe("the way to another page, while a box holds what is not saved", () => {
     expect(waiting.get()).toMatchObject({ stayed: true });
     leaveNow();
     expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("names everything that is not saved, and nothing that is", async () => {
+    const [one, two, three] = [box("Details"), box("Asset tag of sw1"), box("Move")];
+    void leaveFor(vi.fn());
+    one.answer(false);
+    two.answer(true);
+    three.answer(false);
+    await next();
+    const held = waiting.get();
+    expect(held && keptNames(held)).toBe("Details and Move");
   });
 
   it("may be taken before the server has answered, and is taken once", async () => {

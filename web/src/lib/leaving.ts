@@ -5,6 +5,10 @@
 
 /** A box that is asked before the page goes. */
 export interface Box {
+  /** What it is called, for the question that a form asks. */
+  name: string;
+  /** Of a form, which does not save by itself and asks: what tells it from the others. */
+  form?: string;
   /** Save what the box holds. Answers whether nothing of it would be lost. */
   settle: () => Promise<boolean>;
   /** Whether it holds a text that is not saved, for the browser's own question. */
@@ -14,6 +18,8 @@ export interface Box {
 /** The way that waits: while the boxes are asked, and after one of them was not saved. */
 export interface Held {
   stayed: boolean;
+  /** Once the page stayed: the boxes that are not saved, in the order that they were opened. */
+  kept: readonly Box[];
 }
 
 interface Way extends Held {
@@ -63,13 +69,14 @@ export async function leaveFor(go: () => void): Promise<void> {
     return;
   }
   const asked = held !== null && !held.stayed;
-  hold({ go, stayed: false });
+  hold({ go, stayed: false, kept: [] });
   if (asked) return;
-  const saved = await Promise.all([...boxes].map((box) => box.settle()));
+  const all = [...boxes];
+  const saved = await Promise.all(all.map((box) => box.settle()));
   // The person has gone meanwhile, without the answer.
   if (held === null) return;
   if (saved.every(Boolean)) leaveNow();
-  else hold({ ...held, stayed: true });
+  else hold({ ...held, stayed: true, kept: all.filter((_, at) => !saved[at]) });
 }
 
 /** Take the way that waits, whatever is not saved: the boxes are done, or the person chose to. */
@@ -82,6 +89,12 @@ export function leaveNow(): void {
   } finally {
     going = false;
   }
+}
+
+/** What is not saved, by name, for the one question of the page: "Details and Add a segment". */
+export function keptNames({ kept }: Held): string {
+  const names = kept.map(({ name }) => name);
+  return [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(" and ");
 }
 
 /** Forget a way that was not taken, as its box is saved now, or was put back. */

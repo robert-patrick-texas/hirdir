@@ -19,6 +19,7 @@ import { plural } from "../lib/format";
 import {
   type Action,
   hearChanges,
+  neverSent,
   useAction,
   useAsked,
   useHeld,
@@ -105,6 +106,10 @@ function useInPlace({ value, record, save, reload }: InPlaceProps) {
     if (byKey) setLanded(({ count }) => ({ count: count + 1 }));
   }
 
+  // Whether the last value was not sent, as another change was under way: it is sent again as
+  // the box is left again, where one that was refused is not.
+  const unsent = useRef(false);
+
   /** Send a value, at the version given. Answers whether it is stored. */
   async function sent(next: string, at: number, left: boolean, undoing: boolean) {
     const was = stored;
@@ -112,6 +117,7 @@ function useInPlace({ value, record, save, reload }: InPlaceProps) {
       version: at,
       hid: record.hid,
     });
+    unsent.current = !result.ok && neverSent(result.error);
     if (!result.ok) return false;
     const { row_version } = result.value;
     setTook({ value: next, version: row_version });
@@ -138,7 +144,7 @@ function useInPlace({ value, record, save, reload }: InPlaceProps) {
   const store = (next: string, left = false) => once(sent(next, version, left, false));
   const putBack = ({ value, version }: Undo) => once(sent(value, version, false, true));
 
-  return { stored, ahead, open, setOpen, said, action, button, close, store, putBack, out };
+  return { stored, ahead, open, setOpen, said, action, button, close, store, putBack, out, unsent };
 }
 
 /** What Undo sends: the value that was there, at the version that the save was answered with. */
@@ -399,7 +405,10 @@ export function TextInPlace(props: TextInPlaceProps) {
     }
     if (left && refused.current === typed) return false;
     refused.current = typed;
-    if (!(await store(next, left))) return false;
+    if (!(await store(next, left))) {
+      if (at.unsent.current) refused.current = null;
+      return false;
+    }
     refused.current = null;
     text.undo();
     return true;
@@ -407,7 +416,7 @@ export function TextInPlace(props: TextInPlaceProps) {
   const left = useLeft(() => void send(true));
   useAskedFirst(
     asked(at),
-    { settle: () => send(true), unsaved: () => at.open && typed.trim() !== stored },
+    { name: label, settle: () => send(true), unsaved: () => at.open && typed.trim() !== stored },
     () => intoView(box.current ?? at.button.current),
   );
 
@@ -578,6 +587,7 @@ export function ListInPlace(props: ListInPlaceProps) {
     setMarked(null);
     setUncertain(false);
     if (!(await store(option.value, left))) {
+      if (at.unsent.current) refused.current = null;
       // The list would cover the refusal, and what is offered with it.
       setListed(false);
       return false;
@@ -624,7 +634,7 @@ export function ListInPlace(props: ListInPlaceProps) {
   const left = useLeft(() => void leaveOnce());
   useAskedFirst(
     asked(at),
-    { settle: leaveOnce, unsaved: () => at.open && (touched || marked !== null) },
+    { name: label, settle: leaveOnce, unsaved: () => at.open && (touched || marked !== null) },
     () => {
       intoView(box.current ?? at.button.current);
       setListed(false);
