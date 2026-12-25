@@ -96,8 +96,8 @@ test("on a contract's page, the agreement chosen and the renewal typed stay whil
   await expect(page.getByRole("heading", { level: 1, name: number })).toBeVisible();
   const into = region(page, "Support agreement");
   const chosen = into.getByLabel("Put it into");
-  await expect(chosen.locator("option", { hasText: `Agreement ${id}` })).toHaveCount(1);
   await settled();
+  await expect(chosen.locator("option", { hasText: `Agreement ${id}` })).toHaveCount(1);
   await chosen.selectOption(agreement.hid);
   await region(page, "Renew").getByRole("button", { name: "Renew", exact: true }).click();
   const renewal = page.getByTestId("renew-form");
@@ -320,8 +320,8 @@ test("on an owner's page, the person chosen to add stays while another is remove
   await expect(table.locator("tbody tr")).toHaveCount(2);
   const adding = region(page, "Add a person");
   const contact = adding.getByRole("combobox", { name: "Contact (required)" });
-  await expect(contact.locator("option", { hasText: `Kim Example ${id}` })).toHaveCount(1);
   await settled();
+  await expect(contact.locator("option", { hasText: `Kim Example ${id}` })).toHaveCount(1);
   await contact.selectOption({ label: `Kim Example ${id}` });
   const kim = await contact.inputValue();
 
@@ -494,8 +494,8 @@ test("an agreement and a person chosen, which somebody else has meanwhile made t
   await expect(page.getByRole("heading", { level: 1, name: number })).toBeVisible();
   const into = region(page, "Support agreement");
   const chosen = into.getByLabel("Put it into");
-  await expect(chosen.locator("option", { hasText: `Agreement ${id}` })).toHaveCount(1);
   await settled();
+  await expect(chosen.locator("option", { hasText: `Agreement ${id}` })).toHaveCount(1);
   await chosen.selectOption(agreement.hid);
 
   // Somebody else puts the contract into that agreement; a save of Details is refused, and
@@ -518,8 +518,8 @@ test("an agreement and a person chosen, which somebody else has meanwhile made t
   await page.goto(`.${ownerPath}`);
   const adding = region(page, "Add a person");
   const contact = adding.getByRole("combobox", { name: "Contact (required)" });
-  await expect(contact.locator("option", { hasText: `Kim Example ${id}` })).toHaveCount(1);
   await settled();
+  await expect(contact.locator("option", { hasText: `Kim Example ${id}` })).toHaveCount(1);
   await contact.selectOption({ label: `Kim Example ${id}` });
   await make(request, headers, `${ownerPath}/members`, { contact_hid: kim.hid });
   const table = region(page, "People").getByTestId("owner-people");
