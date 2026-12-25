@@ -4,7 +4,7 @@
 // history entry: Back and Forward bring them again with that page, and nothing else does.
 
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { hearChanges } from "../lib/hooks";
 import { NOTICE } from "../lib/notice";
 
@@ -30,18 +30,21 @@ function madeOf(state: unknown): Made | null {
     : null;
 }
 
-/** The record a create made, as the page it went on to was reached with. */
-export function useCreated(): Made | null {
-  const { state } = useLocation();
-  // The same record for as long as the page is on the same entry of the history.
-  return useMemo(() => madeOf(state), [state]);
+/** Go on to the page of a record just made, which says so with <Created> (P-405). */
+export function useGoToMade(): (kind: string, name: string, to: string) => void {
+  const navigate = useNavigate();
+  return (kind, name, to) => void navigate(to, { state: createdState({ kind, name, to }) });
 }
 
 /**
- * "<Kind> <name> created.", the name a link to the record. The words are taken away
+ * "<Kind> <name> created.", the name a link to the record, on a page that a create went
+ * on to, and nothing on a page reached another way. The words are taken away
  * while the next change is sent, as the page's other answers are.
  */
-export function Created({ made }: { made: Made | null }) {
+export function Created() {
+  const { state } = useLocation();
+  // The same record for as long as the page is on the same entry of the history.
+  const made = useMemo(() => madeOf(state), [state]);
   const [away, setAway] = useState<Made | null>(null);
   const heard = useEffectEvent((what: "sent" | "done" | "refused") => {
     if (what === "sent") setAway(made);

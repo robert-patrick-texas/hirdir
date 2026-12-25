@@ -1,10 +1,10 @@
 import { type FormEvent, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { BoxTree } from "../components/BoxTree";
 import { ColourShown, useNextColour } from "../components/ColourPicker";
-import { Created, useCreated } from "../components/Created";
+import { Created, useGoToMade } from "../components/Created";
 import { FormFields } from "../components/FormFields";
 import { GapLinks, useGridGaps } from "../components/GapLinks";
 import type { GridColumn } from "../components/grid/columns";
@@ -222,7 +222,7 @@ const SPECS: readonly FieldSpec[] = [
 export function Operators() {
   useTitle("Operators");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   // 0.9.13: a press of a gap starts the grid on it, and marks it only while it is shown (P-280).
@@ -242,7 +242,7 @@ export function Operators() {
       </p>
       {adding && (
         <NewOperator
-          onCreated={(operator) => navigate(operatorPath(operator.hid))}
+          onCreated={(operator) => goToMade("Operator", operator.label, operatorPath(operator.hid))}
           onCancel={() => setAdding(false)}
         />
       )}
@@ -294,8 +294,6 @@ export function OperatorDetail() {
     api.request("get", "/api/v1/operators/{hid}", { path: { hid }, signal }),
   );
   const [done, setDone] = useState("");
-  // 0.9.13: the operator just made, by Make an operator or the New user form (P-284).
-  const created = useCreated();
   const record = operator.data;
   const mark = markOf(record);
   useTitle(record ? record.label : "Operator");
@@ -313,7 +311,8 @@ export function OperatorDetail() {
       <h1>{mark ? <OperatorMark mark={mark} testId="operator-heading" /> : "Operator"}</h1>
       <Problem error={operator.error} />
       <Notice text={done} />
-      <Created made={created} />
+      {/* 0.9.13: made by Make an operator or the New user form too (P-284). */}
+      <Created />
       {operator.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

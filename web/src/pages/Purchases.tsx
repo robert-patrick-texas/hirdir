@@ -1,7 +1,8 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useMatch, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, NavLink, useMatch, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
+import { Created, useGoToMade } from "../components/Created";
 import { CheckField, SelectField, TextAreaField, TextField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
@@ -194,7 +195,7 @@ const REQUEST_SPECS: FieldSpec[] = [
 export function Purchases() {
   useTitle("Purchases");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   const [adding, setAdding] = useState(false);
@@ -216,7 +217,9 @@ export function Purchases() {
           specs={REQUEST_SPECS}
           start={{ status: "pending" }}
           create={(body) => api.request("post", "/api/v1/purchase-requests", { body })}
-          onCreated={(request) => navigate(requestPath(request.hid))}
+          onCreated={(request) =>
+            goToMade("Purchase request", request.reference, requestPath(request.hid))
+          }
           onCancel={() => setAdding(false)}
           submitLabel="Create request"
         >
@@ -500,6 +503,7 @@ export function PurchaseDetail() {
       </h1>
       <Problem error={request.error} />
       <Notice text={done} />
+      <Created />
       {request.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

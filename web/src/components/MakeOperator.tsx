@@ -8,14 +8,13 @@
 // another operator's, opens them too, with the refusal at the field and nothing lost.
 
 import { type FormEvent, useId, useRef, useState } from "react";
-import { useNavigate } from "react-router";
 import { api } from "../api";
 import { readColour } from "../lib/colour";
 import { useAction } from "../lib/hooks";
 import { labelProblem, refusedField } from "../lib/onboarding";
 import { operatorPath } from "../lib/operators";
 import { ColourField, NEXT_COLOUR_HINT, readColours, useNextColour } from "./ColourPicker";
-import { createdState } from "./Created";
+import { useGoToMade } from "./Created";
 import { TextField } from "./Field";
 import { Problem } from "./Problem";
 
@@ -29,7 +28,7 @@ interface MakeOperatorProps {
 }
 
 export function MakeOperator({ contactHid, label: proposed, who }: MakeOperatorProps) {
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const action = useAction();
   // Open where the name is no label, or once the server refused the label or the colour:
   // then they are typed here, until Cancel.
@@ -60,8 +59,7 @@ export function MakeOperator({ contactHid, label: proposed, who }: MakeOperatorP
       if (refusedField(result.error.fields)) setOpen(true);
       return;
     }
-    const to = operatorPath(result.value.hid);
-    navigate(to, { state: createdState({ kind: "Operator", name: result.value.label, to }) });
+    goToMade("Operator", result.value.label, operatorPath(result.value.hid));
   }
 
   function press() {

@@ -14,6 +14,7 @@ import { Addresses, ManagementAddresses } from "../components/Addresses";
 import { BringBackElsewhere, refusedForItsPlace } from "../components/BringBack";
 import { ConnectedCircuits } from "../components/CircuitConnections";
 import { ConfirmButton } from "../components/ConfirmButton";
+import { Created, useGoToMade } from "../components/Created";
 import {
   FromAbove,
   InheritedFrom,
@@ -565,7 +566,7 @@ const COLUMNS: GridColumn<DeviceGroup>[] = [
 export function DeviceGroups() {
   useTitle("Groups");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   // 0.9.23: a link may ask for the retired and the drafts too, as that to what a system
@@ -613,7 +614,7 @@ export function DeviceGroups() {
       {adding && (
         <NewGroup
           onCancel={() => setAdding(false)}
-          onCreated={(group) => navigate(groupPath(group.hid))}
+          onCreated={(group) => goToMade("Group", group.name, groupPath(group.hid))}
         />
       )}
       <DataGrid<DeviceGroup>
@@ -999,6 +1000,7 @@ export function DeviceGroupDetail() {
       </h1>
       <Problem error={group.error} />
       <Notice {...done} />
+      <Created />
       {group.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

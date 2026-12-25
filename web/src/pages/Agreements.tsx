@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { type ApiError, api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
@@ -14,6 +14,7 @@ import {
   StatusMarks,
   SupportLink,
 } from "../components/ContractParts";
+import { Created, useGoToMade } from "../components/Created";
 import { SelectField, TextField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
@@ -264,7 +265,7 @@ function useLists() {
 export function Agreements() {
   useTitle("Support agreements");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   // A count of the worklist asks for the drafts and the retired ones it counted (P-397).
@@ -290,7 +291,9 @@ export function Agreements() {
           specs={specs}
           start={{ status: "active", record_status: "active" }}
           create={(body) => api.request("post", "/api/v1/agreements", { body })}
-          onCreated={(agreement) => navigate(agreementPath(agreement.hid))}
+          onCreated={(agreement) =>
+            goToMade("Support agreement", agreement.name, agreementPath(agreement.hid))
+          }
           onCancel={() => setAdding(false)}
           submitLabel="Create agreement"
         />
@@ -352,7 +355,7 @@ export function AgreementDetail() {
     [lists],
   );
   const money = useMoney();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   // Its contracts, read once for the table of them and for the form of a renewal.
   const contracts = useLoad(
     `agreement-contracts ${hid} ${record?.row_version ?? ""} ${turn}`,
@@ -407,6 +410,7 @@ export function AgreementDetail() {
       <Problem error={agreement.error} />
       <Problem error={listsError} />
       <Notice text={done} />
+      <Created />
       {agreement.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         // A change of the agreement that was read before its next term began is refused
@@ -539,7 +543,9 @@ export function AgreementDetail() {
                   body: { ...body, agreement_hid: record.hid },
                 })
               }
-              onCreated={(contract) => navigate(contractPath(contract.hid))}
+              onCreated={(contract) =>
+                goToMade("Contract", contract.number, contractPath(contract.hid))
+              }
               onCancel={() => setAdding(false)}
               submitLabel="Create contract"
             >

@@ -4,11 +4,12 @@
 // they cost, and a page each, with its circuits to add, several at once, and to take out.
 
 import { type FormEvent, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { BeforeRefusal, type Stopped } from "../components/BeforeRefusal";
 import { CircuitsGrid } from "../components/CircuitsGrid";
+import { Created, useGoToMade } from "../components/Created";
 import { CIRCUIT_GROUP_COLUMNS, howInColumn } from "../components/grid/circuitColumns";
 import { DataGrid, type GridAction } from "../components/grid/DataGrid";
 import { InOtherSystems } from "../components/InOtherSystems";
@@ -139,7 +140,7 @@ function useGroupLists() {
 export function CircuitGroups() {
   useTitle("Circuit groups");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   const [adding, setAdding] = useState(false);
@@ -167,7 +168,7 @@ export function CircuitGroups() {
           specs={specs}
           start={{ record_status: "active", kind: "collection" }}
           create={(body) => api.request("post", "/api/v1/circuit-groups", { body })}
-          onCreated={(group) => navigate(circuitGroupPath(group.hid))}
+          onCreated={(group) => goToMade("Circuit group", group.name, circuitGroupPath(group.hid))}
           onCancel={() => setAdding(false)}
           submitLabel="Create group"
         />
@@ -237,6 +238,7 @@ export function CircuitGroupDetail() {
       <Problem error={group.error} />
       <Problem error={lists.error} />
       <Notice text={done} />
+      <Created />
       {group.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

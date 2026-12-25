@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
-import { Created, createdState, useCreated } from "../components/Created";
+import { Created, useGoToMade } from "../components/Created";
 import { GapLinks, useGridGaps } from "../components/GapLinks";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
@@ -209,7 +209,7 @@ function contactSpecs(tags: readonly string[], current: Contact | null = null): 
 export function Contacts() {
   useTitle("Contacts");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   // 0.9.17: a link may ask for the retired and the drafts too, as the contacts of one
@@ -238,10 +238,9 @@ export function Contacts() {
           specs={specs}
           start={{ record_status: "active" }}
           create={(body) => api.request("post", "/api/v1/contacts", { body })}
-          onCreated={(contact) => {
-            const to = `/contacts/${encodeURIComponent(contact.hid)}`;
-            navigate(to, { state: createdState({ kind: "Contact", name: contact.name, to }) });
-          }}
+          onCreated={(contact) =>
+            goToMade("Contact", contact.name, `/contacts/${encodeURIComponent(contact.hid)}`)
+          }
           onCancel={() => setAdding(false)}
           submitLabel="Create contact"
         >
@@ -314,7 +313,6 @@ export function ContactDetail() {
   );
   const tags = useTags();
   const [done, setDone] = useState("");
-  const created = useCreated();
   const record = contact.data;
   useTitle(record ? record.name : "Contact");
   const specs = useMemo(
@@ -349,7 +347,7 @@ export function ContactDetail() {
       <Problem error={contact.error} />
       <Problem error={tags.error} />
       <Notice text={done} />
-      <Created made={created} />
+      <Created />
       {contact.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>

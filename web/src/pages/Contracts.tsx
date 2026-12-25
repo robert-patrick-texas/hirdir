@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { ContractContacts } from "../components/ContractContacts";
@@ -16,6 +16,7 @@ import {
 } from "../components/ContractParts";
 import { ContractsTable } from "../components/ContractsTable";
 import { ContractCoverage } from "../components/Coverage";
+import { Created, useGoToMade } from "../components/Created";
 import { SelectField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
@@ -334,7 +335,7 @@ function useContractLists() {
 export function Contracts() {
   useTitle("Contracts");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   const [adding, setAdding] = useState(false);
@@ -372,7 +373,9 @@ export function Contracts() {
           specs={specs}
           start={{ status: "active", record_status: "active" }}
           create={(body) => api.request("post", "/api/v1/contracts", { body })}
-          onCreated={(contract) => navigate(contractPath(contract.hid))}
+          onCreated={(contract) =>
+            goToMade("Contract", contract.number, contractPath(contract.hid))
+          }
           onCancel={() => setAdding(false)}
           submitLabel="Create contract"
         />
@@ -588,6 +591,7 @@ export function ContractDetail() {
       <Problem error={contract.error} />
       <Problem error={listsError} />
       <Notice text={done} />
+      <Created />
       {contract.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         // A change of the contract that was read before its next term began is refused

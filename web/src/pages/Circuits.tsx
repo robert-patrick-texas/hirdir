@@ -2,7 +2,7 @@
 // each, which says whom to call first (P-402).
 
 import { type ReactNode, useMemo, useState } from "react";
-import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, NavLink, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { CircuitContacts } from "../components/CircuitContacts";
@@ -17,6 +17,7 @@ import {
 } from "../components/CircuitParts";
 import { CircuitsGrid } from "../components/CircuitsGrid";
 import { CircuitBand, CircuitFigures, CircuitHead } from "../components/CircuitTop";
+import { Created, useGoToMade } from "../components/Created";
 import { History } from "../components/History";
 import { InOtherSystems } from "../components/InOtherSystems";
 import {
@@ -441,7 +442,7 @@ function NewCircuit({
 export function Circuits() {
   useTitle("Circuits");
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goToMade = useGoToMade();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
   // As the item grid takes them, `archived=1` and `drafts=1`, or by the names of the
@@ -461,7 +462,7 @@ export function Circuits() {
       {adding && (
         <NewCircuit
           onCancel={() => setAdding(false)}
-          onCreated={(circuit) => navigate(circuitPath(circuit.hid))}
+          onCreated={(circuit) => goToMade("Circuit", circuit.name, circuitPath(circuit.hid))}
         />
       )}
       <CircuitsGrid
@@ -511,6 +512,7 @@ export function CircuitDetail() {
       <Problem error={circuit.error} />
       <Problem error={choices.error} />
       <Notice text={done} />
+      <Created />
     </>
   );
   return (
