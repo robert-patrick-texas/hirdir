@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import {
@@ -18,7 +18,7 @@ import {
   typedFamily,
 } from "../lib/addresses";
 import { type Removed, useAction, useLoad, useRemoved } from "../lib/hooks";
-import { EVERY, useNetworkOptions } from "../lib/lists";
+import { EVERY, useNetworkOptions, useRefreshAfterChanges } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import type { SortColumns } from "../lib/sort";
@@ -104,8 +104,19 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       signal,
     }),
   );
-  const networks = useNetworkOptions();
   const rows = addresses.data?.items ?? [];
+  // The address whose form is open: none once its row has gone.
+  const open = rows.find((address) => address.hid === editing) ?? null;
+  // 0.9.36: read again after a change elsewhere on the page too, as Make it a stack moves the
+  // addresses to the stack (P-409). Not while the form of an address is open: it would go with
+  // its row, and what is typed in it. They are read again when it closes.
+  const { refresh } = addresses;
+  const shut = open === null;
+  const readAgain = useCallback(() => {
+    if (shut) refresh();
+  }, [shut, refresh]);
+  useRefreshAfterChanges(readAgain);
+  const networks = useNetworkOptions();
   // 0.9.27: an address that someone else removed meanwhile is said above the table, and the
   // addresses are read again, so that its row goes, and its form (P-386).
   const removed = useRemoved(addresses.reload);
@@ -119,7 +130,6 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   // The primary management addresses first, as the server lists them, until a header is
   // pressed.
   const sorting = useSorting(rows, COLUMNS);
-  const open = rows.find((address) => address.hid === editing) ?? null;
 
   // 0.9.27: an address changed or removed from its row leaves the form of another open,
   // with what was typed in it (P-386).
@@ -275,7 +285,10 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           }}
           onReload={addresses.reload}
           onRemoved={removed.heard}
-          onClose={() => setEditing("")}
+          onClose={() => {
+            setEditing("");
+            refresh();
+          }}
         />
       )}
       {/* 0.9.25: offered once the addresses are read, so that the new one is offered as the
@@ -286,6 +299,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
             type="button"
             onClick={() => {
               setDone("");
+              if (open) refresh();
               setEditing("");
               setAdding(true);
             }}

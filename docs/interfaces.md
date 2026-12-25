@@ -4460,7 +4460,10 @@ What 0.9.6 changes:
   blank; a refusal of the name, of the item or of a member is said beside it, by its row
   for a member. Afterwards the stack's page is shown, which says at the top that the
   stack was made of the item, member 1, and how many more members it has, once: not
-  again when the page is loaded again or come back to. An item known
+  again when the page is loaded again or come back to. 0.9.36: where text typed in
+  another form holds the page, and the person stays, the item's page says the same, with
+  the stack as a link. The form is closed, the item and its addresses are read again, and
+  what was typed stays (P-409). An item known
   by its host name alone, with no name, no asset tag and no serial number with a model,
   would be left with nothing to know it by once a stack takes that host name, which the
   server refuses: Make it a stack is not offered for it, and in its place the fact says
@@ -4527,7 +4530,10 @@ What 0.9.13 adds, for the daily work of an Admin and of an operator (P-280 to P-
   contact a link, as such a user is one of both gaps; where it is behind none that is
   not retired and has a contact that is not, Make an operator makes one in one press, with
   the username as its label and the next unused colour, read when it is pressed, and
-  leads to it (P-284). Where the label would be no label, a contact's name over 40
+  leads to it (P-284). 0.9.36: where text typed in another form holds the page, and the
+  person stays, the page says that the operator was created, with a link to it, reads the
+  person again, and offers no second one (P-409). So does the page of a contact. Where
+  the label would be no label, a contact's name over 40
   characters or with a semicolon, there is no press that must fail: the label and the
   colour are open at once, the fault said at the label in plain words and nothing sent
   until it is put right. A label another operator has, refused by the server, opens

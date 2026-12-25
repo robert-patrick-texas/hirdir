@@ -25,7 +25,6 @@ import {
   outOfView,
   type Removed,
   removedMeanwhile,
-  sendFor,
   staleAfterLost,
   useAction,
   useHeld,
@@ -1401,7 +1400,7 @@ describe("a second change of a record before the page has read the first", () =>
     await act(async () => root.unmount());
   });
 
-  // Up and Down send each value whose place number changes, and not always the one pressed.
+  // An order names every row of its list, and not only the one that was moved.
   it("is not sent where any record it sends is one that the change before made newer", async () => {
     const pressed = { version: 1, hid: "ROW-000071" };
     const moved = { version: 1, hid: "ROW-000072" };
@@ -1409,7 +1408,7 @@ describe("a second change of a record before the page has read the first", () =>
     const send = vi.fn(() => Promise.resolve({ hid: "ROW-000072", row_version: 2 }));
     const press = () =>
       act(async () => {
-        await part.now.run(() => sendFor(moved, send), pressed, [moved]);
+        await part.now.run(send, pressed, [moved]);
       });
     await press();
     expect(send).toHaveBeenCalledTimes(1);
@@ -1527,30 +1526,6 @@ describe("one useAction for the rows of a table: the row pressed, at its version
     await part.read({ "ROW-000021": 4, "ROW-000022": 3 });
     expect(await part.run(send, { version: 4, hid: "ROW-000021" })).toMatchObject({ ok: true });
     expect(send).toHaveBeenCalledTimes(2);
-    await part.leave();
-  });
-
-  // 0.9.27: Up and Down send each value whose place number changes. The value moved is not
-  // among them where its number stays, so the refusal is of another value, whose version
-  // Reload makes newer (review of round 3, pages-1).
-  it("keeps a stale refusal of a change that sends several rows for the row refused: a press after Reload is sent once that row is read newer", async () => {
-    const part = await rowAction({ "ROW-000031": 1, "ROW-000032": 1 });
-    const first = stale();
-    const other = { version: 1, hid: "ROW-000032" };
-    const pressed = { version: 1, hid: "ROW-000031" };
-    await part.run(() => sendFor(other, () => Promise.reject(first)), pressed);
-    expect(part.now.refusal("ROW-000031")?.stale).toBe(true);
-    noteReload(first);
-    const send = vi.fn(() => Promise.resolve({}));
-    // Before the rows read again have come, the press would send the version refused.
-    expect(await part.run(() => sendFor(other, send), pressed)).toMatchObject({ ok: false });
-    expect(send).not.toHaveBeenCalled();
-    expect(part.now.error?.title).toBe("Not sent: record still loading");
-    // The rows read again: the other row is newer, and the row pressed keeps its version.
-    await part.read({ "ROW-000031": 1, "ROW-000032": 2 });
-    const newer = { version: 2, hid: "ROW-000032" };
-    expect(await part.run(() => sendFor(newer, send), pressed)).toMatchObject({ ok: true });
-    expect(send).toHaveBeenCalledTimes(1);
     await part.leave();
   });
 });

@@ -22,6 +22,7 @@ import {
   noUsersWords,
   operatorLabelOf,
   operatorsCell,
+  personTurn,
   queryOf,
   refusedField,
   typeLabel,
@@ -304,6 +305,13 @@ describe("who is what, on the lists of people (P-280)", () => {
     expect(behindOperator([])).toBe(false);
     expect(behindOperator([brief("old", "retired")])).toBe(false);
     expect(behindOperator([brief("old", "retired"), brief("new", "draft")])).toBe(true);
+  });
+
+  it("has the parts of the page read again once an operator is made, at the same version", () => {
+    const person = { row_version: 3, operators: [] };
+    const made = { row_version: 3, operators: [{ hid: "OPR-000001" }] };
+    expect(personTurn(made)).not.toBe(personTurn(person));
+    expect(personTurn({ ...made, row_version: 4 })).not.toBe(personTurn(made));
   });
 
   it("keeps the gap of the users in the address, and asks the server for it", () => {

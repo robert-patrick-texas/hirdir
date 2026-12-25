@@ -542,6 +542,14 @@ export function makeStackGoes(item: StandsAlone): string[] {
 }
 
 /**
+ * Whether the switch itself is changed as a stack is made of it: it gives up what it has of its
+ * own. Its addresses, and what runs on it, are other records (P-409).
+ */
+export function givesUp(item: StandsAlone): boolean {
+  return makeStackGoes({ ...item, addresses: [], hosted_count: 0 }).length > 0;
+}
+
+/**
  * The systems a switch made into a stack is registered with, by their names (P-349): those
  * that know the node have the stack from then on, and those that know the hardware it.
  */
@@ -577,9 +585,16 @@ export function makeStackText(
   return `To the stack from ${name}: ${listed(goes)}. ${name} gives them up and has them from the stack from then on. ${stays}`;
 }
 
-/** What the stack's page says once the stack is made (P-243). */
-export function madeStackText(stack: string, name: string, more: number): string {
+/**
+ * What is said once the stack is made: by its own page as words (P-243), and by the page of the
+ * switch with the stack as a link (P-409).
+ */
+export function madeStackParts(
+  stack: { to: string; text: string },
+  name: string,
+  more: number,
+): SaidPart[] {
   const others =
     more === 0 ? "" : more === 1 ? ", with 1 more member" : `, with ${more} more members`;
-  return `The stack ${stack} was made of ${name}, member 1${others}.`;
+  return ["The stack ", stack, ` was made of ${name}, member 1${others}.`];
 }

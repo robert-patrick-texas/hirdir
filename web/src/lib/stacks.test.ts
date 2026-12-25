@@ -3,6 +3,7 @@ import { ITEM_WORDS, parseFilter } from "./filter";
 import {
   dropsOf,
   dropsText,
+  givesUp,
   groupWords,
   hostedText,
   joinedText,
@@ -11,7 +12,7 @@ import {
   leavingBody,
   leavingPreset,
   leavingText,
-  madeStackText,
+  madeStackParts,
   makeStackGoes,
   makeStackText,
   memberText,
@@ -404,6 +405,12 @@ describe("a switch that stands alone made a stack (P-243)", () => {
     );
   });
 
+  it("know whether the switch itself is changed: not where it has nothing of its own (P-409)", () => {
+    expect(givesUp({ hostname: "sw1" })).toBe(true);
+    expect(givesUp({ planned_location: { path: "Campus > C05" } })).toBe(true);
+    expect(givesUp({ hostname: null, owner: null, addresses: [{}], hosted_count: 2 })).toBe(false);
+  });
+
   it("says what runs on a switch goes to the stack, with the count (P-252)", () => {
     expect(hostedText(0)).toBe("");
     expect(hostedText(undefined)).toBe("");
@@ -446,9 +453,11 @@ describe("a switch that stands alone made a stack (P-243)", () => {
   });
 
   it("says what was made, with how many more members", () => {
-    expect(madeStackText("s1", "sw1", 0)).toBe("The stack s1 was made of sw1, member 1.");
-    expect(madeStackText("s1", "sw1", 1)).toBe(
-      "The stack s1 was made of sw1, member 1, with 1 more member.",
-    );
+    const stack = { to: "/groups/GRP-000001", text: "s1" };
+    const text = (more: number) => saidWords(madeStackParts(stack, "sw1", more));
+    expect(text(0)).toBe("The stack s1 was made of sw1, member 1.");
+    expect(text(1)).toBe("The stack s1 was made of sw1, member 1, with 1 more member.");
+    expect(text(2)).toBe("The stack s1 was made of sw1, member 1, with 2 more members.");
+    expect(madeStackParts(stack, "sw1", 0)).toContain(stack);
   });
 });

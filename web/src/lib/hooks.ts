@@ -358,9 +358,9 @@ export interface Action {
   /**
    * Run a change. Answers its value, or the refusal, which `error` holds too. `row` is the
    * record of a row of a table that the change is sent with, as the page had it at the press.
-   * `others` are the other records that the change sends, each with `sendFor`. 0.9.33: and those
-   * that the server changes with it and does not name in its answer, as the address that was
-   * the primary one before (P-397).
+   * `others` are the other records that the change sends. 0.9.33: and those that the server
+   * changes with it and does not name in its answer, as the address that was the primary one
+   * before (P-397).
    */
   run: <T>(
     change: () => Promise<T>,
@@ -532,26 +532,6 @@ export function neverSent(error: ApiError): boolean {
 // What an action of a table has seen after a change sent for no row.
 const NO_ROW = { row: null, version: undefined };
 
-// 0.9.27: the record a change that sends several was refused for (review of round 3, pages-1).
-const refusedFor = new WeakMap<ApiError, Row>();
-
-/**
- * Send one request of a change that sends several records, as Up and Down send each value
- * whose place number changes, and name the record it sends. A stale refusal is then kept for
- * that record, not for the row pressed, which may not be among them.
- */
-export async function sendFor<T>(record: Row, request: () => Promise<T>): Promise<T> {
-  try {
-    const value = await request();
-    noteAnswer(value, record.hid);
-    return value;
-  } catch (thrown) {
-    const failure = toApiError(thrown);
-    refusedFor.set(failure, record);
-    throw failure;
-  }
-}
-
 // 0.9.27: the refusals told to a table, of a row whose record someone else removed meanwhile.
 const removals = new WeakSet<ApiError>();
 
@@ -665,10 +645,6 @@ export function noticeClass(error: ApiError): string {
  * rule above then holds for the row of the last change, whose refusal `refusal` gives the
  * row (P-386 (2)).
  *
- * 0.9.27: a change that sends several records names each with `sendFor`. Its stale refusal
- * is kept for the record refused, so that a press of the same row after Reload is not sent
- * until the page holds that record newer, and then is (review of round 3, pages-1).
- *
  * 0.9.27: a change taken gives the version of the record it answers. Until the page has read
  * that version, or a newer one, the next change of that record from any form of the page is
  * sent only at the version answered, by a form that holds it, as a form of details and the
@@ -714,37 +690,24 @@ export function useAction(
     version: own,
     hid,
   });
-  // The versions the page has of the rows of a table, as it has them now, and what the table
-  // is told of a row removed meanwhile.
-  const rows = useRef(typeof version === "function" ? version : undefined);
+  // What the table is told of a row removed meanwhile.
   const gone = useRef(removed);
   useEffect(() => {
     record.current = { version: own, hid };
-    rows.current = typeof version === "function" ? version : undefined;
     gone.current = removed;
   });
-  // The last stale refusal, the version it refused, the record of that version, and the
-  // record whose press sent it.
+  // The last stale refusal, the version it refused, and the record of that version.
   const refused = useRef<{
     error: ApiError;
     at: number;
     whose: string | undefined;
-    pressed: string | undefined;
   } | null>(null);
   const send = useCallback<Action["run"]>(async (change, of, others = []) => {
     const { version: at, hid: whose } = of ?? record.current;
     setSeen((was) => (of ? { row: of.hid, version: of.version } : was.row === null ? was : NO_ROW));
     const was = refused.current;
-    // The version the page holds of the record refused, where this press sends it again: the
-    // record pressed, or another that a press of the same row sent and was refused for.
-    const holds = !was
-      ? undefined
-      : was.whose === whose
-        ? at
-        : was.pressed === whose && was.whose !== undefined
-          ? rows.current?.(was.whose)
-          : undefined;
-    const reloading = was && holds === was.at && reloads.has(was.error);
+    // Whether this press sends the version refused again.
+    const reloading = was && was.whose === whose && was.at === at && reloads.has(was.error);
     if (reloading || [{ version: at, hid: whose }, ...others].some(changedSince)) {
       const failure = notSent();
       setError(failure);
@@ -782,12 +745,9 @@ export function useAction(
         tell("refused");
         return { ok: false, error: failure };
       }
-      // A change that sends several records names the one refused (sendFor).
-      const named = refusedFor.get(failure);
-      const stale = named ? { at: named.version, whose: named.hid } : { at, whose };
-      if (failure.stale && stale.at !== undefined) {
-        refused.current = { error: failure, at: stale.at, whose: stale.whose, pressed: whose };
-        if (gone.current && whose !== undefined && stale.whose === whose) {
+      if (failure.stale && at !== undefined) {
+        refused.current = { error: failure, at, whose };
+        if (gone.current && whose !== undefined) {
           refusedRow.set(failure, { hid: whose, tell: gone.current });
         }
       }

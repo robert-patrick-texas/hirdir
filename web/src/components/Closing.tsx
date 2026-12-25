@@ -44,8 +44,8 @@ function followsLinkOf(form: HTMLElement | null): boolean {
   return at instanceof HTMLAnchorElement && form?.contains(at) === true;
 }
 
-// The field that had the keyboard last, of the forms of the page.
-let last: HTMLElement | null = null;
+// The fields that had the keyboard, of the forms of the page, the last one last.
+let fields: HTMLElement[] = [];
 
 /** The form that something stands in, or the row of a table that is changed where it stands. */
 function formOf(part: HTMLElement | null): HTMLElement | null {
@@ -115,7 +115,8 @@ export function Unsaved({ holds, saving, done = false }: UnsavedProps) {
   useEffect(() => {
     const within = formOf(at.current);
     const onFocus = ({ target }: FocusEvent) => {
-      if (target instanceof HTMLElement && !target.closest("dialog, button")) last = target;
+      if (!(target instanceof HTMLElement) || target.closest("dialog, button")) return;
+      fields = [...fields.filter((one) => one !== target && one.isConnected), target];
     };
     within?.addEventListener("focusin", onFocus);
     return () => within?.removeEventListener("focusin", onFocus);
@@ -135,10 +136,12 @@ export function Unsaved({ holds, saving, done = false }: UnsavedProps) {
  */
 export function LeaveQuestion() {
   const way = useSyncExternalStore(waiting.subscribe, waiting.get, waiting.get);
-  // The field that had the keyboard last has it again where the person stays on the page.
+  // The field that had the keyboard last has it again where the person stays on the page. One of
+  // a form that has closed, as that of a stack that was made, is passed over (P-409).
   const [stayed, setStayed] = useState(0);
   useEffect(() => {
     if (stayed === 0) return;
+    const last = fields.findLast((one) => one.isConnected);
     last?.focus({ preventScroll: true });
     last?.scrollIntoView({ block: "center" });
   }, [stayed]);
