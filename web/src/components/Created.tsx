@@ -6,6 +6,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { hearChanges } from "../lib/hooks";
+import { onTheWay } from "../lib/leaving";
 import { NOTICE } from "../lib/notice";
 
 /** A record just made: what kind it is, what it is called, and where its page is. */
@@ -30,10 +31,15 @@ function madeOf(state: unknown): Made | null {
     : null;
 }
 
-/** Go on to the page of a record just made, which says so with <Created> (P-405). */
+/**
+ * Go on to the page of a record just made, which says so with <Created> (P-405). A person who
+ * chose another way while it was made, as Sign out, goes there instead (P-406).
+ */
 export function useGoToMade(): (kind: string, name: string, to: string) => void {
   const navigate = useNavigate();
-  return (kind, name, to) => void navigate(to, { state: createdState({ kind, name, to }) });
+  return (kind, name, to) => {
+    if (!onTheWay()) navigate(to, { state: createdState({ kind, name, to }) });
+  };
 }
 
 /**

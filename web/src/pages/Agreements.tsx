@@ -543,9 +543,12 @@ export function AgreementDetail() {
                   body: { ...body, agreement_hid: record.hid },
                 })
               }
-              onCreated={(contract) =>
-                goToMade("Contract", contract.number, contractPath(contract.hid))
-              }
+              onCreated={(contract) => {
+                // Said here too, for a person who stays for what is typed in another form.
+                setAdding(false);
+                changed(`Contract ${contract.number} created.`);
+                goToMade("Contract", contract.number, contractPath(contract.hid));
+              }}
               onCancel={() => setAdding(false)}
               submitLabel="Create contract"
             >

@@ -617,3 +617,111 @@ test("a colour chosen, and an operator's label typed over, are held on the form 
   }
   await expectClean(page, seen);
 });
+
+test("a form opened and left alone asks nothing, also once its record has changed", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: `Vendor ${id}` });
+  const item = await make(request, headers, "/items", { hostname: `${id}-sw` });
+  const contract = await make(request, headers, "/contracts", {
+    number: `CN-${id}`,
+    vendor_hid: vendor.hid,
+  });
+  const { seen, settled } = await open(page, account);
+  const { dialog } = question(page);
+  const home = page.getByRole("link", { name: "Home", exact: true }).first();
+
+  await page.goto(`./items/${item.hid}`);
+  await settled();
+  await openPart(page, "Coverage");
+  await page.getByRole("button", { name: "Cover with a contract" }).click();
+  await expect(page.getByTestId("cover-items")).toBeVisible();
+  await home.click();
+  await expect(page).not.toHaveURL(/\/items\//);
+  await expect(dialog).toHaveCount(0);
+
+  await page.goto(`./contracts/${contract.hid}`);
+  await settled();
+  await page.getByRole("button", { name: "Renew", exact: true }).click();
+  await expect(page.getByTestId("renew-form")).toBeVisible();
+  const details = page.getByRole("region", { name: "Details", exact: true });
+  await details.getByLabel("Ends", { exact: true }).fill("2099-06-30");
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Contract saved.")).toBeVisible();
+  await settled();
+  await home.click();
+  await expect(page).not.toHaveURL(/\/contracts\//);
+  await expect(dialog).toHaveCount(0);
+  await expectClean(page, seen);
+});
+
+test("Sign out pressed while a record is made signs out, and does not open its page", async ({
+  page,
+  account,
+}) => {
+  const { seen, settled } = await open(page, account);
+  await page.goto("./vendors");
+  await settled();
+  await page.getByRole("button", { name: "New vendor", exact: true }).click();
+  const form = page.getByRole("region", { name: "New vendor", exact: true });
+  await form.getByLabel(/^Name/).fill(`Vendor ${id}`);
+  const making = await hold(page, "POST", ofPath("/vendors"));
+  await form.getByRole("button", { name: "Create vendor", exact: true }).click();
+  await expect.poll(making.asked).toBe(1);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  making();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(question(page).dialog).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
+});
+
+test("a person who stays for another form is told what was made", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: `Vendor ${id}` });
+  const agreement = await make(request, headers, "/agreements", {
+    name: `Agreement ${id}`,
+    vendor_hid: vendor.hid,
+  });
+  const land = await make(request, headers, "/regions", { name: `Region ${id}` });
+  const { seen, settled } = await open(page, account);
+  const { dialog, stay } = question(page);
+
+  await page.goto(`./agreements/${agreement.hid}`);
+  await settled();
+  const details = page.getByRole("region", { name: "Details", exact: true });
+  await details.getByLabel("Support level").fill("8x5");
+  await page.getByRole("button", { name: "New contract in this agreement" }).click();
+  const contract = page.getByRole("region", { name: `New contract in Agreement ${id}` });
+  await contract.getByLabel(/^Number/).fill(`CN-${id}`);
+  await contract.getByRole("button", { name: "Create contract" }).click();
+  await expect(dialog).toContainText("chosen in Details, and");
+  await stay.click();
+  await expect(page.getByText(`Contract CN-${id} created.`)).toBeVisible();
+  await expect(contract).toHaveCount(0);
+  await expect(page.getByRole("link", { name: `CN-${id}` })).toBeVisible();
+  await expect(details.getByLabel("Support level")).toHaveValue("8x5");
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Agreement saved.")).toBeVisible();
+
+  await page.goto(`./geography/region/${land.hid}`);
+  await settled();
+  const area = page.getByRole("region", { name: "Details", exact: true });
+  await area.getByLabel("Code", { exact: true }).fill("RIVER");
+  await page.getByRole("button", { name: "New site in it", exact: true }).click();
+  const site = page.getByRole("region", { name: "New site", exact: true });
+  await site.getByLabel(/^Name/).fill(`Site ${id}`);
+  await site.getByRole("button", { name: /^Create/ }).click();
+  await expect(dialog).toBeVisible();
+  await stay.click();
+  await expect(page.getByText(`Site Site ${id} created.`)).toBeVisible();
+  await expect(area.getByLabel("Code", { exact: true })).toHaveValue("RIVER");
+  await expectClean(page, seen);
+});

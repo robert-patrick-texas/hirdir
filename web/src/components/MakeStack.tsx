@@ -11,6 +11,7 @@ import { itemName } from "../lib/format";
 import { buildMembers, type PendingMember } from "../lib/groups";
 import { useAction } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
+import { onTheWay } from "../lib/leaving";
 import { useRules, useSystemsOf } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
 import { MEMBER_FIELDS, madeStackText, makeStackText, refusedRows } from "../lib/stacks";
@@ -44,6 +45,8 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
   const name = itemName(item);
   const own = item.name || item.hostname || "";
   const [stackName, setStackName] = useState(own);
+  // What it began with: the item may be named anew while the form is open.
+  const [first] = useState(own);
   const [pending, setPending] = useState<PendingMember[]>([]);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<ReadonlyArray<{ item_hid: string }>>([]);
@@ -83,6 +86,8 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
       api.request("post", "/api/v1/items/{hid}/make-stack", { path: { hid: item.hid }, body }),
     );
     if (!result.ok) return;
+    // A person who chose another way meanwhile goes there instead (P-406).
+    if (onTheWay()) return;
     const made = result.value;
     navigate(`/groups/${encodeURIComponent(made.hid)}`, {
       state: madeState(madeStackText(made.name, name, built.members.length)),
@@ -141,7 +146,7 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
             Cancel
           </button>
           <Unsaved
-            holds={stackName !== own || pending.length > 0}
+            holds={stackName !== first || pending.length > 0}
             saving={action.busy}
             done={action.done}
           />

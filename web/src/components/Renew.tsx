@@ -97,6 +97,8 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
   // a blank purchase reference.
   const start = () => renewStart(stored, formOf(RENEW_SPECS, stored));
   const [values, setValues] = useState<FormValues>(start);
+  // What it began with: the record may be read anew while the form is open.
+  const [first, setFirst] = useState(values);
   const following = record.next_term ? null : followingPeriod(record.ends_on);
   const [found, setFound] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState("");
@@ -153,7 +155,9 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
 
   /** The form begins with what the record has when it is opened. */
   function begin() {
-    setValues(start());
+    const began = start();
+    setFirst(began);
+    setValues(began);
     setFound({});
     setProblem("");
     more?.begin?.();
@@ -285,10 +289,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
             >
               Cancel
             </button>
-            <Unsaved
-              holds={touched(RENEW_SPECS, start(), values).length > 0}
-              saving={action.busy}
-            />
+            <Unsaved holds={touched(RENEW_SPECS, first, values).length > 0} saving={action.busy} />
           </p>
           {scope && <div data-testid="renew-follows">{scope}</div>}
         </form>

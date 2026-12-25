@@ -864,10 +864,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
           <button type="button" onClick={onClose} disabled={action.busy}>
             Cancel
           </button>
-          <Unsaved
-            holds={[contract, starts, ends].some((one) => one !== "")}
-            saving={action.busy}
-          />
+          <Unsaved holds={contract !== null || starts !== "" || ends !== ""} saving={action.busy} />
         </p>
       </form>
     </section>

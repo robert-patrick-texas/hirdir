@@ -321,7 +321,9 @@ export function PlaceDetail(props: PlaceDetailProps) {
           search={search}
           onCancel={() => setAdding(null)}
           onCreated={(made) => {
+            // Said here too, for a person who stays for what is typed in another form.
             setAdding(null);
+            setDone(`${levelLabel(adding)} ${made.name} created.`);
             onTreeChanged();
             onCreated(adding, made);
           }}

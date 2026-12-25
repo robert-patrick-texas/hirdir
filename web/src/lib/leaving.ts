@@ -73,7 +73,7 @@ export async function leaveFor(go: () => void): Promise<void> {
     go();
     return;
   }
-  const asked = held !== null && !held.stayed;
+  const asked = onTheWay();
   hold({ go, stayed: false, kept: [] });
   if (asked) return;
   const all = [...boxes];
@@ -87,6 +87,11 @@ export async function leaveFor(go: () => void): Promise<void> {
     const named = kept.map(({ name, form }) => ({ name: name(), form: form !== undefined }));
     hold({ ...held, stayed: true, kept: named });
   }
+}
+
+/** Whether the person is on the way to another page, which waits for the boxes. */
+export function onTheWay(): boolean {
+  return held !== null && !held.stayed;
 }
 
 /** Take the way that waits, whatever is not saved: the boxes are done, or the person chose to. */
