@@ -1212,7 +1212,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   const dispositions = dispositionsIn(rules, target, item.disposition);
   const known = ["to", "reason", "disposition", "expected_online", "force"];
   const refused = fieldErrors(action.error, known).shown;
-  useUnsaved(action.busy || force || [to, reason, disposition, online].some((one) => one !== ""));
+  useUnsaved(force || [to, reason, disposition, online].some((one) => one !== ""), action.busy);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

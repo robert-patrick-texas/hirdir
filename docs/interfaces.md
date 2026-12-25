@@ -6177,7 +6177,9 @@ A form that a press opened on the page of an item or of a circuit is behind the 
 not save by itself, so the page asks where something in it is typed or chosen and not saved: "Leave
 the page without saving?" Leave without saving goes where the person was going. Cancel and Escape
 stay, with the form as it was and the keyboard in the field that had it last. Where a field only
-looks for something, and the person follows a link that it found, nothing is asked.
+looks for something, and the person follows a link that it found, nothing is asked. While the save
+of the form is out, the page waits for its answer, as it does for a box: stored, the next page
+opens, and refused, the page asks.
 
 0.9.27: the buttons that one action serves for every row of a table take the version of
 the row pressed too (P-386 (2)). They are Make primary of an address, Return to its default

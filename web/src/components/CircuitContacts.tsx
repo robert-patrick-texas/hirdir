@@ -382,11 +382,8 @@ function NameCircuitContact(props: {
   }
 
   useUnsaved(
-    action.busy ||
-      contact !== "" ||
-      priority.trim() !== "" ||
-      side !== kept.side ||
-      role !== kept.role,
+    contact !== "" || priority.trim() !== "" || side !== kept.side || role !== kept.role,
+    action.busy,
   );
 
   return (

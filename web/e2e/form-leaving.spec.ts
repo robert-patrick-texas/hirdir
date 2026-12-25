@@ -12,8 +12,10 @@ import { expect, type Page } from "@playwright/test";
 import { openCircuitForm, openItemForm, openPart, part } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
-import { read } from "./retiredSteps";
+import { change, read } from "./retiredSteps";
+import { hold } from "./slow";
 import { expectClean, mark, test } from "./support";
+import { ofPath } from "./tableActionSteps";
 
 let id: string;
 test.beforeEach(() => {
@@ -115,6 +117,64 @@ test("a link, Back and Sign out ask before what is typed in the form of an item 
   const stored = await read<{ comments: string }>(request, headers, `/items/${hid}`);
   expect(stored.comments).toBe("Rack 2, by the door");
   await expectClean(page, seen);
+});
+
+test("a link pressed while a form saves waits for the answer: stored, the next page opens, and refused, the page asks", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  const host = `${id}-sw`;
+  const { hid } = await make(request, headers, "/items", { hostname: host });
+  const path = `/items/${hid}`;
+  const { seen, settled } = await open(page, account);
+  const { dialog, stay } = question(page);
+  const items = page
+    .getByRole("navigation", { name: "Path to the item" })
+    .getByRole("link", { name: "Items" });
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name: host })).toBeVisible();
+  await settled();
+  const details = part(page, "Details");
+  const comments = details.getByLabel("Comments", { exact: true });
+  const save = details.getByRole("button", { name: "Save", exact: true });
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await comments.fill("Rack 2");
+  let saving = await hold(page, "PATCH", ofPath(path));
+  await save.click();
+  await expect.poll(saving.asked).toBe(1);
+  await items.click();
+  await expect(details.getByTestId("page-waits")).toHaveText("Saving…");
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(dialog).toHaveCount(0);
+  saving();
+  await expect(page).toHaveURL(/\/items(\?.*)?$/);
+  await expect(dialog).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
+  const stored = await read<{ comments: string; row_version: number }>(request, headers, path);
+  expect(stored.comments).toBe("Rack 2");
+
+  // Refused as somebody else changed the item first: the page stays, and asks.
+  await page.goto(`.${path}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await comments.fill("Rack 3");
+  await settled();
+  await change(request, headers, "patch", path, { description: "Theirs" });
+  saving = await hold(page, "PATCH", ofPath(path));
+  await save.click();
+  await expect.poll(saving.asked).toBe(1);
+  await items.click();
+  saving();
+  await expect(dialog).toBeVisible();
+  await stay.click();
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(details).toContainText("Record changed.");
+  await expect(comments).toHaveValue("Rack 3");
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["409 PATCH"]);
 });
 
 test("so do the small forms of an item and of a circuit, one question for two forms", async ({

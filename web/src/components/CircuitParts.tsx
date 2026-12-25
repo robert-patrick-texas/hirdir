@@ -1032,7 +1032,10 @@ function CostForm({ circuit, line, onDone, onReload, onRemoved }: CostFormProps)
     [notes, line?.notes],
     [vendor, line ? line.vendor_hid : kept],
   ];
-  useUnsaved(action.busy || typed.some(([now, was]) => now !== (was ?? "")));
+  useUnsaved(
+    typed.some(([now, was]) => now !== (was ?? "")),
+    action.busy,
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1217,7 +1220,7 @@ function EndLine(props: {
   const action = useAction(line.row_version, line.hid, onRemoved);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
   const [form, refusedNow] = useShownRefusal();
-  useUnsaved(action.busy || day !== (line.ends_on ?? today()));
+  useUnsaved(day !== (line.ends_on ?? today()), action.busy);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1555,7 +1558,7 @@ function ConnectDevices({
   const [side, setSide] = useState<Side>("a");
   const [pending, setPending] = useState<PendingDevice[]>([]);
   const action = useAction();
-  useUnsaved(action.busy || pending.length > 0);
+  useUnsaved(pending.length > 0, action.busy);
   const taken = [...connectedHids(circuit.devices ?? []), ...pending.map((device) => device.hid)];
   const rows = useSorting(pending, {
     device: (device) => device.name,

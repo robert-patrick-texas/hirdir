@@ -167,7 +167,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const [form, refusedNow] = useShownRefusal();
   useHeldInView(form);
   // Where the form can be closed: also while a save is out, which may yet be refused.
-  useUnsaved(saving !== null || holdsChange(built));
+  useUnsaved(holdsChange(built), saving !== null);
 
   // The page read the record again: what was typed since the form took it stays. 0.9.23:
   // one that comes while a save is under way waits for the answer, which says whether a
@@ -459,7 +459,7 @@ export function CreateForm<B, R>(props: CreateFormProps<B, R>) {
   const sent = sentNames(specs);
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
-  useUnsaved(action.busy || touched(specs, first, values).length > 0);
+  useUnsaved(touched(specs, first, values).length > 0, action.busy);
   const headingId = `new-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const section = useRef<HTMLElement>(null);
 

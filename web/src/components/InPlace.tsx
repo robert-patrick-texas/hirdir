@@ -632,6 +632,11 @@ export function ListInPlace(props: ListInPlaceProps) {
   );
 
   function enter() {
+    if (!touched && marked === null) {
+      reset();
+      close(true);
+      return;
+    }
     // What the search finds is not on show yet: it is asked for at once, and nothing of it is
     // taken. The value that clears the field is known without it.
     if (looked.out || looked.error) {
@@ -645,7 +650,6 @@ export function ListInPlace(props: ListInPlaceProps) {
     const first = typed.trim() === "" ? undefined : found[mark];
     const option = marking ?? namedInFull(search ? found : options, typed) ?? first;
     if (option) void choose(option, false);
-    else if (!touched) close(true);
     else setUncertain(true);
   }
 

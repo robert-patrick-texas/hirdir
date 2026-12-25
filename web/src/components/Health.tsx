@@ -147,7 +147,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
   const set = observationPatch("set", chosen);
   const again = observationPatch("again", status);
   const foot = useRef<HTMLParagraphElement>(null);
-  useUnsaved(busy || chosen !== (status ?? ""));
+  useUnsaved(chosen !== (status ?? ""), busy);
 
   /**
    * Send a change. Once it is taken, the status held is the one sent, which the record now
