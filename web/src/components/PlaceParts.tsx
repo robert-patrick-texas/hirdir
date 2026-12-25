@@ -190,8 +190,8 @@ interface PlaceDetailProps {
   onTreeChanged: () => void;
   /** The site the place is, or is in: the tree shows the inside of it. */
   onSite: (siteHid: string) => void;
-  /** A place was made within this one: go to it. */
-  onCreated: (level: Level, place: Place) => void;
+  /** A place was made within this one: go to it, or tell `stayed` where the person stays. */
+  onCreated: (level: Level, place: Place, stayed: (words: string) => void) => void;
 }
 
 /** Geography → one place. */
@@ -321,11 +321,10 @@ export function PlaceDetail(props: PlaceDetailProps) {
           search={search}
           onCancel={() => setAdding(null)}
           onCreated={(made) => {
-            // Said here too, for a person who stays for what is typed in another form.
             setAdding(null);
-            setDone(`${levelLabel(adding)} ${made.name} created.`);
+            setDone("");
             onTreeChanged();
-            onCreated(adding, made);
+            onCreated(adding, made, setDone);
           }}
         />
       )}

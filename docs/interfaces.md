@@ -4267,7 +4267,8 @@ What 0.9.6 changes:
   page has for the record. Back and Forward bring the words again with that page. The next
   change takes them away (P-405). 0.9.36: the page has one live region for these words, from
   before the record is read. It comes empty and is given the words a moment later, so that a
-  screen reader says them once (P-411).
+  screen reader says them once (P-411). A page that a record is made from, as an agreement for
+  its contract, says so only where the person stays for text typed in another form.
 - **Every grid.** Coming back to a list from a record shows the page it was on, where
   it was scrolled to, with the row that was opened marked; a new filter or sort begins
   at the top (P-203). The preview of a bulk edit speaks of the bulk edit, and the export
@@ -6198,7 +6199,8 @@ A form with nothing typed, or with what was typed put back, asks nothing. Nor do
 open after its save, as Move of a place, until something else is chosen in it. The form of a
 record that was just made is not asked about as the page of that record opens, and no form of a
 record that was just deleted is. 0.9.36: the purchase line chosen on the page of an item is
-behind the gate too (P-409). Not behind the gate are what only looks for something or shows it
+behind the gate too, and its form takes the keyboard as it opens and gives it back to its button
+(P-409). Not behind the gate are what only looks for something or shows it
 another way, as a filter, a search, a report's settings and Try; the sign-in page and the boxes of
 an access code; a file chosen for an import or as a new edition; and the choices that a press
 sends at once.

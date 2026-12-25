@@ -278,6 +278,7 @@ test("P-405: a contract made in an agreement says so on its own page, and a chan
     vendor_hid: vendorHid,
   });
   const seen = await watch(page.context());
+  await listen(page.context());
   await signIn(page, account);
   await page.goto(`./agreements/${parent.hid}`);
   const number = `CN-IN-${id}`;
@@ -290,11 +291,34 @@ test("P-405: a contract made in an agreement says so on its own page, and a chan
     name: number,
     fill: named("Number (required)", number),
   });
+  await saidOnce(page, `Contract ${number} created.`);
 
   const details = region(page, "Details");
   await details.getByLabel("Support level").fill("8x5");
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Contract saved.")).toBeVisible();
   await expect(said(page)).toHaveCount(0);
+  await expectClean(page, seen);
+});
+
+test("P-411: a site made in a region is said to be created once, by one of the two pages", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const parent = await make(request, headers, "/regions", { name: `Region of sites ${id}` });
+  const seen = await watch(page.context());
+  await listen(page.context());
+  await signIn(page, account);
+  await page.goto(`./geography/region/${parent.hid}`);
+  const name = `Site in it ${id}`;
+  await page.getByRole("button", { name: "New site in it", exact: true }).click();
+  const form = region(page, "New site");
+  await form.getByLabel(/^Name/).fill(name);
+  await form.getByRole("button", { name: /^Create/ }).click();
+  await expect(page).toHaveURL(/\/geography\/site\//);
+  await expect(said(page)).toHaveText(`Site ${name} created.`);
+  await saidOnce(page, `Site ${name} created.`);
   await expectClean(page, seen);
 });

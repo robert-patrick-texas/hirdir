@@ -149,7 +149,7 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
         hint: "The state sets the disposition and intent on entry",
       },
       // 0.9.27: how a monitor watches it while it is expected online (P-389). A part is given
-      // it on its own page, once it has a state of its own.
+      // it on its own page.
       ...(minor
         ? []
         : [

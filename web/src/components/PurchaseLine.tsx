@@ -2,12 +2,13 @@
 // item it makes; it may also be set by hand, for an item that was entered before its
 // request was, and the item then counts as received on that line.
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { itemName } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
 import { useAction, useHeld, useLoad } from "../lib/hooks";
+import { takeKeyboard } from "../lib/keyboard";
 import { PICK_LIMIT } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
 import { arrivedPath, lineModel, lineSearch, requestPath } from "../lib/purchases";
@@ -15,7 +16,8 @@ import { Unsaved } from "./Closing";
 import { Part } from "./Part";
 import { type Found, PickField, type PickFieldProps } from "./PickField";
 import { Problem } from "./Problem";
-import { ChangedMeanwhile } from "./RecordForm";
+import { bringIntoView, ChangedMeanwhile } from "./RecordForm";
+import { firstField } from "./RowForm";
 
 type Item = Schemas["ItemOut"];
 
@@ -120,7 +122,12 @@ interface ItemPurchaseLineProps {
 
 /** The purchase line an item arrived on, and the form that names another, or none. */
 export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPurchaseLineProps) {
-  const [editing, setEditing] = useState(false);
+  // The keyboard goes into the form as it opens, and back to the button once it has closed.
+  const [editing, setEditing] = useState<boolean | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (editing && form.current) bringIntoView(form.current);
+  }, [editing]);
   const line = item.purchase_line;
   // 0.9.25: follows the item read again until it is changed here (P-374 (1)). 0.9.27: kept
   // over another's change, it says so (P-384).
@@ -189,13 +196,18 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
       {item.purchase_line_mismatch && <Mismatch item={item} />}
       {mayEdit && !editing && (
         <p className="actions">
-          <button type="button" onClick={() => setEditing(true)}>
+          <button
+            type="button"
+            ref={editing === false ? takeKeyboard : undefined}
+            onClick={() => setEditing(true)}
+          >
             {line ? "Name another line" : "Name the line it arrived on"}
           </button>
         </p>
       )}
       {mayEdit && editing && (
         <form
+          ref={form}
           className="panel t-panel stack"
           onSubmit={save}
           noValidate
@@ -219,7 +231,11 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
               label="Purchase line"
               name="purchase_line_hid"
               value={chosen}
-              onChange={setChosen}
+              onChange={(hid) => {
+                setChosen(hid);
+                // What was pressed goes with the choice, a line that was found or Clear.
+                if (form.current) firstField(form.current)?.focus({ preventScroll: true });
+              }}
               known={line ? [{ value: line.hid, label: line.name }] : []}
               blank="None"
               hint={meanwhile}

@@ -6,6 +6,7 @@ import {
   keptNames,
   leaveFor,
   leaveNow,
+  onceStayed,
   stayHere,
   waiting,
 } from "./leaving";
@@ -70,6 +71,40 @@ describe("the way to another page, while a box holds what is not saved", () => {
     await next();
     const held = waiting.get();
     expect(held && keptNames(held)).toBe("Details and Move");
+  });
+
+  it("tells once the person stays, and never where they go", async () => {
+    const form = askFirst({
+      name: () => "Details",
+      form: () => null,
+      settle: async () => false,
+      unsaved: () => true,
+    });
+    forget.push(form);
+    const [gone, stayed] = [vi.fn(), vi.fn()];
+    void leaveFor(vi.fn());
+    onceStayed(gone);
+    await next();
+    leaveNow();
+    void leaveFor(vi.fn());
+    onceStayed(stayed);
+    await next();
+    expect(stayed).not.toHaveBeenCalled();
+    stayHere();
+    stayHere();
+    expect(stayed).toHaveBeenCalledTimes(1);
+    expect(gone).not.toHaveBeenCalled();
+  });
+
+  it("tells as the page stays for a box, which asks nothing, and not where no way waits", async () => {
+    const tell = vi.fn();
+    onceStayed(tell);
+    const one = box();
+    void leaveFor(vi.fn());
+    onceStayed(tell);
+    one.answer(false);
+    await next();
+    expect(tell).toHaveBeenCalledTimes(1);
   });
 
   it("may be taken before the server has answered, and is taken once", async () => {

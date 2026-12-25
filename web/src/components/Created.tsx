@@ -6,7 +6,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { hearChanges } from "../lib/hooks";
-import { onTheWay } from "../lib/leaving";
+import { onceStayed, onTheWay } from "../lib/leaving";
 import { NOTICE } from "../lib/notice";
 import { useSaid } from "../lib/said";
 
@@ -34,12 +34,20 @@ function madeOf(state: unknown): Made | null {
 
 /**
  * Go on to the page of a record just made, which says so with <Created> (P-405). A person who
- * chose another way while it was made, as Sign out, goes there instead (P-406).
+ * chose another way while it was made, as Sign out, goes there instead (P-406). `stayed` is
+ * given the words where the person stays for what is typed in another form, and only there, so
+ * that they are said once (P-411).
  */
-export function useGoToMade(): (kind: string, name: string, to: string) => void {
+export function useGoToMade(): (
+  kind: string,
+  name: string,
+  to: string,
+  stayed?: (words: string) => void,
+) => void {
   const navigate = useNavigate();
-  return (kind, name, to) => {
+  return (kind, name, to, stayed) => {
     if (!onTheWay()) navigate(to, { state: createdState({ kind, name, to }) });
+    if (stayed) onceStayed(() => stayed(`${kind} ${name} created.`));
   };
 }
 
