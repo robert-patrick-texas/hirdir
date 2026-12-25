@@ -7,10 +7,13 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.33](docs/releases/v0.9.33.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.34](docs/releases/v0.9.34.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.34, what you need first.** An item fits one window, a circuit says whom to call, and
+  the menu bar is one line. Many values change where they stand, and lists take an order by
+  dragging. Text you typed is not lost by a link. There is no migration.
 - **0.9.33, corrections.** A number opens every record that it counts, and long lists are
   whole past the first 1,000. A filter that is not complete says so at its box. More forms
   keep what you typed when someone else changes the record first. There is no migration.
@@ -41,14 +44,14 @@ when it must be replaced.
   answered before. An update reads an empty value one way for every field, records are
   named one way in the words of an import, and every "Loading…" is heard by a screen
   reader. Abandoned requests no longer keep the server busy. There is no migration.
-- **0.9.24, corrections.** The server answers a burst of 1,000 requests in turn, where 100
-  at once stalled and failed. A draft circuit is no longer in service but shows its
-  planned cost. An import no longer changes a retired record, and the notes far down a
-  long file are shown. More forms keep what is typed when somebody else saves.
 
 <details>
 <summary>Earlier releases</summary>
 
+- **0.9.24, corrections.** The server answers a burst of 1,000 requests in turn, where 100
+  at once stalled and failed. A draft circuit is no longer in service but shows its
+  planned cost. An import no longer changes a retired record, and the notes far down a
+  long file are shown. More forms keep what is typed when somebody else saves.
 - **0.9.23, corrections.** A catalog file of 10,000 models previews in about 20 s, where it
   took more than a minute. A row with the HID of a deleted device says which device it is
   now, and what an import marked as not reported opens as a list. The keyboard stays in its
@@ -102,7 +105,7 @@ when it must be replaced.
 - **0.1.0 to 0.3.0.** The package, sign-in and accounts; items, models and the
   lifecycle; files and the command line.
 
-Each release's notes are in [docs/releases](docs/releases/v0.9.33.md) and on the
+Each release's notes are in [docs/releases](docs/releases/v0.9.34.md) and on the
 [releases page](https://github.com/robert-patrick-texas/hirdir/releases).
 
 </details>
@@ -178,7 +181,7 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.33 is the latest release. How it fits with vakr and sunstone is in
+0.9.34 is the latest release. How it fits with vakr and sunstone is in
 [Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
 and operator documentation, backup and restore checked, and the timing run again on the
 release. The order of work is in the

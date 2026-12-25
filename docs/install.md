@@ -3327,6 +3327,34 @@ Going back to 0.9.32 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.32_amd64.deb
 ```
 
+### From 0.9.33 to 0.9.34
+
+The schema stays at revision `0024`: 0.9.34 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Tell the people
+who use hirdir what looks and works differently:
+
+- **The menu bar** shows eight pages, and the others are under More (P-398). Every page
+  keeps its address.
+- **The page of an item and of a circuit** (P-399, P-402) starts with the facts. Edit opens
+  the form, which stood open before. Each part below is a line that opens. A print shows
+  every part open.
+- **The priority of a contact** has no box on the pages for a contact that is already named
+  (P-400). Drag the row, use its arrows, or use Move to place. Priority is typed when you
+  name a contact, and in a file or by the API as before. Contacts that share a priority keep
+  sharing it until someone moves one of them.
+- **A change made while someone else changes the same list** is refused whole, with "Record
+  changed." and Reload (P-400).
+- **The API** has seven new routes, each a `POST` that ends in `/order` (P-400): for the
+  choices, for the contacts of a place, a vendor, an agreement, a contract and a circuit,
+  and for the alternates of an owner. None is renamed or removed.
+
+Going back to 0.9.33 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.33_amd64.deb
+```
+
 ## Remove
 
 ```bash
