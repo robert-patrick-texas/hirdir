@@ -309,7 +309,10 @@ def test_a_place_is_named_once_and_what_it_inherits_is_not_in_its_list(desk: Des
     assert {"region_hid", "site_hid", "location_hid"} <= set(errors(desk.post(path, order, 422)))
     both = {**order, "region_hid": region["hid"], "site_hid": site["hid"]}
     assert {"region_hid", "site_hid"} <= set(errors(desk.post(path, both, 422)))
-    desk.post(path, {**order, "site_hid": NOBODY}, 404)
+    # A place that is not there is refused at its field (P-403).
+    for level in ("region", "site", "location"):
+        refused = desk.post(path, {**order, f"{level}_hid": NOBODY}, 422)
+        assert errors(refused) == {f"{level}_hid": f"no {level} {NOBODY}"}
     desk.post(path, {**order, "site_hid": site["hid"]}, 409)
     desk.post(path, {**order, "region_hid": region["hid"]}, 200)
 

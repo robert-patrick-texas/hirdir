@@ -625,15 +625,20 @@ def place_of(assignment: ContactAssignment) -> tuple[str, str]:
     raise NotFound(f"the contact assignment {assignment.hid} names no place")
 
 
-def _the_place(fields: Mapping[str, Any]) -> tuple[str, str]:
-    """Return the one field of three that names a place, and the HID in it."""
+def _the_place(db: Session, fields: Mapping[str, Any]) -> tuple[str, geography.Place]:
+    """Return the one field of three that names a place, and the place, or refuse at the
+    field one that is not there (P-403)."""
     named = [name for name in PLACES if fields.get(name)]
     if len(named) != 1:
         raise Invalid(
             "an assignment is to one place",
             dict.fromkeys(named or PLACES, "exactly one of a region, a site and a location"),
         )
-    return named[0], fields[named[0]]
+    name = named[0]
+    try:
+        return name, geography.get_place(db, PLACES[name], fields[name])
+    except NotFound:
+        raise Invalid.no_such(PLACES[name], name, fields[name]) from None
 
 
 def _beside(
@@ -667,11 +672,7 @@ def _checked_assignment(
     # Checked against the other assignments of the place, so nobody may be changing them.
     dialect.hold_other_writers(db)
     if assignment is None:
-        name, hid = _the_place(fields)
-        try:
-            place = geography.get_place(db, PLACES[name], hid)
-        except NotFound:
-            raise Invalid.no_such(PLACES[name], name, hid) from None
+        name, place = _the_place(db, fields)
         # A retired place keeps the contacts assigned to it (P-311).
         if records.refuses_retired(place.record, place.level, kept=True):
             raise Invalid(is_retired("the place"), {name: is_retired(f"this {place.level}")})
@@ -774,8 +775,7 @@ def order_assignments(
 ) -> Sequence[ContactAssignment]:
     """Put the contacts of one place in one role in another order, all of them in one
     change (P-400). Those that the place has from a level above are not among them."""
-    name, hid = _the_place(fields)
-    place = geography.get_place(db, PLACES[name], hid)
+    name, place = _the_place(db, fields)
 
     def read() -> list[ContactAssignment]:
         return list(
