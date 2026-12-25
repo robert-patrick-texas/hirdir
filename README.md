@@ -7,10 +7,13 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.35](docs/releases/v0.9.35.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.36](docs/releases/v0.9.36.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.36, the small items.** Watch is changed on the page of every item. A purchase line
+  that you choose is not lost by a link, and a page says what was made from it when you
+  stay. There is no migration.
 - **0.9.35, typed text is kept.** Nearly every form asks before you leave it with text that
   is not saved. A new record says that it was created, and a coverage cannot end before its
   contract starts. Three routes of the API answer 422 in place of 404. There is no
@@ -109,7 +112,7 @@ when it must be replaced.
 - **0.1.0 to 0.3.0.** The package, sign-in and accounts; items, models and the
   lifecycle; files and the command line.
 
-Each release's notes are in [docs/releases](docs/releases/v0.9.35.md) and on the
+Each release's notes are in [docs/releases](docs/releases/v0.9.36.md) and on the
 [releases page](https://github.com/robert-patrick-texas/hirdir/releases).
 
 </details>
@@ -185,7 +188,7 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.35 is the latest release. How it fits with vakr and sunstone is in
+0.9.36 is the latest release. How it fits with vakr and sunstone is in
 [Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
 and operator documentation, backup and restore checked, and the timing run again on the
 release. The order of work is in the

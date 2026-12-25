@@ -3385,6 +3385,25 @@ Going back to 0.9.34 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.34_amd64.deb
 ```
 
+### From 0.9.35 to 0.9.36
+
+The schema stays at revision `0024`: 0.9.36 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting.
+
+For scripts and other tools:
+
+- **A refusal of `POST /items/{hid}/replace` for the registrations** names
+  `keep_registrations` among its fields (P-410). Its sentence no longer holds that word. The
+  status is as before. A script that looks for the word in the sentence must look among the
+  fields.
+
+Going back to 0.9.35 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.35_amd64.deb
+```
+
 ## Remove
 
 ```bash
