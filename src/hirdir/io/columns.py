@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
+from hirdir.domain import records
 from hirdir.domain.errors import A_DATE, TRUE_OR_FALSE
 
 CLEAR_MARK = "!clear"
@@ -84,7 +85,7 @@ def _whole(value: Any) -> int:
     try:
         if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
             raise ValueError
-        whole = int(value.strip()) if isinstance(value, str) else int(value)
+        whole = int(records.number_text(value)) if isinstance(value, str) else int(value)
     except ValueError, TypeError, OverflowError:
         raise Unreadable("a whole number") from None
     if abs(whole) > BIGGEST_WHOLE:
@@ -142,12 +143,12 @@ def _amount(column: Column, value: Any) -> str:
     if isinstance(value, bool) or not isinstance(value, str | int | float):
         raise Unreadable(expected)
     try:
-        number = Decimal(str(value).strip())
+        number = Decimal(records.number_text(value))
         if not number.is_finite() or abs(number) >= BIGGEST_AMOUNT:
             raise Unreadable(expected)
         if number != number.quantize(Decimal("0.01")):
             raise Unreadable(expected)
-    except InvalidOperation:
+    except ValueError, InvalidOperation:
         raise Unreadable(expected) from None
     return decimal_text(column, number)
 
@@ -157,12 +158,12 @@ def _degrees(value: Any) -> str:
     if isinstance(value, bool) or not isinstance(value, str | int | float):
         raise Unreadable(expected)
     try:
-        number = Decimal(str(value).strip())
+        number = Decimal(records.number_text(value))
         if not number.is_finite() or abs(number) > 180:
             raise Unreadable(expected)
         if number != number.quantize(Decimal("0.000001")):
             raise Unreadable(expected)
-    except InvalidOperation:
+    except ValueError, InvalidOperation:
         raise Unreadable(expected) from None
     return format(number.normalize(), "f")
 

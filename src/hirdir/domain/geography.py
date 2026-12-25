@@ -677,9 +677,9 @@ def _coordinates(fields: dict[str, Any], values: dict[str, Any], record: Any | N
             values[name] = None
             continue
         try:
-            degrees = Decimal(str(given))
+            degrees = Decimal(records.number_text(given))
             exact = degrees == degrees.quantize(Decimal(1).scaleb(-DEGREE_PLACES))
-        except InvalidOperation:
+        except ValueError, InvalidOperation:
             degrees, exact = Decimal(0), False
         if not exact or not degrees.is_finite() or abs(degrees) > limit:
             raise Invalid(

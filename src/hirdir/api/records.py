@@ -12,6 +12,7 @@ from pydantic import BeforeValidator, Field, PlainSerializer, WithJsonSchema
 from pydantic_core import PydanticCustomError
 
 from hirdir.api.schemas import NOT_NULL, Model, OperatorBrief, UserOut, WorkerState
+from hirdir.api.written import WRITTEN, WRITTEN_WHOLE
 from hirdir.domain import purchases, removal, settings
 from hirdir.domain.inheritance import Source
 from hirdir.io import listing
@@ -33,18 +34,21 @@ Money = Annotated[
     WithJsonSchema(
         {"type": "string", "pattern": r"^\d{1,13}(\.\d{1,2})?$", "examples": ["18000.00"]}
     ),
+    WRITTEN,
 ]
 Weight = Annotated[
     Decimal,
     Field(ge=0, max_digits=15, decimal_places=2),
     PlainSerializer(_plain, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": r"^\d{1,13}(\.\d{1,2})?$", "examples": ["1.5"]}),
+    WRITTEN,
 ]
 Percent = Annotated[
     Decimal,
     Field(ge=0, le=100, max_digits=5, decimal_places=2),
     PlainSerializer(_plain, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": r"^\d{1,3}(\.\d{1,2})?$", "examples": ["30"]}),
+    WRITTEN,
 ]
 
 # A sum over many items may be larger than any one amount.
@@ -84,8 +88,10 @@ class ListQuery(Model):
         default=None, description="A filter tree. See contract/filter.schema.json."
     )
     sort: list[str] = Field(default=[], description="Field names, `-` in front for descending.")
-    limit: int = Field(default=listing.DEFAULT_LIMIT, ge=1, le=listing.MAX_LIMIT)
-    offset: int = Field(default=0, ge=0, le=listing.MAX_OFFSET)
+    limit: Annotated[int, WRITTEN_WHOLE] = Field(
+        default=listing.DEFAULT_LIMIT, ge=1, le=listing.MAX_LIMIT
+    )
+    offset: Annotated[int, WRITTEN_WHOLE] = Field(default=0, ge=0, le=listing.MAX_OFFSET)
     include_archived: bool = False
     include_drafts: bool = False
     fields: list[ShortText] = Field(
@@ -169,7 +175,9 @@ class VendorCreate(Model):
 
     name: Name = Field(min_length=1)
     aliases: list[Name] = Field(default=[], max_length=50)
-    enterprise_number: int | None = Field(default=None, description=ENTERPRISE_NUMBER)
+    enterprise_number: Annotated[int | None, WRITTEN_WHOLE] = Field(
+        default=None, description=ENTERPRISE_NUMBER
+    )
     notes: LongText | None = None
     review_status: str = Field(default="reviewed", max_length=12)
 
@@ -180,7 +188,9 @@ class VendorPatch(Model):
     row_version: int
     name: Annotated[Name | None, NOT_NULL] = None
     aliases: list[Name] | None = Field(default=None, max_length=50)
-    enterprise_number: int | None = Field(default=None, description=ENTERPRISE_NUMBER)
+    enterprise_number: Annotated[int | None, WRITTEN_WHOLE] = Field(
+        default=None, description=ENTERPRISE_NUMBER
+    )
     notes: LongText | None = None
     review_status: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=12)
 
@@ -375,6 +385,7 @@ Latitude = Annotated[
     WithJsonSchema(
         {"type": "string", "pattern": r"^-?\d{1,2}(\.\d{1,6})?$", "examples": ["41.878100"]}
     ),
+    WRITTEN,
 ]
 Longitude = Annotated[
     Decimal,
@@ -383,6 +394,7 @@ Longitude = Annotated[
     WithJsonSchema(
         {"type": "string", "pattern": r"^-?\d{1,3}(\.\d{1,6})?$", "examples": ["-87.629800"]}
     ),
+    WRITTEN,
 ]
 
 
@@ -1073,7 +1085,7 @@ class ContactOrderRow(Model):
 
     hid: Hid
     row_version: int
-    priority: int | None = Field(
+    priority: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None,
         ge=1,
         le=1000,
@@ -1123,7 +1135,7 @@ class AssignmentCreate(Model):
     site_hid: Hid | None = None
     location_hid: Hid | None = None
     role: str = Field(max_length=40, description="A value of the contact_role list.")
-    priority: int | None = Field(
+    priority: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None, ge=1, le=1000, description="1 is primary. Left out, after the last."
     )
     stop_inheritance: bool = Field(
@@ -1138,7 +1150,7 @@ class AssignmentPatch(Model):
     row_version: int
     contact_hid: Hid | None = None
     role: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
-    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(default=None, ge=1, le=1000)
     stop_inheritance: Annotated[bool | None, NOT_NULL] = None
 
 
@@ -1289,7 +1301,7 @@ class OwnerMemberAdd(Model):
         default=None,
         description="Left out, primary for the first member and alternate after that.",
     )
-    priority: int | None = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, WRITTEN_WHOLE] = Field(default=None, ge=1, le=1000)
 
 
 class OwnerMemberPatch(Model):
@@ -1297,7 +1309,7 @@ class OwnerMemberPatch(Model):
 
     row_version: int
     role: Annotated[Literal["primary", "alternate"] | None, NOT_NULL] = None
-    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(default=None, ge=1, le=1000)
 
 
 class OwnerOut(Model):
@@ -1970,7 +1982,7 @@ class ItemCreate(Model):
     fqdn: HostName | None = None
     description: LongText | None = None
     comments: LongText | None = None
-    quantity: int = Field(default=1, ge=1, le=1_000_000_000)
+    quantity: Annotated[int, WRITTEN_WHOLE] = Field(default=1, ge=1, le=1_000_000_000)
     lifecycle_state: str | None = Field(default=None, max_length=20)
     disposition: str | None = Field(
         default=None, max_length=12, description="Left out, the state's own on entry."
@@ -2062,7 +2074,9 @@ class ItemPatch(Model):
     fqdn: HostName | None = None
     description: LongText | None = None
     comments: LongText | None = None
-    quantity: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1_000_000_000)
+    quantity: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(
+        default=None, ge=1, le=1_000_000_000
+    )
     disposition: str | None = Field(default=None, max_length=12)
     expected_online: bool | None = Field(
         default=None,
@@ -2196,7 +2210,7 @@ class MemberAdd(Model):
             "member, or endpoint in a controller domain."
         ),
     )
-    position: int | None = Field(
+    position: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None,
         ge=0,
         le=10_000,
@@ -2386,7 +2400,7 @@ class MemberPatch(Model):
 
     row_version: int
     role: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=20)
-    position: int | None = Field(
+    position: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None,
         ge=0,
         le=10_000,
@@ -2430,7 +2444,9 @@ ObservedRole = Literal["master", "active", "standby", "member"]
 class ObservedMemberIn(Model):
     """What was seen at one member number of a stack (P-336)."""
 
-    position: int = Field(ge=0, le=10_000, description="The member number, once in the list.")
+    position: Annotated[int, WRITTEN_WHOLE] = Field(
+        ge=0, le=10_000, description="The member number, once in the list."
+    )
     serial_number: ShortText | None = None
     vendor: Name | None = Field(
         default=None, description="The vendor: its name, an alias or its enterprise number."
@@ -2650,7 +2666,7 @@ class DeviceGroupCreate(Model):
     planned_location_hid: Hid | None = None
     operator_hid: Hid | None = None
     managed_as: ManagedAs | None = Field(default=None, description="A cluster only. Left out, one.")
-    expected_members: int | None = Field(default=None, ge=1, le=10_000)
+    expected_members: Annotated[int | None, WRITTEN_WHOLE] = Field(default=None, ge=1, le=10_000)
     observed_status: ObservedStatus | None = None
     observed_at: datetime | None = None
     observed_master_hid: Hid | None = Field(
@@ -2686,7 +2702,7 @@ class DeviceGroupPatch(Model):
     planned_location_hid: Hid | None = None
     operator_hid: Hid | None = None
     managed_as: ManagedAs | None = None
-    expected_members: int | None = Field(default=None, ge=1, le=10_000)
+    expected_members: Annotated[int | None, WRITTEN_WHOLE] = Field(default=None, ge=1, le=10_000)
     observed_status: ObservedStatus | None = None
     observed_at: datetime | None = None
     observed_master_hid: Hid | None = Field(
@@ -2944,7 +2960,7 @@ class ContractContactAdd(Model):
 
     contact_hid: Hid
     role: ContractContactRole
-    priority: int | None = Field(
+    priority: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None,
         ge=1,
         le=1000,
@@ -2959,7 +2975,7 @@ class ContractContactPatch(Model):
     row_version: int
     contact_hid: Annotated[Hid | None, NOT_NULL] = None
     role: Annotated[ContractContactRole | None, NOT_NULL] = None
-    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(default=None, ge=1, le=1000)
 
 
 class EffectiveContacts(Model):
@@ -3475,7 +3491,7 @@ class VendorContactAdd(Model):
 
     contact_hid: Hid
     role: CarrierContactRole
-    priority: int | None = Field(
+    priority: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None,
         ge=1,
         le=1000,
@@ -3490,7 +3506,7 @@ class VendorContactPatch(Model):
     row_version: int
     contact_hid: Annotated[Hid | None, NOT_NULL] = None
     role: Annotated[CarrierContactRole | None, NOT_NULL] = None
-    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(default=None, ge=1, le=1000)
 
 
 class CircuitContactOut(Model):
@@ -3528,7 +3544,7 @@ class CircuitContactAdd(Model):
         "`contact_role` list.",
     )
     role: str = Field(max_length=40)
-    priority: int | None = Field(
+    priority: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None,
         ge=1,
         le=1000,
@@ -3558,7 +3574,7 @@ class CircuitContactPatch(Model):
         default=None, description="Sent as null, the naming is one of the carrier's."
     )
     role: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
-    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(default=None, ge=1, le=1000)
 
 
 class NamedContact(Model):
@@ -3678,8 +3694,8 @@ class PurchaseLineAdd(Model):
     description: LongText | None = Field(
         default=None, description="As the procurement system gave it."
     )
-    quantity: int = Field(ge=1, le=purchases.MAX_QUANTITY)
-    line: int | None = Field(
+    quantity: Annotated[int, WRITTEN_WHOLE] = Field(ge=1, le=purchases.MAX_QUANTITY)
+    line: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None, ge=1, le=purchases.MAX_QUANTITY, description="Left out, the next."
     )
     destination_site_hid: Hid | None = None
@@ -3709,10 +3725,12 @@ class PurchaseLinePatch(Model):
     )
     part_number: ShortText | None = None
     description: LongText | None = None
-    quantity: Annotated[int | None, NOT_NULL] = Field(
+    quantity: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(
         default=None, ge=0, le=purchases.MAX_QUANTITY, description="Never below what has arrived."
     )
-    line: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=purchases.MAX_QUANTITY)
+    line: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(
+        default=None, ge=1, le=purchases.MAX_QUANTITY
+    )
     destination_site_hid: Hid | None = None
     expected_on: date | None = None
     notes: LongText | None = None
@@ -3777,7 +3795,7 @@ class Receive(Model):
             "With `quantity`, at most as many as the setting `max_items_per_request` says."
         ),
     )
-    quantity: int = Field(
+    quantity: Annotated[int, WRITTEN_WHOLE] = Field(
         default=0,
         ge=0,
         le=settings.MOST_ITEMS_PER_REQUEST,
@@ -4115,6 +4133,7 @@ Units = Annotated[
     Decimal,
     PlainSerializer(_plain, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": r"^-?\d+(\.\d{1,4})?$", "examples": ["1.5"]}),
+    WRITTEN,
 ]
 Side = Literal["supply", "demand"]
 
@@ -4125,6 +4144,7 @@ Share = Annotated[
     Field(ge=0, le=1, max_digits=3, decimal_places=2),
     PlainSerializer(_plain, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": r"^[01](\.\d{1,2})?$", "examples": ["0.5"]}),
+    WRITTEN,
 ]
 
 
@@ -5215,7 +5235,7 @@ class ChoiceCreate(Model):
     list: str
     value: str = Field(min_length=1, max_length=40)
     label: ShortText = ""
-    sort: int = Field(default=0, ge=-1_000_000, le=1_000_000)
+    sort: Annotated[int, WRITTEN_WHOLE] = Field(default=0, ge=-1_000_000, le=1_000_000)
     active: bool = True
 
 
@@ -5224,7 +5244,9 @@ class ChoicePatch(Model):
 
     row_version: int
     label: Annotated[ShortText | None, NOT_NULL] = None
-    sort: Annotated[int | None, NOT_NULL] = Field(default=None, ge=-1_000_000, le=1_000_000)
+    sort: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(
+        default=None, ge=-1_000_000, le=1_000_000
+    )
     active: Annotated[bool | None, NOT_NULL] = None
 
 
@@ -5233,7 +5255,7 @@ class ChoiceOrderRow(Model):
 
     hid: Hid
     row_version: int
-    sort: int | None = Field(
+    sort: Annotated[int | None, WRITTEN_WHOLE] = Field(
         default=None,
         ge=-1_000_000,
         le=1_000_000,

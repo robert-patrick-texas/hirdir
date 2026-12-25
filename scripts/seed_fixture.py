@@ -1017,8 +1017,8 @@ def _major(
     where = {"ap": place.floors, "phone": place.floors, "switch": place.rooms + place.racks}
     row["location_hid"] = dice.pick(where.get(use, place.racks), "where", use, number)
     if state in ("Purchased", "Delivered"):
-        # Not in use yet: on the shelf, if the site has one, and going where it will be.
-        row["planned_location_hid"] = row["location_hid"]
+        # Not in use yet: on the shelf, if the site has one. It has no planned location:
+        # every place here is active, and only a place not in use yet is planned for.
         row["location_hid"] = place.store
     if dice.chance(0.9, "owned", use, number):
         row["owner_hid"] = (

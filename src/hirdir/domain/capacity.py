@@ -536,8 +536,8 @@ def keep_record(
 
 def _figure(name: str, value: Any) -> Decimal:
     try:
-        number = value if isinstance(value, Decimal) else Decimal(str(value))
-    except InvalidOperation:
+        number = value if isinstance(value, Decimal) else Decimal(records.number_text(value))
+    except ValueError, InvalidOperation:
         number = Decimal(-1)
     if (
         isinstance(value, bool)

@@ -146,6 +146,28 @@ def test_a_window_of_one_day_is_said_as_one(run: Run) -> None:
     assert "ending within 1 day, overdue after " in said
 
 
+def test_a_number_with_an_underscore_is_refused_by_an_option(run: Run) -> None:
+    """The command line reads a number as a file and a request do (P-407)."""
+    for command in (
+        ("items", "list", "--limit"),
+        ("contracts", "show", "CON-1", "--limit"),
+        ("contracts", "add-contact", "CON-1", "Kim", "--role", "support_contact", "--priority"),
+        ("circuits", "add-contact", "CKT-1", "Kim", "--role", "support_contact", "--priority"),
+        ("purchases", "receive", "RITM0012345/1", "--count"),
+        ("report", "coverage", "--within-days"),
+        ("renewals", "--within-days"),
+        ("report", "end-of-life", "--within-days"),
+        ("report", "circuit-costs", "--year"),
+    ):
+        refused = run(*command, "1_0", expect=2)
+        assert f"'{command[-1]}': a whole number" in refused.output, command
+
+
+def test_a_line_is_not_named_by_a_digit_that_is_no_number(run: Run) -> None:
+    refused = run("purchases", "receive", "RITM0012345/\u00b2", "--count", "1", expect=2)
+    assert "is not a line: a line is named as RITM0012345/2" in refused.output
+
+
 def _held(text: str) -> set[str]:
     """The control characters of what was printed, but for the end of each line."""
     return {one for one in text if one != "\n" and (ord(one) < 0x20 or 0x7F <= ord(one) < 0xA0)}

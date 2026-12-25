@@ -511,6 +511,15 @@ def checked_contact(db: Session, value: Any) -> Contact:
     return contact
 
 
+def number_text(value: Any) -> str:
+    """Return the text of a number that a person gave, for `int` or `Decimal` to read, or
+    raise ValueError. Python takes 1_000 as 1000, and nobody writes a number so (P-407)."""
+    text = str(value).strip()
+    if "_" in text:
+        raise ValueError("a number has no underscore")
+    return text
+
+
 def checked_amount(name: str, value: Any) -> Decimal | None:
     """Return an amount a change gives: a number that is not negative, or nothing."""
     if value is None:

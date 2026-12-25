@@ -132,8 +132,8 @@ def _units(field: str, value: Any, what: str, wrong: list[Invalid]) -> Decimal:
     The refusal of one that is not valid is added to `wrong`, and 0 stands in for it. It
     names the number, `what`, and says what is allowed."""
     try:
-        number = value if isinstance(value, Decimal) else Decimal(str(value))
-    except InvalidOperation:
+        number = value if isinstance(value, Decimal) else Decimal(records.number_text(value))
+    except ValueError, InvalidOperation:
         number = Decimal(-1)
     if (
         isinstance(value, bool)

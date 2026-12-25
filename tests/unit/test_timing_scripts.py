@@ -283,6 +283,8 @@ def test_a_small_fixture_has_every_kind_of_thing(small: tuple[Path, dict]) -> No
         assert (
             db.scalar(select(func.count()).select_from(CatalogEntry)) == counts["catalog entries"]
         )
+        # Every place is active, and only a place not in use yet is planned for (P-407).
+        assert db.scalar(select(Item.hid).where(Item.planned_location_hid.is_not(None))) is None
         # A circuit has its A side in a room of a site, and its far end at another site
         # or in the carrier's network; the devices at its ends are in service.
         sides = db.execute(select(Circuit.a_location_hid, Circuit.z_location_hid, Circuit.z_note))

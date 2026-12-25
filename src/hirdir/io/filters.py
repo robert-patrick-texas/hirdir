@@ -20,6 +20,7 @@ from sqlalchemy import ColumnElement, and_, false, literal, or_, true
 
 from hirdir import clock
 from hirdir.db import dialect
+from hirdir.domain import records
 from hirdir.domain.errors import A_DATE, Invalid, not_valid
 
 # The longest filter in the address of a request: a longer one is the body of a query.
@@ -373,7 +374,7 @@ def _truth(value: Any, what: str) -> bool:
 
 def _number(field: Field, text: str) -> Decimal:
     """Read a number that the column can be compared with: finite, and within its reach."""
-    number = Decimal(text)
+    number = Decimal(records.number_text(text))
     if not number.is_finite():
         raise ValueError
     places = getattr(field.expression.type, "places", None)
@@ -421,7 +422,7 @@ def _converted(field: Field, name: str, value: Any, zone: str) -> Any:
         if kind == "number":
             return _number(field, text)
         if kind == "integer":
-            whole = int(text)
+            whole = int(records.number_text(text))
             if abs(whole) > BIGGEST:
                 raise ValueError
             return whole
