@@ -12,7 +12,7 @@ import { itemName } from "../lib/format";
 import { buildMembers, type PendingMember } from "../lib/groups";
 import { useAction } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
-import { onTheWay } from "../lib/leaving";
+import { onceStayed, onTheWay } from "../lib/leaving";
 import { useRules, useSystemsOf } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
 import {
@@ -40,14 +40,16 @@ export function madeState(text: string): { made: string } {
 interface MakeStackProps {
   item: Item;
   onCancel: () => void;
-  /** 0.9.36: the stack was made, and what the page of the switch says of it (P-409). */
-  onMade: (stack: { to: string; text: string }, said: SaidPart[]) => void;
+  /** 0.9.36: the stack was made: the page reads the switch again (P-409). */
+  onMade: (stack: { to: string; text: string }) => void;
+  /** 0.9.36: the person stays: what the page of the switch says of the stack (P-409). */
+  onStayed: (said: SaidPart[]) => void;
   /** 0.9.26: read the item again, as Reload under a stale refusal does (P-381 (2)). */
   onReload: () => void;
 }
 
 /** Make it a stack: the name, what goes to the stack, and more members, sent as one request. */
-export function MakeStack({ item, onCancel, onMade, onReload }: MakeStackProps) {
+export function MakeStack({ item, onCancel, onMade, onStayed, onReload }: MakeStackProps) {
   const navigate = useNavigate();
   const rules = useRules();
   // 0.9.20: its registrations with the systems that know the node go to the stack (P-349).
@@ -106,10 +108,11 @@ export function MakeStack({ item, onCancel, onMade, onReload }: MakeStackProps) 
     const { hid, name: text } = result.value;
     const stack = { to: `/groups/${encodeURIComponent(hid)}`, text };
     const said = madeStackParts(stack, name, built.members.length);
-    // Said here too, for a person who stays for what is typed in another form (P-409).
-    onMade(stack, said);
+    onMade(stack);
     // A person who chose another way meanwhile goes there instead (P-406).
     if (!onTheWay()) navigate(stack.to, { state: madeState(saidWords(said)) });
+    // Said here for a person who stays for what is typed in another form, and only there (P-409).
+    onceStayed(() => onStayed(said));
   }
 
   return (

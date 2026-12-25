@@ -118,7 +118,7 @@ function UserPage({ hid }: { hid: string }) {
             user={user.data}
             onRoleChanged={changed}
             onOperatorMade={(text, parts) => {
-              setDone({ text, parts });
+              setDone(parts ? { text, parts } : { text });
               user.reload();
             }}
           />
@@ -260,7 +260,7 @@ interface FactsProps {
   user: User;
   onRoleChanged: () => void;
   /** 0.9.36: an operator was made of the person, for the page to say (P-409). */
-  onOperatorMade: (text: string, parts: SaidPart[]) => void;
+  onOperatorMade: (text: string, parts?: SaidPart[]) => void;
 }
 
 function Facts({ user, onRoleChanged, onOperatorMade }: FactsProps) {

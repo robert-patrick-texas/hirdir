@@ -28,8 +28,11 @@ interface MakeOperatorProps {
   label: string;
   /** The person, as the button's words name them. */
   who: string;
-  /** 0.9.36: it was made: what the page says of it, which reads the person again (P-409). */
-  onMade: (text: string, parts: SaidPart[]) => void;
+  /**
+   * 0.9.36: it was made: the page reads the person again, and says the words that are given once
+   * the person stays (P-409).
+   */
+  onMade: (text: string, parts?: SaidPart[]) => void;
 }
 
 export function MakeOperator({ contactHid, label: proposed, who, onMade }: MakeOperatorProps) {
@@ -67,11 +70,13 @@ export function MakeOperator({ contactHid, label: proposed, who, onMade }: MakeO
       return;
     }
     const operator = { to: operatorPath(result.value.hid), text: result.value.label };
-    // Said here too, for a person who stays for what is typed in another form (P-409).
-    const said = ["Operator ", operator, " created."];
     setMade(true);
-    onMade(saidWords(said), said);
-    goToMade("Operator", operator.text, operator.to);
+    onMade("");
+    // Said here for a person who stays for what is typed in another form, and only there (P-409).
+    goToMade("Operator", operator.text, operator.to, () => {
+      const said = ["Operator ", operator, " created."];
+      onMade(saidWords(said), said);
+    });
   }
 
   function press() {

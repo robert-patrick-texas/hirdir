@@ -125,6 +125,7 @@ import { pickLabel } from "../lib/pick";
 import { nameOf, placePath } from "../lib/places";
 import { fieldErrors } from "../lib/problems";
 import { allows } from "../lib/roles";
+import { useSaid } from "../lib/said";
 import {
   joinedText,
   type LeavingBody,
@@ -978,7 +979,10 @@ export function DeviceGroupDetail() {
   // to, does not say it again.
   const location = useLocation();
   const navigate = useNavigate();
-  const [done, setDone] = useState<Said>(() => ({ text: madeNote(location.state) }));
+  // 0.9.36: said a moment after the page comes, so that it is heard (P-411).
+  const [made] = useState(() => madeNote(location.state));
+  const madeSaid = useSaid(made, true);
+  const [done, setDone] = useState<Said | null>(null);
   useEffect(() => {
     if (madeNote(location.state) === "") return;
     const { pathname, search, hash } = location;
@@ -1008,7 +1012,7 @@ export function DeviceGroupDetail() {
         )}
       </h1>
       <Problem error={group.error} />
-      <Notice {...done} />
+      <Notice {...(done ?? { text: madeSaid })} />
       <Created />
       {group.loading && !record && <UnderWay words={LOADING} />}
       {record && (

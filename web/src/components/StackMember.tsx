@@ -124,11 +124,12 @@ function NoStack({
       <MakeStack
         item={item}
         onCancel={() => setMaking(false)}
-        onMade={(stack, said) => {
+        onMade={(stack) => {
           setMaking(false);
           setMade({ of: item, ...stack });
-          onChanged(saidWords(said), said);
+          onChanged("");
         }}
+        onStayed={(said) => onChanged(saidWords(said), said)}
         onReload={onReload}
       />
     );

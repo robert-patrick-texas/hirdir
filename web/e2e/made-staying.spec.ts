@@ -7,6 +7,7 @@
 // The file keeps the rules of support.ts: an Admin of its own, and its mark in every name.
 
 import { expect, type Page } from "@playwright/test";
+import { expectHeard, heardOn, listen } from "./heard";
 import { openItemForm } from "./itemSteps";
 import { expectKeyboardOn, open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
@@ -30,6 +31,13 @@ function question(page: Page) {
   };
 }
 
+/** The words were said once since the page was loaded, by a region that came before them. */
+async function saidOnce(page: Page, words: string): Promise<void> {
+  await expectHeard(page, words);
+  const times = (await heardOn(page)).heard.filter(({ text }) => text === words);
+  expect(times, "how often it is said").toHaveLength(1);
+}
+
 test("P-409: a stack that is made is said on the page of the switch, for a person who stays for another form", async ({
   page,
   account,
@@ -44,6 +52,7 @@ test("P-409: a stack that is made is said on the page of the switch, for a perso
     asset_tag: `${id}-tag`,
   });
   await make(request, headers, "/addresses", { item_hid: hid, address: "192.0.2.36" });
+  await listen(page.context());
   const { seen, settled } = await open(page, account);
   const { dialog, stay, leave } = question(page);
   await page.goto(`./items/${hid}`);
@@ -71,6 +80,7 @@ test("P-409: a stack that is made is said on the page of the switch, for a perso
   const words = `The stack ${stack} was made of ${id}-one, member 1.`;
   await expect(page).toHaveURL(ITEM);
   await expect(page.getByText(words)).toHaveCount(1);
+  await saidOnce(page, words);
   await expect(form).toHaveCount(0);
   await expect(fact).toHaveText(`Member 1 of ${stack}`);
   await expect(page.getByRole("button", { name: "Make it a stack" })).toHaveCount(0);
@@ -99,9 +109,9 @@ test("P-409: a stack that is made is said on the page of the switch, for a perso
   await form.getByRole("button", { name: "Make the stack" }).click();
   await leave.click();
   await expect(page).toHaveURL(/\/groups\//);
-  await expect(page.getByText(`The stack ${id}-two was made of ${id}-two, member 1.`)).toHaveCount(
-    1,
-  );
+  const next = `The stack ${id}-two was made of ${id}-two, member 1.`;
+  await expect(page.getByText(next)).toHaveCount(1);
+  await saidOnce(page, next);
   await page.evaluate(() => window.history.back());
   await expect(page).toHaveURL(new RegExp(`/items/${second.hid}$`));
   await expect(fact).toHaveText(`Member 1 of ${id}-two`);
@@ -241,6 +251,7 @@ test("P-409: an operator that is made is said on the page of the user, and of th
   request,
 }) => {
   test.setTimeout(90_000);
+  await listen(page.context());
   const headers = await session(request, account);
   const username = `e2e-${id}-ann`;
   const answer = await request.post("./api/v1/users", {
@@ -303,6 +314,17 @@ test("P-409: an operator that is made is said on the page of the user, and of th
     await expect(page.getByTestId("operator-heading")).toContainText(label);
     await expect(page.getByText("created.")).toHaveCount(0);
   }
+  // A person who goes on is told by the page of the operator, and by that one alone.
+  const third = { name: `Cy ${id}`, hid: "" };
+  third.hid = (await make(request, headers, "/contacts", { name: third.name })).hid;
+  await openContact(page, third);
+  await page
+    .getByTestId("contact-operator-marks")
+    .getByRole("button", { name: "Make an operator" })
+    .click();
+  await expect(page.getByTestId("operator-heading")).toContainText(third.name);
+  await expect(page.getByText(`Operator ${third.name} created.`)).toHaveCount(1);
+  await saidOnce(page, `Operator ${third.name} created.`);
   // The contact is said to be behind it, where the page lists what names it.
   await openContact(page, contact);
   await expect(page.getByTestId("contact-operators")).toContainText("Behind 1 operator");
