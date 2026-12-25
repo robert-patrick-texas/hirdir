@@ -25,6 +25,7 @@ import {
   useAddressed,
   useForms,
 } from "../components/ItemForms";
+import { ItemLocation, ItemOperator, ItemOwner, ItemText } from "../components/ItemInPlace";
 import { Memberships, MinorItems, Place, Replacement } from "../components/ItemStructure";
 import { ItemTop } from "../components/ItemTop";
 import { LinkList } from "../components/Links";
@@ -286,7 +287,13 @@ function ItemPage({ item, read, choices, rules, said, onChanged }: ItemPageProps
       {/* 0.9.6: what a minor item is and where, under its heading (P-216). */}
       <MinorLine item={item} choices={choices} />
       {said}
-      <ItemFacts item={item} systems={systems.data} choices={choices} mayChange={mayEdit} />
+      <ItemFacts
+        item={item}
+        systems={systems.data}
+        choices={choices}
+        mayChange={mayEdit}
+        onReload={onReload}
+      />
       {mayEdit && asked.details && (
         <Details
           item={item}
@@ -440,6 +447,8 @@ interface FactsProps {
 }
 
 function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
+  // 0.9.34: eight of them are changed where they stand (P-401).
+  const own = { item, mayChange, reload: onReload };
   const { catalog } = item;
   // The owner in force: an item with none of its own has the owner of the item it is
   // in, or of its group.
@@ -465,7 +474,9 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
   return (
     <Part id="identity" title="All facts" value={`${count}, with the blank ones`}>
       <dl className="facts" ref={list}>
-        <Fact label="Name">{item.name}</Fact>
+        <Fact label="Name">
+          <ItemText {...own} field="name" />
+        </Fact>
         {/* 0.9.6: the stack it is a member of, with the stack's names, or Join a stack (P-222). */}
         <StackFacts
           item={item}
@@ -512,7 +523,9 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
             )
           )}
         </Fact>
-        <Fact label="Asset tag">{item.asset_tag}</Fact>
+        <Fact label="Asset tag">
+          <ItemText {...own} field="asset_tag" />
+        </Fact>
         <Fact label="MAC address">
           {item.mac_address && <span className="mono">{formatMac(item.mac_address)}</span>}
         </Fact>
@@ -572,23 +585,25 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
             </span>
           )}
         </Fact>
-        <Fact label="Owner" change={mayChange && "owner_hid"}>
-          {typeof owner.value === "string" && (
-            <span data-testid="owner" data-source={owner.source}>
-              <Link
-                to={`/owners/${encodeURIComponent(owner.value)}`}
-                {...(ownerInherited ? { className: "link-inherited" } : {})}
-              >
-                {effectiveLabel(owner)}
-              </Link>
-              {ownerInherited && <InheritedFrom from={ownerSource(owner, knownAbove(item))} />}
-              {item.owner_exception && (
-                <span className="badge t-badge t-attention" data-testid="owner-exception">
-                  Outside the operations team
-                </span>
-              )}
-            </span>
-          )}
+        <Fact label="Owner">
+          <ItemOwner {...own}>
+            {typeof owner.value === "string" && (
+              <span data-testid="owner" data-source={owner.source}>
+                <Link
+                  to={`/owners/${encodeURIComponent(owner.value)}`}
+                  {...(ownerInherited ? { className: "link-inherited" } : {})}
+                >
+                  {effectiveLabel(owner)}
+                </Link>
+                {ownerInherited && <InheritedFrom from={ownerSource(owner, knownAbove(item))} />}
+                {item.owner_exception && (
+                  <span className="badge t-badge t-attention" data-testid="owner-exception">
+                    Outside the operations team
+                  </span>
+                )}
+              </span>
+            )}
+          </ItemOwner>
         </Fact>
         {item.owner_exception && typeof owner.value === "string" && (
           <Fact label="Reason for the exception">
@@ -600,12 +615,13 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
             </span>
           </Fact>
         )}
-        <Fact label="Operator" change={mayChange && "operator_hid"}>
-          <Operator effective={item.effective.operator_hid} testId="operator" />
+        <Fact label="Operator">
+          <ItemOperator {...own}>
+            <Operator effective={item.effective.operator_hid} testId="operator" />
+          </ItemOperator>
         </Fact>
         <Fact
           label="Location"
-          change={mayChange && "location_hid"}
           more={
             typeof location.value === "string" && (
               <ItemsHere
@@ -616,17 +632,19 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
             )
           }
         >
-          {typeof location.value === "string" && (
-            <span data-testid="location" data-source={location.source}>
-              <Link
-                to={placePath("location", location.value)}
-                {...(locationInherited ? { className: "link-inherited" } : {})}
-              >
-                {effectiveLabel(location)}
-              </Link>
-              <FromAbove effective={location} />
-            </span>
-          )}
+          <ItemLocation {...own}>
+            {typeof location.value === "string" && (
+              <span data-testid="location" data-source={location.source}>
+                <Link
+                  to={placePath("location", location.value)}
+                  {...(locationInherited ? { className: "link-inherited" } : {})}
+                >
+                  {effectiveLabel(location)}
+                </Link>
+                <FromAbove effective={location} />
+              </span>
+            )}
+          </ItemLocation>
         </Fact>
         <Fact
           label="Site"
@@ -691,9 +709,11 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
         </Fact>
         <Fact label="Quantity">{String(item.quantity)}</Fact>
         <Fact label="Tags">{item.tags.join(", ")}</Fact>
-        <Fact label="Description">{item.description}</Fact>
-        <Fact label="Comments" change={mayChange && "comments"}>
-          {item.comments}
+        <Fact label="Description">
+          <ItemText {...own} field="description" />
+        </Fact>
+        <Fact label="Comments">
+          <ItemText {...own} field="comments" />
         </Fact>
         <Fact label="Procured">{item.procured_on}</Fact>
         <Fact label="Delivered">{item.delivered_on}</Fact>

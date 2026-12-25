@@ -9,7 +9,7 @@ import { SitesThatMatch } from "./SitesThatMatch";
  * The first few locations that match what was typed, each by its path. Within a site,
  * blank text is the site's first locations; elsewhere it is no search.
  */
-async function findLocations(
+export async function findLocations(
   typed: string,
   site: string | undefined,
   signal: AbortSignal,

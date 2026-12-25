@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { plural } from "../lib/format";
 import { useAsked, useFoundInView, useLoad, useReloadOn, useReloadOnReturn } from "../lib/hooks";
+import type { Offer } from "../lib/inPlace";
 import type { Option } from "../lib/patch";
 import { clearName } from "../lib/pick";
 import { sentence } from "../lib/problems";
@@ -13,7 +14,7 @@ import { UnderWay } from "./UnderWay";
  * A record a search offers: its HID and what the list calls it, and, where that is more
  * than a sentence needs, what a sentence calls it, as a contact by its name alone.
  */
-export type Offered = Option & { draft?: boolean; name?: string };
+export type Offered = Offer;
 
 /** What a search found: the first few that match, and how many match in all. */
 export interface Found {

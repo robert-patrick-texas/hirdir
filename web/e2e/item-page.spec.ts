@@ -239,18 +239,30 @@ test("The forms open from Edit, Change, More and their buttons, and Close gives 
   await expect(details).toHaveCount(0);
   await expect(edit).toBeFocused();
 
-  // Change beside a fact opens the form the field is in, with the keyboard in the field.
+  // Change beside a fact opens the form the field is in, with the keyboard in the field, and the
+  // part that the form is in.
+  const all = await openPart(page, "All facts");
+  await all.getByRole("button", { name: "Change the catalog entry" }).click();
+  await expect(details.getByLabel("Catalog entry", { exact: true })).toBeFocused();
+  await all.getByRole("button", { name: "Change the platform" }).click();
+  await expect(details.getByLabel("Platform", { exact: true })).toBeFocused();
   const facts = page.getByTestId("item-facts");
-  await facts.getByRole("button", { name: "Change the owner" }).click();
-  await expect(details.getByLabel("Owner", { exact: true })).toBeFocused();
-  await facts.getByRole("button", { name: "Change the location" }).click();
-  await expect(details.getByLabel("Location", { exact: true })).toBeFocused();
-  await facts.getByRole("button", { name: "Change the condition" }).click();
+  await facts.getByRole("button", { name: "Change the lifecycle state" }).click();
+  const move = part(page, "Move to another state");
+  await expect(move.getByLabel("Move to")).toBeFocused();
+  await move.getByRole("button", { name: "Close" }).click();
+  await expect(
+    part(page, "Lifecycle").getByRole("button", { name: "Move to another state" }),
+  ).toBeFocused();
+  expect(await isOpen(page, "Lifecycle")).toBe(true);
+  // The form of the condition opens by its button, beside the value changed where it stands.
+  await openPart(page, "Condition and health");
+  const record = page.getByRole("button", { name: "Record the condition" });
+  await record.click();
   const condition = part(page, "Record the condition");
   await expect(condition.getByLabel("Condition")).toBeFocused();
   await condition.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("button", { name: "Record the condition" })).toBeFocused();
-  expect(await isOpen(page, "Condition and health")).toBe(true);
+  await expect(record).toBeFocused();
 
   // More, by the keyboard alone.
   const more = page.getByRole("button", { name: `More for ${router}` });

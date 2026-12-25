@@ -47,4 +47,15 @@ describe("a value from a list, typed where it stands", () => {
     // Two values of one label, nothing typed, and a word of no value.
     for (const typed of ["row", "", "  ", "cage"]) expect(namedInFull(OPTIONS, typed)).toBeNull();
   });
+
+  it("is named in full by its label or by the shorter name that it is known by too", () => {
+    const operators = [
+      { value: "ka", label: "KA · Kim Example", name: "KA" },
+      { value: "kab", label: "KAB · open", name: "KAB" },
+    ];
+    for (const typed of ["ka", "KA · Kim Example"]) {
+      expect(namedInFull(operators, typed)?.value).toBe("ka");
+    }
+    expect(namedInFull(operators, "Kim Example")).toBeNull();
+  });
 });

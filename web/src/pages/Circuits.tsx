@@ -636,7 +636,12 @@ function CircuitPage({ circuit, read, choices, said, onChanged }: CircuitPagePro
             onReload={read.reload}
           />
         )}
-        <CircuitFacts circuit={circuit} choices={choices} />
+        <CircuitFacts
+          circuit={circuit}
+          choices={choices}
+          mayEdit={mayEdit}
+          onReload={read.reload}
+        />
         {/* Last, as it grows with each change, and would push what stands beneath it. */}
         <History of="circuit" hid={circuit.hid} version={circuit.row_version}>
           <p className="hint">

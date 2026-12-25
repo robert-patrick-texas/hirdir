@@ -94,12 +94,18 @@ export function useVendorOptions(): Loaded<Option[]> {
  * under a heading of their own, so that it shows which choice is an exception.
  */
 export function useOwnerOptions(): Loaded<Option[]> {
-  return useList("owner-options", async (signal) => {
-    const items = await whole((offset) =>
-      api.request("get", "/api/v1/owners", { query: { limit: EVERY, offset }, signal }),
-    );
-    return ownerOptions(items);
-  });
+  return useList("owner-options", everyOwner);
+}
+
+/** Every owner as a list offers it, read anew. */
+export async function everyOwner(signal?: AbortSignal): Promise<Option[]> {
+  const items = await whole((offset) =>
+    api.request("get", "/api/v1/owners", {
+      query: { limit: EVERY, offset },
+      ...(signal ? { signal } : {}),
+    }),
+  );
+  return ownerOptions(items);
 }
 
 /** The contacts a place or an owner may be given, by name, with the address of each. */

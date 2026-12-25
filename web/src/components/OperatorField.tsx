@@ -5,7 +5,7 @@ import { PICK_LIMIT } from "../lib/pick";
 import { type Found, PickField, type PickFieldProps } from "./PickField";
 
 /** The first few operators that match what was typed, each by its label and its person. */
-async function findOperators(typed: string, signal: AbortSignal): Promise<Found | null> {
+export async function findOperators(typed: string, signal: AbortSignal): Promise<Found | null> {
   const filter = operatorSearch(typed);
   if (filter === null) return null;
   const page = await api.request("get", "/api/v1/operators", {
@@ -24,6 +24,7 @@ async function findOperators(typed: string, signal: AbortSignal): Promise<Found 
     options: page.items.map((operator) => ({
       value: operator.hid,
       label: operatorOptionLabel(operator),
+      name: operator.label,
       draft: operator.record_status === "draft",
     })),
     total: page.total,

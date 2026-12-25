@@ -3,6 +3,12 @@
 
 import type { Option } from "./patch";
 
+/**
+ * A value that a list offers. `name` is what it is known by too, where its label says more, as
+ * that of an operator, which has the person behind it.
+ */
+export type Offer = Option & { name?: string; draft?: boolean };
+
 const folded = (text: string) => text.trim().toLocaleLowerCase("en");
 
 /**
@@ -33,9 +39,11 @@ export function offered(found: readonly Option[]): number {
  * The one value that a text names in full, without regard to case, or null. Half a word names
  * none, also where a single value fits it, and a label that two values have names neither.
  */
-export function namedInFull(options: readonly Option[], typed: string): Option | null {
+export function namedInFull(options: readonly Offer[], typed: string): Offer | null {
   const wanted = folded(typed);
   if (wanted === "") return null;
-  const found = options.filter((option) => folded(option.label) === wanted);
+  const found = options.filter(({ label, name = label }) =>
+    [label, name].some((text) => folded(text) === wanted),
+  );
   return found.length === 1 ? (found[0] ?? null) : null;
 }

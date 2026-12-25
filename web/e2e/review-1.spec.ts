@@ -148,7 +148,7 @@ test("after Save at the foot of an item's page, what the page answers is in the 
   await expectClean(page, seen);
 });
 
-test("Change beside the location of an item puts the keyboard in its field", async ({
+test("Change beside the catalog entry of an item puts the keyboard in its field", async ({
   page,
   account,
   request,
@@ -167,17 +167,17 @@ test("Change beside the location of an item puts the keyboard in its field", asy
 
   const identity = page.getByRole("region", { name: "All facts" });
   // By keyboard: Change is reached and pressed with Enter.
-  await identity.getByRole("button", { name: "Change the location" }).focus();
+  await identity.getByRole("button", { name: "Change the catalog entry" }).focus();
   await page.keyboard.press("Enter");
-  const location = details(page).getByLabel("Location", { exact: true });
-  await expect(location).toBeFocused();
-  await expect(location).toBeInViewport();
+  const entry = details(page).getByLabel("Catalog entry", { exact: true });
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport();
   // A list to choose from as well as a box to search in.
   await page.evaluate(() => window.scrollTo(0, 0));
-  await identity.getByRole("button", { name: "Change the owner" }).click();
-  const owner = details(page).getByLabel("Owner", { exact: true });
-  await expect(owner).toBeFocused();
-  await expect(owner).toBeInViewport();
+  await identity.getByRole("button", { name: "Change the platform" }).click();
+  const platform = details(page).getByLabel("Platform", { exact: true });
+  await expect(platform).toBeFocused();
+  await expect(platform).toBeInViewport();
 
   await expectClean(page, seen);
 });

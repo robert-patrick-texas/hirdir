@@ -57,6 +57,15 @@ describe("a value that is changed where it stands, before it is opened", () => {
     expect(shown("Campus Services")).not.toContain("inherited");
   });
 
+  it("reads as the page gives it where it is more than a text, as a link, with the button after it", () => {
+    const link = createElement("a", { href: "/owners/1" }, "Campus Services");
+    const markup = renderToStaticMarkup(
+      createElement(ListInPlace, { ...given, label: "Owner of sw1", value: "1", options }, link),
+    );
+    expect(markup).toContain('<a href="/owners/1">Campus Services</a>');
+    expect(words(markup)).toBe("Campus Services ✎Change Owner of sw1");
+  });
+
   it("says that there is none, which a dash alone does not say to a screen reader", () => {
     const markup = renderToStaticMarkup(
       createElement(TextInPlace, { ...given, label: "Notes of sw1", value: "" }),

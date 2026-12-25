@@ -282,15 +282,11 @@ test("each form opened a second time comes into the window again and takes the k
   await open(page, item);
   await openPart(page, "Condition and health");
   await openPart(page, "Lifecycle");
-  const facts = page.getByTestId("item-facts");
+  const all = await openPart(page, "All facts");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   for (const [form, label, ask] of [
-    ["Details", "Owner", () => facts.getByRole("button", { name: "Change the owner" }).click()],
-    [
-      "Record the condition",
-      "Condition",
-      () => facts.getByRole("button", { name: "Change the condition" }).click(),
-    ],
+    ["Details", "Platform", () => all.getByRole("button", { name: "Change the platform" }).click()],
+    ["Record the condition", "Condition", () => button("Record the condition").click()],
     ["Record what is seen", "Observed status", () => button("Record what is seen").click()],
     [
       "Move to another state",

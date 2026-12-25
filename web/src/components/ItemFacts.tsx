@@ -7,10 +7,15 @@ import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { familyLabel, primaryAddresses } from "../lib/addresses";
 import { contractPath, RENEWAL_PENDING_NOTE, renewalPending } from "../lib/contracts";
-import { isFromAbove } from "../lib/descent";
+import {
+  isFromAbove,
+  knownAbove,
+  ownerSource,
+  placeSource,
+  type SourceRecord,
+} from "../lib/descent";
 import { effectiveLabel } from "../lib/effective";
 import { today } from "../lib/format";
-import { CONDITION_LIST } from "../lib/health";
 import { type Loaded, useLoad } from "../lib/hooks";
 import {
   coveredFrom,
@@ -27,13 +32,13 @@ import {
 } from "../lib/itemPage";
 import { onlineText, standingOf } from "../lib/lifecycle";
 import { EVERY } from "../lib/lists";
-import { choiceLabel } from "../lib/options";
 import { type PlaceEffective, placePath } from "../lib/places";
 import { stackOf } from "../lib/stacks";
 import { NOT_REPORTED, type RecordSystem, systemPath } from "../lib/systems";
 import { HealthMark, ObservedText } from "./Health";
 import { ReviewMark } from "./HostFacts";
 import { ChangeLink } from "./ItemForms";
+import { ItemCondition, ItemLocation, ItemOwner } from "./ItemInPlace";
 import { readEffective } from "./PlaceInForce";
 import { Problem } from "./Problem";
 import { ContactReach, DialledText, RoleAndPlace } from "./Reach";
@@ -55,9 +60,9 @@ function Fact({ of, label, children }: { of: string; label: string; children: Re
   );
 }
 
-/** That a value is had from a record above: All facts names the record. */
-function Inherited() {
-  return <span className="muted"> · inherited</span>;
+/** That a value is had from a record above, and from which: All facts has the link to it. */
+function Inherited({ from }: { from: SourceRecord | null }) {
+  return <span className="muted"> · inherited from {from?.text ?? "above"}</span>;
 }
 
 /** The primary management addresses, one to a line, with what stands after the last. */
@@ -162,11 +167,14 @@ interface ItemFactsProps {
   /** The external systems that show on it, once they are read. */
   systems: readonly RecordSystem[] | undefined;
   choices: readonly Schemas["ChoiceOut"][] | undefined;
-  /** Whether the person may change the item: Change stands beside a fact then. */
+  /** Whether the person may change the item: a button to do so stands beside a fact then. */
   mayChange: boolean;
+  /** Read the item again. */
+  onReload: () => void;
 }
 
-export function ItemFacts({ item, systems, choices, mayChange }: ItemFactsProps) {
+export function ItemFacts({ item, systems, choices, mayChange, onReload }: ItemFactsProps) {
+  const own = { item, mayChange, reload: onReload };
   const place = item.effective.location_hid;
   const planned = item.effective.planned_location_hid;
   const owner = item.effective.owner_hid;
@@ -232,10 +240,7 @@ export function ItemFacts({ item, systems, choices, mayChange }: ItemFactsProps)
             )}
           </Fact>
           <Fact of="condition" label="Condition">
-            {choiceLabel(choices, CONDITION_LIST, item.condition) || (
-              <span className="muted">Nobody has said</span>
-            )}
-            {mayChange && <ChangeLink field="condition" label="Condition" form="condition" />}
+            <ItemCondition {...own} choices={choices} />
           </Fact>
           <Fact of="observed" label="Observed">
             <ObservedText status={item.observed_status} at={item.observed_at} />
@@ -252,22 +257,21 @@ export function ItemFacts({ item, systems, choices, mayChange }: ItemFactsProps)
         </dl>
         <dl className="facts">
           <Fact of="location" label="Location">
-            {typeof place.value === "string" ? (
-              <>
-                <Link to={placePath("location", place.value)}>
-                  {withinSite(place.label, place.site, place.region)}
-                </Link>
-                {isFromAbove(place) && <Inherited />}
-              </>
-            ) : typeof planned.value === "string" ? (
-              <>
-                Planned for{" "}
-                <Link to={placePath("location", planned.value)}>{effectiveLabel(planned)}</Link>
-              </>
-            ) : (
-              <Dash />
-            )}
-            {mayChange && <ChangeLink field="location_hid" label="Location" />}
+            <ItemLocation {...own}>
+              {typeof place.value === "string" ? (
+                <>
+                  <Link to={placePath("location", place.value)}>
+                    {withinSite(place.label, place.site, place.region)}
+                  </Link>
+                  {isFromAbove(place) && <Inherited from={placeSource(place)} />}
+                </>
+              ) : typeof planned.value === "string" ? (
+                <>
+                  Planned for{" "}
+                  <Link to={placePath("location", planned.value)}>{effectiveLabel(planned)}</Link>
+                </>
+              ) : null}
+            </ItemLocation>
           </Fact>
           <Fact of="region-and-site" label="Region and site">
             {place.region && place.region_hid && (
@@ -280,20 +284,19 @@ export function ItemFacts({ item, systems, choices, mayChange }: ItemFactsProps)
             {!place.region && !place.site && <Dash />}
           </Fact>
           <Fact of="owner" label="Owner">
-            {typeof owner.value === "string" ? (
-              <>
-                <Link to={`/owners/${encodeURIComponent(owner.value)}`}>
-                  {effectiveLabel(owner)}
-                </Link>
-                {isFromAbove(owner) && <Inherited />}
-                {item.owner_exception && (
-                  <span className="badge t-badge t-attention">Outside the operations team</span>
-                )}
-              </>
-            ) : (
-              <Dash />
-            )}
-            {mayChange && <ChangeLink field="owner_hid" label="Owner" />}
+            <ItemOwner {...own}>
+              {typeof owner.value === "string" && (
+                <>
+                  <Link to={`/owners/${encodeURIComponent(owner.value)}`}>
+                    {effectiveLabel(owner)}
+                  </Link>
+                  {isFromAbove(owner) && <Inherited from={ownerSource(owner, knownAbove(item))} />}
+                  {item.owner_exception && (
+                    <span className="badge t-badge t-attention">Outside the operations team</span>
+                  )}
+                </>
+              )}
+            </ItemOwner>
           </Fact>
           <Fact of="site-contact" label="Site contact">
             {placeHid && <ToCall place={toCall} roles={SITE_CONTACT} />}

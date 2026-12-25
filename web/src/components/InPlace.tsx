@@ -15,15 +15,26 @@ import {
   useState,
 } from "react";
 import type { ApiError } from "../api/client";
-import { type Action, hearChanges, useAction, useHeld } from "../lib/hooks";
-import { matching, namedInFull, offered } from "../lib/inPlace";
+import { plural } from "../lib/format";
+import {
+  type Action,
+  hearChanges,
+  useAction,
+  useAsked,
+  useHeld,
+  useLoad,
+  useReloadOn,
+} from "../lib/hooks";
+import { matching, namedInFull, type Offer, offered } from "../lib/inPlace";
 import { keyboardLost } from "../lib/keyboard";
 import { stayHere } from "../lib/leaving";
 import type { Option } from "../lib/patch";
 import { afterPress } from "../lib/press";
 import { fieldErrors } from "../lib/problems";
+import { SEARCHING } from "../lib/words";
 import { HintText } from "./Field";
 import { PageWaits, useAskedFirst } from "./Leaving";
+import type { Found } from "./PickField";
 import { Problem } from "./Problem";
 
 /** What a record has from a level above where it has no value of its own. */
@@ -46,6 +57,13 @@ interface InPlaceProps {
   save: (value: string | null, version: number) => Promise<{ row_version: number }>;
   /** Read the record again, once the value is saved and on Reload. */
   reload: () => void;
+  /** What to know before it is changed, said in its box. */
+  hint?: string;
+  /**
+   * How the value in force reads, with where it comes from, where it is more than a text: a
+   * link to the record, which a press then follows. The button alone opens the box.
+   */
+  children?: ReactNode;
 }
 
 const LEAVES = "Escape puts it back.";
@@ -120,7 +138,7 @@ function useInPlace({ value, record, save, reload }: InPlaceProps) {
   const store = (next: string, left = false) => once(sent(next, version, left, false));
   const putBack = ({ value, version }: Undo) => once(sent(value, version, false, true));
 
-  return { stored, open, setOpen, said, action, button, close, store, putBack, out };
+  return { stored, ahead, open, setOpen, said, action, button, close, store, putBack, out };
 }
 
 /** What Undo sends: the value that was there, at the version that the save was answered with. */
@@ -164,12 +182,16 @@ function Closed({
   text: string;
 }) {
   const { label, name, inherited } = props;
-  const from = at.stored === "" ? inherited : undefined;
+  // Until the page has read the value just saved, that is shown, and not what was there.
+  const children = at.ahead ? undefined : props.children;
+  const from = at.stored === "" && !children ? inherited : undefined;
   const shown = from ? from.value : text;
   const began = useRef({ x: 0, y: 0 });
   return (
     <span className={from ? "in-place inherited" : "in-place"} data-testid={`in-place-${name}`}>
-      {shown ? (
+      {children ? (
+        children
+      ) : shown ? (
         // The button beside it does the same for the keyboard and for a screen reader.
         // biome-ignore lint/a11y/noStaticElementInteractions: a pointer's shorter way.
         // biome-ignore lint/a11y/useKeyWithClickEvents: the button has the keys.
@@ -316,6 +338,16 @@ function Words({ id, bad, hint }: { id: string; bad: string; hint: string }) {
   );
 }
 
+/** The sentences that there are, one after another. */
+function said(...sentences: ReadonlyArray<string | false | undefined>): string {
+  return sentences.filter(Boolean).join(" ");
+}
+
+/** What a box that opens empty says of the value that the record has from above. */
+function inherits(stored: string, inherited: Inherited | undefined): string {
+  return stored === "" && inherited ? `Inherits “${inherited.value}” from ${inherited.from}.` : "";
+}
+
 function saidOf(error: ApiError | null, name: string): string {
   return fieldErrors(error, [name]).shown[name] ?? "";
 }
@@ -394,7 +426,6 @@ export function TextInPlace(props: TextInPlaceProps) {
 
   const bad = saidOf(action.error, name);
   const how = lines ? "Enter saves. Shift and Enter begin a line." : "Enter saves.";
-  const from = stored === "" && inherited ? `Inherits “${inherited.value}”. ` : "";
   const given = {
     id: `${id}-box`,
     name,
@@ -425,7 +456,7 @@ export function TextInPlace(props: TextInPlaceProps) {
           <Words
             id={`${id}-words`}
             bad={bad}
-            hint={[meanwhile, `${from}${how} ${LEAVES}`].filter(Boolean).join(" ")}
+            hint={said(meanwhile, inherits(stored, inherited), props.hint, how, LEAVES)}
           />
         </div>
       ) : (
@@ -435,17 +466,63 @@ export function TextInPlace(props: TextInPlaceProps) {
   );
 }
 
+/** How the values of a list too long to read whole are looked for, as they are typed. */
+export interface Search {
+  /** One and many of them: "location", "locations". */
+  noun: readonly [one: string, many: string];
+  /** What to type, as a sentence: "Type a part of its name.". */
+  how: string;
+  /** Ask the server for what matches. Null where the text is no search. */
+  find: (typed: string, signal: AbortSignal) => Promise<Found | null>;
+  /** The record's own value, as the search calls it. */
+  present: Offer | null;
+}
+
 interface ListInPlaceProps extends InPlaceProps {
-  /** The values to choose from. One with a blank value clears the field, as "Not said". */
+  /**
+   * The values to choose from, or with a `search` those that it does not find. One with a blank
+   * value clears the field, as "Not said".
+   */
   options: readonly Option[];
+  search?: Search;
+}
+
+const NOTHING: Found = { options: [], total: 0 };
+
+/** Look for the values that a text finds, once the typing pauses. Null looks for nothing. */
+function useSearch(search: Search | undefined, wanted: string | null) {
+  const { asked, again, askNow } = useAsked(wanted ?? "");
+  const text = search && wanted !== null ? asked.trim() : null;
+  const found = useLoad(`${search?.noun[0]} in place ${text}`, async (signal) =>
+    search && text !== null ? search.find(text, signal) : null,
+  );
+  useReloadOn(again, found.reload);
+  // What was found for another text is not offered for this one.
+  const out = text !== null && (text !== wanted || (found.loading && !found.data));
+  const { options, total } = (!out && found.data) || NOTHING;
+  return {
+    out,
+    error: out ? null : found.error,
+    none: search !== undefined && found.data === null,
+    options,
+    total,
+    askNow,
+  };
 }
 
 /** A value from a list, changed where it stands: the text typed narrows the list. */
 export function ListInPlace(props: ListInPlaceProps) {
-  const { label, name, inherited, options, reload } = props;
+  const { label, name, inherited, options, search, reload } = props;
   const at = useInPlace(props);
   const { stored, action, close, store } = at;
-  const labelled = stored === "" ? "" : (labelOf(options, stored) ?? stored);
+  // The values of a search that the box has had, for what they are called.
+  const [had, setHad] = useState<readonly Offer[]>([]);
+  const named: readonly Offer[] = [
+    ...options,
+    ...(search?.present ? [search.present] : []),
+    ...had,
+  ];
+  const labelled = stored === "" ? "" : (labelOf(named, stored) ?? stored);
   const text = useTyped(labelled);
   const { typed, setTyped, meanwhile, refused } = text;
   // The value marked in the list by the arrows, or null while the arrows were not used.
@@ -459,7 +536,18 @@ export function ListInPlace(props: ListInPlaceProps) {
   useOpened(at.open, box);
 
   const touched = typed !== labelled;
-  const found = touched ? matching(options, typed) : [...options];
+  // One that was chosen here is known, and is not looked for.
+  const known = had.find((option) => option.label === typed);
+  const looking = at.open && !action.busy && !(touched && known);
+  const looked = useSearch(search, looking ? (touched ? typed.trim() : "") : null);
+  const typedNow = useRef(typed);
+  useEffect(() => {
+    typedNow.current = typed;
+  });
+  const found: Offer[] = [
+    ...(touched ? matching(options, typed) : options),
+    ...(touched && known && search ? [known] : looked.options),
+  ];
   const present = found.findIndex((option) => option.value === stored);
   const mark = Math.min(marked ?? (touched ? offered(found) : present), found.length - 1);
   useEffect(() => {
@@ -485,6 +573,7 @@ export function ListInPlace(props: ListInPlaceProps) {
     }
     if (left && refused.current === option.label) return false;
     refused.current = option.label;
+    if (search) setHad([...(search.present ? [search.present] : []), ...had, option]);
     setTyped(option.label);
     setMarked(null);
     setUncertain(false);
@@ -497,6 +586,17 @@ export function ListInPlace(props: ListInPlaceProps) {
     return true;
   }
 
+  /** The values that the text finds, once a search that is out has answered. */
+  async function offers(): Promise<readonly Offer[]> {
+    if (!search || !looked.out) return search ? found : options;
+    try {
+      const answer = await search.find(typed.trim(), new AbortController().signal);
+      return [...options, ...(answer?.options ?? [])];
+    } catch {
+      return options;
+    }
+  }
+
   /** What is certain is saved: the whole name of one value. Anything else stays, and says so. */
   async function leave(): Promise<boolean> {
     if (at.out.current) return at.out.current;
@@ -505,16 +605,26 @@ export function ListInPlace(props: ListInPlaceProps) {
       close(false);
       return true;
     }
-    const option = marked === null ? namedInFull(options, typed) : null;
+    const option = marked === null ? namedInFull(await offers(), typed) : null;
+    // Typed in again while the search was out: it is no longer what was left.
+    if (typedNow.current !== typed) return false;
     if (option) return choose(option, true);
     setUncertain(true);
     setListed(false);
     return false;
   }
-  const left = useLeft(() => void leave());
+  // Left by a press on a link, it is asked twice: one search and one save serve both.
+  const leaving = useRef<Promise<boolean> | null>(null);
+  function leaveOnce(): Promise<boolean> {
+    leaving.current ??= leave().finally(() => {
+      leaving.current = null;
+    });
+    return leaving.current;
+  }
+  const left = useLeft(() => void leaveOnce());
   useAskedFirst(
     asked(at),
-    { settle: leave, unsaved: () => at.open && (touched || marked !== null) },
+    { settle: leaveOnce, unsaved: () => at.open && (touched || marked !== null) },
     () => {
       intoView(box.current ?? at.button.current);
       setListed(false);
@@ -522,10 +632,18 @@ export function ListInPlace(props: ListInPlaceProps) {
   );
 
   function enter() {
+    // What the search finds is not on show yet: it is asked for at once, and nothing of it is
+    // taken. The value that clears the field is known without it.
+    if (looked.out || looked.error) {
+      const sure = marked === null ? namedInFull(options, typed) : found[mark];
+      if (sure) void choose(sure, false);
+      else looked.askNow();
+      return;
+    }
     // The value marked by the arrows, else the one named in full, else the one that is offered.
     const marking = marked === null ? undefined : found[mark];
     const first = typed.trim() === "" ? undefined : found[mark];
-    const option = marking ?? namedInFull(options, typed) ?? first;
+    const option = marking ?? namedInFull(search ? found : options, typed) ?? first;
     if (option) void choose(option, false);
     else if (!touched) close(true);
     else setUncertain(true);
@@ -550,7 +668,14 @@ export function ListInPlace(props: ListInPlaceProps) {
   }
 
   const bad = uncertain ? NOT_CHOSEN : saidOf(action.error, name);
-  const from = stored === "" && inherited ? `Inherits “${inherited.value}”. ` : "";
+  const more = looked.total - looked.options.length;
+  // What there is to say of the list while it is asked for.
+  const ofList = looked.out
+    ? SEARCHING
+    : found.length === 0 && !looked.none && !looked.error
+      ? `No ${search?.noun[0] ?? "value"} matches.`
+      : more > 0 &&
+        `${plural(more, `more ${search?.noun[0]}`, `more ${search?.noun[1]}`)} ${more === 1 ? "matches" : "match"}.`;
   return (
     <Around
       at={at}
@@ -593,14 +718,17 @@ export function ListInPlace(props: ListInPlaceProps) {
           <Words
             id={`${id}-words`}
             bad={bad}
-            hint={[
+            hint={said(
               meanwhile,
-              listed && found.length === 0 ? "No value matches." : "",
-              `${from}Type to match. Enter saves. ${LEAVES}`,
-            ]
-              .filter(Boolean)
-              .join(" ")}
+              listed && ofList,
+              inherits(stored, inherited),
+              props.hint,
+              search?.how ?? "Type to match.",
+              "Enter saves.",
+              LEAVES,
+            )}
           />
+          <Problem error={looked.error} />
           {/* Beneath the words, which it would cover. */}
           <div
             role="listbox"
@@ -626,6 +754,8 @@ export function ListInPlace(props: ListInPlaceProps) {
                 onKeyDown={keyDown}
               >
                 {option.label}
+                {option.group && <span className="muted"> · {option.group}</span>}
+                {option.draft && <span className="badge t-badge t-attention">Draft</span>}
               </div>
             ))}
           </div>

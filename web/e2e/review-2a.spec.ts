@@ -242,13 +242,13 @@ test("from an item to the items near it, to its state, to its comments and to it
   await expect(to).toBeFocused();
   await expect(region(page, "Values in force").getByTestId("walks")).toBeVisible();
   await expect(to).toBeInViewport();
-  // And Change beside its comments, to their field of the form of details.
+  // And Change beside its platform, to that field of the form of details.
   await page.evaluate(() => window.scrollTo(0, 0));
-  await identity.getByRole("button", { name: "Change the comments" }).click();
+  await identity.getByRole("button", { name: "Change the platform" }).click();
   await openDetails(page);
-  const comments = region(page, "Details").getByLabel("Comments", { exact: true });
-  await expect(comments).toBeFocused();
-  await expect(comments).toBeInViewport();
+  const platform = region(page, "Details").getByLabel("Platform", { exact: true });
+  await expect(platform).toBeFocused();
+  await expect(platform).toBeInViewport();
 
   // Each other part of the page is a line under its heading, and the address of one moves to
   // it (P-399).
@@ -323,11 +323,10 @@ test("Save stays in reach, the field with the keyboard is not under it, and New 
   await signIn(page, account);
   await openItem(page, made.item ?? "", host("kiln-sw-01"));
 
-  // From Change beside the location to its field: Save is at the foot of the window.
-  await region(page, "All facts").getByRole("button", { name: "Change the location" }).click();
+  // From Change beside the platform to its field: Save is at the foot of the window.
+  await region(page, "All facts").getByRole("button", { name: "Change the platform" }).click();
   const details = await openDetails(page);
-  const location = details.getByLabel("Location", { exact: true });
-  await expect(location).toBeFocused();
+  await expect(details.getByLabel("Platform", { exact: true })).toBeFocused();
   const save = details.getByRole("button", { name: "Save", exact: true });
   await expect(save).toBeInViewport({ ratio: 1 });
   expect(await belowTheWindow(save), "Save is within the window").toBeLessThanOrEqual(0);

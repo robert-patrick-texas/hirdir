@@ -58,6 +58,7 @@ import { saved } from "../lib/words";
 import { Closable, CloseButton, useUnsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { SelectField, TextAreaField, TextField } from "./Field";
+import { TextInPlace } from "./InPlace";
 import { OpenedForm, OpensForms } from "./ItemForms";
 import { ItemPicker } from "./ItemPicker";
 import { Part } from "./Part";
@@ -119,10 +120,47 @@ function yes(value: boolean): string {
 interface CircuitFactsProps {
   circuit: Circuit;
   choices: readonly Choice[] | undefined;
+  /** Whether the person may change it: its description and its notes, where they stand (P-401). */
+  mayEdit: boolean;
+  /** Read the circuit again. */
+  onReload: () => void;
+}
+
+/** The description or the notes of a circuit, changed where they stand (P-401). */
+function CircuitText(props: {
+  circuit: Circuit;
+  field: "description" | "notes";
+  label: string;
+  onReload: () => void;
+}) {
+  const { circuit, field, label, onReload } = props;
+  return (
+    <TextInPlace
+      label={`${label} of ${circuit.name}`}
+      name={field}
+      value={circuit[field] ?? ""}
+      record={circuit}
+      save={(value, version) =>
+        api.request("patch", "/api/v1/circuits/{hid}", {
+          path: { hid: circuit.hid },
+          body: { row_version: version, [field]: value },
+        })
+      }
+      reload={onReload}
+      maxLength={10000}
+      lines
+    />
+  );
 }
 
 /** What a circuit is: its fields, and what the server works out when it is read. */
-export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
+export function CircuitFacts({ circuit, choices, mayEdit, onReload }: CircuitFactsProps) {
+  const text = (field: "description" | "notes", label: string) =>
+    mayEdit ? (
+      <CircuitText circuit={circuit} field={field} label={label} onReload={onReload} />
+    ) : (
+      circuit[field] && <span className="in-place-text">{circuit[field]}</span>
+    );
   const weight = circuit.effective.support_weight;
   // How many facts the list has, the blank ones with them, as its line says.
   const list = useRef<HTMLDListElement>(null);
@@ -169,7 +207,7 @@ export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
             </>
           )}
         </Fact>
-        <Fact label="Description">{circuit.description}</Fact>
+        <Fact label="Description">{text("description", "Description")}</Fact>
         <Fact label="In service today" testId="in-service">
           {yes(circuit.in_service)}
         </Fact>
@@ -214,7 +252,7 @@ export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
           )}
         </Fact>
         <Fact label="Tags">{circuit.tags.join(", ")}</Fact>
-        <Fact label="Notes">{circuit.notes}</Fact>
+        <Fact label="Notes">{text("notes", "Notes")}</Fact>
         <Fact label="Changed">
           <Time at={circuit.updated_at} />
         </Fact>
