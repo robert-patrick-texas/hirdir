@@ -62,7 +62,7 @@ function modelText(item: Item): string {
 /**
  * The model of the item, beside the line it is put on: an item on a line is of the
  * line's model, so the server refuses a line of another model under this field. It is
- * changed under Details, and not while the item is on a line.
+ * changed in the form that Edit opens, and not while the item is on a line.
  */
 function ItemModel({ item, error }: { item: Item; error: string | undefined }) {
   const model = modelText(item);
@@ -72,7 +72,7 @@ function ItemModel({ item, error }: { item: Item; error: string | undefined }) {
       <p className="field-value">{model || <span className="muted">None yet</span>}</p>
       <p className="hint">
         {model
-          ? "An item on a line has the line's model: a line of another model is refused. To move it to one, take it off this line, give it that model under Details, then name the line."
+          ? "An item on a line has the line's model: a line of another model is refused. To move it to one, take it off this line, press Edit to give it that model, then name the line."
           : "An item with no model takes the model of the line it is put on."}
       </p>
       {error && <p className="field-error">{error}</p>}
@@ -103,7 +103,7 @@ function Mismatch({ item }: { item: Item }) {
         now is of the line&apos;s model.
       </p>
       <p>
-        To put it right: where it is of the line&apos;s model, give it that model under Details.
+        To put it right: where it is of the line&apos;s model, press Edit to give it that model.
         Where it arrived on another line, name that line here, or None where it arrived on none.
       </p>
     </div>
