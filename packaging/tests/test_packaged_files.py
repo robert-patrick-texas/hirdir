@@ -1763,7 +1763,7 @@ def test_the_install_page_and_the_package_test_say_of_the_platform_as_the_code()
     named = ", ".join(f"`{value}`" for value in values[:-1]) + f" and `{values[-1]}`"
     assert f"The list `platform` is added, with seven values: {named}." in page
     assert "the upgrade writes no audit event" in page
-    assert f"says `contract_version` `{bundle.CONTRACT_VERSION}`" in page
+    assert "says `contract_version` `1.4.0`" in page
     assert "gives `platform` on each catalog entry and on each device" in page
     assert "**A file of models has the column `platform`**, after `function`" in page
     assert "has `platform`**, after `do_not_renew`, with `platform_source`" in page

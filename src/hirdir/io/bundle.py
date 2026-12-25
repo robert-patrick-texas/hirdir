@@ -71,7 +71,7 @@ from hirdir.domain.nodes import Layout, Nodes
 from hirdir.io.columns import moment_text
 
 CONTRACT = "netops/exchange/1"
-CONTRACT_VERSION = "1.4.0"
+CONTRACT_VERSION = "1.4.1"
 SYSTEM = "hirdir"
 MEDIA_TYPE = "application/json"
 MAX_NAME = 200

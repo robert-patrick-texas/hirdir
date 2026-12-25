@@ -1708,7 +1708,7 @@ def test_s80_a_model_and_an_item_have_a_platform_that_the_files_and_every_bundle
     whole, watched = desk.bundle(), desk.bundle(audience=monitor["short_name"])
     for name, bundle in (("whole", whole), ("monitor", watched)):
         held_to_the_contract(bundle, tmp_path / f"{name}.json")
-        assert bundle["contract_version"] == "1.4.0", name
+        assert bundle["contract_version"] == "1.4.1", name
         entries = {one["pid"]: one["platform"] for one in bundle["catalog_entries"]}
         assert entries == {"C9300-48P": "cisco_ios", "N9K-C93180YC-FX": None}, name
         devices = {one["hostname"]: one["platform"] for one in bundle["devices"]}

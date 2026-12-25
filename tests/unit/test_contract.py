@@ -154,10 +154,10 @@ def test_a_field_of_a_change_takes_null_where_the_record_shows_it_blank() -> Non
 NETOPS = ROOT / "contract" / "netops"
 CHECKER = NETOPS / "tools" / "contract.py"
 EXAMPLES = NETOPS / "contract" / "examples"
-# The copy is netops-contract at v1.4.0 (f9c68bd), the release of 2026-12-20, file for file.
+# The copy is netops-contract at v1.4.1 (7b43bb6), the release of 2026-12-24, file for file.
 # A newer one is copied whole, and its digest is written here.
-COPY = "v1.4.0"
-DIGEST = "29aeb3828aac9f3962b162ab805565363bf2f234da3f4cb1d4115d0f010f1070"
+COPY = "v1.4.1"
+DIGEST = "cb41bdf3bdeafdb953c27b016a5d6db47de19d0d1fa387277e271004f3d2b385"
 
 
 def _checked(*files: Path) -> subprocess.CompletedProcess[str]:

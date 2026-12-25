@@ -73,7 +73,7 @@ def test_a_bundle_of_nothing_is_a_bundle(share: Sharing) -> None:
         "version": __version__,
         "time_zone": "America/New_York",
     }
-    assert (empty["contract"], empty["contract_version"]) == ("netops/exchange/1", "1.4.0")
+    assert (empty["contract"], empty["contract_version"]) == ("netops/exchange/1", "1.4.1")
     assert empty["mode"] == "full"
     assert {"audience", "since", "cursor"}.isdisjoint(empty)
     assert {name for name, value in empty.items() if value == []} == {
