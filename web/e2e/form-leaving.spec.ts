@@ -648,7 +648,7 @@ test("a form opened and left alone asks nothing, also once its record has change
   await page.getByRole("button", { name: "Renew", exact: true }).click();
   await expect(page.getByTestId("renew-form")).toBeVisible();
   const details = page.getByRole("region", { name: "Details", exact: true });
-  await details.getByLabel("Ends", { exact: true }).fill("2099-06-30");
+  await details.getByLabel("Ends on", { exact: true }).fill("2099-06-30");
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Contract saved.")).toBeVisible();
   await settled();

@@ -72,10 +72,8 @@ const spareSerial = `ENS${upper}09`;
 // and written as the server stores it: lower case, with no leading zeros in a group.
 const red = `Red ${suffix}`;
 const black = `Black ${suffix}`;
-const shared = `2001:db8:${Number.parseInt(random.slice(0, 4), 16).toString(16)}:${Number.parseInt(
-  random.slice(4),
-  16,
-).toString(16)}::10`;
+// The last group is never 0: the server would write it into the `::` after it.
+const shared = `2001:db8:${Number.parseInt(random.slice(0, 4), 16).toString(16)}:1${random.slice(4)}::10`;
 const second = shared.replace(/::10$/, "::11");
 // An IPv4 address beside them, for the primary of the other family.
 const fourth = `192.0.2.${(Number.parseInt(random.slice(0, 2), 16) % 250) + 2}`;
