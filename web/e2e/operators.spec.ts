@@ -397,6 +397,14 @@ test("a label is handed over, left open, released and brought back, and its item
   const on = page.getByTestId("operator-on");
   await expect(on.getByRole("link", { name: "3 items" })).toBeVisible();
   await expect(on.getByRole("link", { name: "1 device group" })).toBeVisible();
+  // Its places are counted by the server, past the 1,000 that one answer holds (P-407).
+  await page.route(/\/api\/v1\/locations\?.*operator_hid/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), total: 1200 } });
+  });
+  await page.reload();
+  await expect(on).toContainText("and 1,200 places as their own.");
+  await page.unroute(/\/api\/v1\/locations\?.*operator_hid/);
 
   // A new hire takes over: another person is put behind the label, in one place, and
   // every item the label is on shows that person at once. Nothing is written to them.

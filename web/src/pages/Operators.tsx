@@ -22,7 +22,6 @@ import { formatTime, plural } from "../lib/format";
 import { queryBody, queryParams } from "../lib/gridQuery";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
 import { retiredBehind } from "../lib/linked";
-import { EVERY } from "../lib/lists";
 import { labelFor, OPERATOR_GAPS, operatorsAddress } from "../lib/operatorPage";
 import {
   markOf,
@@ -480,7 +479,8 @@ export function OperatorDetail() {
  */
 function On({ operator }: { operator: Operator }) {
   const on = useLoad(`operator-on ${operator.hid} ${operator.row_version}`, async (signal) => {
-    const given = { filter: `operator_hid:eq:${operator.hid}`, limit: EVERY };
+    // Only counted: the total of a list is of all of it, however long it is.
+    const given = { filter: `operator_hid:eq:${operator.hid}`, limit: 1 };
     const [items, groups, regions, sites, locations] = await Promise.all([
       api.request("post", "/api/v1/items/query", {
         body: queryBody({
@@ -493,7 +493,7 @@ function On({ operator }: { operator: Operator }) {
         }),
         signal,
       }),
-      api.request("get", "/api/v1/device-groups", { query: { ...given, limit: 1 }, signal }),
+      api.request("get", "/api/v1/device-groups", { query: given, signal }),
       api.request("get", "/api/v1/regions", { query: given, signal }),
       api.request("get", "/api/v1/sites", { query: given, signal }),
       api.request("get", "/api/v1/locations", { query: given, signal }),
@@ -501,15 +501,7 @@ function On({ operator }: { operator: Operator }) {
     return {
       items: items.total,
       groups: groups.total,
-      places: [
-        ...regions.items.map((place) => ({ level: "region", hid: place.hid, path: place.path })),
-        ...sites.items.map((place) => ({ level: "site", hid: place.hid, path: place.path })),
-        ...locations.items.map((place) => ({
-          level: "location",
-          hid: place.hid,
-          path: place.path,
-        })),
-      ],
+      places: regions.total + sites.total + locations.total,
     };
   });
   const data = on.data;
@@ -526,7 +518,7 @@ function On({ operator }: { operator: Operator }) {
             given it, and those that have it from the item they are in, from their group or from
             where they are. Given to{" "}
             <Link to={operatedGroupsPath(operator.hid)}>{plural(data.groups, "device group")}</Link>{" "}
-            and {plural(data.places.length, "place")} as their own.
+            and {plural(data.places, "place")} as their own.
           </p>
           {/* 0.9.4: what it is on, drawn as a tree of boxes (P-177). */}
           <OnTree operator={operator} />
