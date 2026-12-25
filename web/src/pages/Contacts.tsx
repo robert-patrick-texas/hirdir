@@ -307,6 +307,11 @@ function Dash() {
 /** Contacts → one contact: who it is, where it is assigned, and the ways to change it. */
 export function ContactDetail() {
   const { hid = "" } = useParams();
+  // Nothing said of one contact is on show for another.
+  return <OneContact key={hid} hid={hid} />;
+}
+
+function OneContact({ hid }: { hid: string }) {
   const auth = useAuth();
   const { user } = auth;
   const mayEdit = allows(user.role, "inventory");

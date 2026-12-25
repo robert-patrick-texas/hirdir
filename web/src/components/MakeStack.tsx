@@ -12,7 +12,7 @@ import { itemName } from "../lib/format";
 import { buildMembers, type PendingMember } from "../lib/groups";
 import { useAction } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
-import { onceStayed, onTheWay } from "../lib/leaving";
+import { goesElsewhere, onceStayed } from "../lib/leaving";
 import { useRules, useSystemsOf } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
 import {
@@ -110,7 +110,7 @@ export function MakeStack({ item, onCancel, onMade, onStayed, onReload }: MakeSt
     const said = madeStackParts(stack, name, built.members.length);
     onMade(stack);
     // A person who chose another way meanwhile goes there instead (P-406).
-    if (!onTheWay()) navigate(stack.to, { state: madeState(saidWords(said)) });
+    if (!goesElsewhere()) navigate(stack.to, { state: madeState(saidWords(said)) });
     // Said here for a person who stays for what is typed in another form, and only there (P-409).
     onceStayed(() => onStayed(said));
   }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   askFirst,
   asksFirst,
+  goesElsewhere,
   goOn,
   keptNames,
   leaveFor,
@@ -167,5 +168,30 @@ describe("the way to another page, while a box holds what is not saved", () => {
     one.answer(false);
     await next();
     expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("is the page's to take while it waits and while a form asks about it, and not at a refused box", async () => {
+    const one = box();
+    void leaveFor(vi.fn());
+    expect(goesElsewhere()).toBe(true);
+    one.answer(false);
+    await next();
+    expect(goesElsewhere()).toBe(false);
+    stayHere();
+    forget.push(
+      askFirst({
+        name: () => "Notes",
+        form: () => null,
+        settle: async () => false,
+        unsaved: () => true,
+      }),
+    );
+    void leaveFor(vi.fn());
+    one.answer(true);
+    await next();
+    expect(waiting.get()).toMatchObject({ stayed: true });
+    expect(goesElsewhere()).toBe(true);
+    stayHere();
+    expect(goesElsewhere()).toBe(false);
   });
 });

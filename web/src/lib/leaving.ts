@@ -99,6 +99,15 @@ export function onTheWay(): boolean {
 }
 
 /**
+ * Whether the page is another way's to go: one waits for the boxes, or the question of a form is
+ * asked about it. What was made meanwhile opens no page then. A box that was refused asks
+ * nothing, and holds back no page.
+ */
+export function goesElsewhere(): boolean {
+  return onTheWay() || (held?.kept.some((box) => box.form) ?? false);
+}
+
+/**
  * Tell once the person stays on the page, where a way was just asked for and waits. Nothing is
  * told where they go: the next page has its own words (P-411).
  */

@@ -969,6 +969,11 @@ function NewGroup({ onCancel, onCreated }: NewGroupProps) {
 /** Groups → one group: what it is, who is in it and was, what is nested in it, its addresses. */
 export function DeviceGroupDetail() {
   const { hid = "" } = useParams();
+  // Nothing said of one group is on show for another.
+  return <OneGroup key={hid} hid={hid} />;
+}
+
+function OneGroup({ hid }: { hid: string }) {
   const { user } = useAuth();
   const mayEdit = allows(user.role, "inventory");
   const group = useLoad(`device-group ${hid}`, (signal) =>

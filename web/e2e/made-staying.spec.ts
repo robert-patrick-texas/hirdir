@@ -331,3 +331,77 @@ test("P-409: an operator that is made is said on the page of the user, and of th
   await expectClean(page, seen);
   await putAway(request, headers, [user.hid]);
 });
+
+test("P-409: Sign out chosen while an operator is made is where the person goes, and not the page of the operator", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const contact = { name: `Di ${id}`, hid: "" };
+  contact.hid = (await make(request, headers, "/contacts", { name: contact.name })).hid;
+  const { seen, settled } = await open(page, account);
+  const { dialog, leave } = question(page);
+  await openContact(page, contact);
+  await settled();
+  await page
+    .getByRole("region", { name: "Details", exact: true })
+    .getByLabel("Notes", { exact: true })
+    .fill("On call at night");
+  const making = await hold(page, "POST", ofPath("/operators"));
+  const operators = page.getByTestId("contact-operator-marks");
+  await operators.getByRole("button", { name: "Make an operator" }).click();
+  await expect.poll(making.asked).toBe(1);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(dialog).toBeVisible();
+  making();
+  await expect(operators.getByRole("link", { name: contact.name })).toBeAttached();
+  await expect(dialog).toBeVisible();
+  await leave.click();
+  await expect(page.getByLabel("Access code")).toBeVisible();
+  await expectClean(page, seen);
+});
+
+test("P-411: what was said of one item is not on show at another, and a region made at the top is said to a person who stays", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const parent = await make(request, headers, "/items", { name: `${id}-parent` });
+  const minor = await make(request, headers, "/items", {
+    name: `${id}-part`,
+    parent_item_hid: parent.hid,
+  });
+  const top = await make(request, headers, "/regions", { name: `Region ${id}` });
+  const { seen, settled } = await open(page, account);
+  const { stay } = question(page);
+  await page.goto(`./items/${minor.hid}`);
+  await settled();
+  const details = await openItemForm(page, "Details");
+  await details.getByLabel("Comments", { exact: true }).fill("In the first slot");
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Item saved.")).toBeVisible();
+  await page
+    .getByRole("link", { name: `${id}-parent`, exact: true })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: `${id}-parent` })).toBeVisible();
+  await expect(page.getByText("Item saved.")).toHaveCount(0);
+
+  await page.goto(`./geography/region/${top.hid}`);
+  await settled();
+  await page
+    .getByRole("region", { name: "Details", exact: true })
+    .getByLabel("Notes", { exact: true })
+    .fill("Two sites to come");
+  await page.getByRole("button", { name: "New region", exact: true }).click();
+  const form = page.getByRole("region", { name: "New region", exact: true });
+  const name = `Second region ${id}`;
+  await form.getByLabel(/^Name/).fill(name);
+  await form.getByRole("button", { name: /^Create/ }).click();
+  await stay.click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText(`Region ${name} created.`)).toHaveCount(1);
+  await expectClean(page, seen);
+});

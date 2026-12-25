@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { Created, useGoToMade } from "../components/Created";
 import { FindPlace } from "../components/FindPlace";
 import { NewPlace, PlaceDetail } from "../components/PlaceParts";
-import { Problem } from "../components/Problem";
+import { Notice, Problem } from "../components/Problem";
 import { GeographyExport } from "../components/TableExports";
 import { UnderWay } from "../components/UnderWay";
 import { ItemViewForm, paramsOfView, viewOfParams } from "../components/ViewForm";
@@ -56,6 +56,8 @@ export function Geography() {
   // Counts the changes that the tree shows, so that it is read again after each.
   const [turn, setTurn] = useState(0);
   const [adding, setAdding] = useState(false);
+  // The region that was made at the top, for a person who stays, and the page it is said on.
+  const [done, setDone] = useState({ text: "", on: "" });
   // The sites whose inside is on show.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const chosen = isLevel(level) && hid !== "" ? { level, hid } : null;
@@ -92,6 +94,7 @@ export function Geography() {
       <h1>Geography</h1>
       {/* 0.9.6: a place made here is said to be, with a link to it (P-204). */}
       <Created />
+      <Notice text={done.on === hid ? done.text : ""} />
       <p>
         Where things are: regions, their sites, and the locations in each site. Each place shows the
         items and components at or beneath it. A chosen place shows what it has in force: its
@@ -116,7 +119,7 @@ export function Geography() {
           onCreated={(made) => {
             setAdding(false);
             setTurn((count) => count + 1);
-            openMade("region", made);
+            openMade("region", made, (text) => setDone({ text, on: hid }));
           }}
         />
       )}
@@ -127,7 +130,14 @@ export function Geography() {
           <FindPlace search={search} retired={view.includeArchived} />
           {mayEdit && !adding && (
             <p className="actions">
-              <button type="button" className="t-primary" onClick={() => setAdding(true)}>
+              <button
+                type="button"
+                className="t-primary"
+                onClick={() => {
+                  setDone({ text: "", on: "" });
+                  setAdding(true);
+                }}
+              >
                 New region
               </button>
             </p>
@@ -148,7 +158,10 @@ export function Geography() {
               hid={chosen.hid}
               search={search}
               mayEdit={mayEdit}
-              onTreeChanged={() => setTurn((count) => count + 1)}
+              onTreeChanged={() => {
+                setDone({ text: "", on: "" });
+                setTurn((count) => count + 1);
+              }}
               onSite={openSite}
               onCreated={openMade}
             />

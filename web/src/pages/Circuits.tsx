@@ -494,6 +494,11 @@ export function Circuits() {
 /** Circuits → one circuit: whom to call first, and one line for each other part (P-402). */
 export function CircuitDetail() {
   const { hid = "" } = useParams();
+  // Another circuit begins with its own parts closed, its own forms, and nothing said of this one.
+  return <OneCircuit key={hid} hid={hid} />;
+}
+
+function OneCircuit({ hid }: { hid: string }) {
   const circuit = useLoad(`circuit ${hid}`, (signal) =>
     api.request("get", "/api/v1/circuits/{hid}", { path: { hid }, signal }),
   );
@@ -521,8 +526,7 @@ export function CircuitDetail() {
       <p className="crumbs">
         <Link to="/circuits">Circuits</Link>
       </p>
-      {/* Another circuit begins with its own parts closed, and its own forms. */}
-      <ItemForms key={hid}>
+      <ItemForms>
         {record ? <CircuitHeading circuit={record} choices={choices.data} /> : <h1>Circuit</h1>}
         {/* In one place before the circuit is read and after it: a live region is there once,
             and is heard (P-411). */}

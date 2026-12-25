@@ -193,6 +193,11 @@ function notRenewedHint(item: Item): string {
 /** Items → one item: what a person comes for first, and one line for each other part (P-399). */
 export function ItemDetail() {
   const { hid = "" } = useParams();
+  // Another item begins with its own parts closed, its own forms, and nothing said of this one.
+  return <OneItem key={hid} hid={hid} />;
+}
+
+function OneItem({ hid }: { hid: string }) {
   const item = useLoad(`item ${hid}`, (signal) =>
     api.request("get", "/api/v1/items/{hid}", { path: { hid }, signal }),
   );
@@ -216,8 +221,7 @@ export function ItemDetail() {
     </>
   );
   return (
-    // Another item begins with its own parts closed, and its own forms.
-    <ItemForms key={hid}>
+    <ItemForms>
       <ItemPage
         read={item}
         choices={choices.data}

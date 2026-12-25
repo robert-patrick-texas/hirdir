@@ -6,7 +6,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { hearChanges } from "../lib/hooks";
-import { onceStayed, onTheWay } from "../lib/leaving";
+import { goesElsewhere, onceStayed } from "../lib/leaving";
 import { NOTICE } from "../lib/notice";
 import { useSaid } from "../lib/said";
 
@@ -46,7 +46,7 @@ export function useGoToMade(): (
 ) => void {
   const navigate = useNavigate();
   return (kind, name, to, stayed) => {
-    if (!onTheWay()) navigate(to, { state: createdState({ kind, name, to }) });
+    if (!goesElsewhere()) navigate(to, { state: createdState({ kind, name, to }) });
     if (stayed) onceStayed(() => stayed(`${kind} ${name} created.`));
   };
 }
