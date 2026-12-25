@@ -57,6 +57,8 @@ test("P-207: a duplicate asset tag names the item that has it, as a link to it",
   await expect(refusal).toContainText("There is already an item with the asset tag");
   await expect(refusal).toContainText("The item that has it:");
   await refusal.getByRole("link", { name: first }).click();
+  // What is typed is not saved, so the page asks (P-406).
+  await page.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page.getByRole("heading", { level: 1, name: first })).toBeVisible();
   await expectClean(page, seen, ["409 POST"]);
 });
