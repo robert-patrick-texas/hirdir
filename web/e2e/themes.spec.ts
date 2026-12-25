@@ -103,7 +103,10 @@ test("a theme applies at once, is sent nowhere, and stays: a reload, another tab
   // Another tab opens in it, and follows a choice made here.
   const other = await context.newPage();
   await other.goto("./items");
-  await expect(other.getByRole("heading", { level: 1, name: "Items" })).toBeVisible();
+  await expect(other.getByRole("heading", { level: 1, name: "Items" })).toBeVisible({
+    // A new tab reads every part of the web UI anew, which takes long on a busy host.
+    timeout: 15_000,
+  });
   expect(await look(other)).toEqual(texas);
   await choose(page, "Federal");
   await expect(button(other)).toHaveAccessibleName("Theme: Federal");

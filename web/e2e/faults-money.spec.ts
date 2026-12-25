@@ -389,7 +389,7 @@ test("the contracts of the worklist are exported with how long each is pending o
   page,
   account,
   request,
-}) => {
+}, testInfo) => {
   test.setTimeout(BUDGET);
   const headers = await session(request, account);
   const vendor = await make(request, headers, "/vendors", { name: name("Example Support") });
@@ -411,7 +411,10 @@ test("the contracts of the worklist are exported with how long each is pending o
     }
     const saving = page.waitForEvent("download", { timeout: 15_000 });
     await page.getByRole("button", { name: /^Export CSV/ }).click();
-    const [header, row] = readFileSync(await (await saving).path(), "utf8").split(/\r?\n/);
+    // Copied here first, as the browser may be elsewhere.
+    const path = testInfo.outputPath("worklist.csv");
+    await (await saving).saveAs(path);
+    const [header, row] = readFileSync(path, "utf8").split(/\r?\n/);
     expect(header).toContain("number,vendor");
     expect(row).toContain(name("EX-PENDING"));
   };
