@@ -15,6 +15,7 @@ import {
   costTotal,
   countedUnder,
   coverageDay,
+  coverageEndProblem,
   coverBatches,
   coverBody,
   coveredItemsPath,
@@ -536,6 +537,16 @@ describe("covering items", () => {
     expect(coverBody(["i-1"], "", "2027-10-31")).toEqual({
       items: [{ item_hid: "i-1", ends_on: "2027-10-31" }],
     });
+  });
+
+  it("refuses an end before the contract's first day, and names that day (P-404)", () => {
+    expect(coverageEndProblem("2025-12-31", "2026-01-01")).toBe(
+      "The contract starts on 2026-01-01. Give that day or a later one.",
+    );
+    expect(coverageEndProblem("2026-01-01", "2026-01-01")).toBe("");
+    expect(coverageEndProblem("2026-06-30", "2026-01-01")).toBe("");
+    expect(coverageEndProblem("", "2026-01-01")).toBe("");
+    expect(coverageEndProblem("2025-12-31", "")).toBe("");
   });
 
   it("shows a day of its own plainly, and the contract's as inherited", () => {

@@ -9,6 +9,10 @@
 //          list: the column Still counted under of the coverage report's list for the
 //          vendor is the server's, filtered and sorted by it, in the item grid's column
 //          chooser too, and said on the page of the item.
+//   P-404  An end before the contract's first day in force is refused at its box by each
+//          form that gives a coverage an end, and nothing is sent. The form End coverage on
+//          an item's page keeps the day typed while its contract is read. An end left as it
+//          is, is sent.
 //
 // It keeps to the rules of support.ts: an account and names of its own, and every report
 // and grid filtered down to this file's records before anything is counted.
@@ -23,6 +27,8 @@ import {
   ROOM,
   resetGrid,
 } from "./contractSteps";
+import { make, session } from "./referenceSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -371,4 +377,149 @@ test("D-141: a switch that left and came back has its coverage opened again", as
   await expect(page.getByTestId("item-covered-until")).toHaveText(ends);
 
   await expectClean(page, seen);
+});
+
+test("P-404: an end before the contract's first day is refused at its box, and nothing is sent", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const maker = await make(request, headers, "/vendors", { name: `Example Early ${suffix}` });
+  // The first day in force is the agreement's: the contract has none of its own.
+  const agreement = await make(request, headers, "/agreements", {
+    name: `Example Agreement ${suffix}`,
+    vendor_hid: maker.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  const dated = `CON-${suffix}-E1`;
+  const open = `CON-${suffix}-E2`;
+  const contract = await make(request, headers, "/contracts", {
+    number: dated,
+    agreement_hid: agreement.hid,
+  });
+  await make(request, headers, "/contracts", { number: open, vendor_hid: maker.hid });
+  const later = `CON-${suffix}-E3`;
+  const coming = await make(request, headers, "/contracts", {
+    number: later,
+    vendor_hid: maker.hid,
+    starts_on: "2099-01-01",
+  });
+  const host = `early-${suffix}`;
+  const item = await make(request, headers, "/items", { hostname: host });
+  await make(request, headers, `/contracts/${coming.hid}/coverage`, {
+    items: [{ item_hid: item.hid, ends_on: "2098-06-30" }],
+  });
+  const seen = await watch(page.context());
+  const sent: string[] = [];
+  page.on("request", (one) => {
+    if (one.method() !== "GET" && one.url().includes("/coverage")) sent.push(one.method());
+  });
+  await signIn(page, account);
+  const said = "The contract starts on 2026-01-01. Give that day or a later one.";
+
+  // From the item: the words go with the end, and with the contract.
+  await page.goto(`./items/${item.hid}`);
+  await page.getByRole("button", { name: "Cover with a contract" }).click();
+  const cover = page.getByTestId("cover-items");
+  const until = cover.getByLabel("Covered until");
+  const press = cover.getByRole("button", { name: `Cover ${host}` });
+  await pickContract(cover, dated);
+  await until.fill("2025-12-31");
+  await expect(cover.getByText(said)).toHaveCount(0);
+  await press.click();
+  await expect(until).toHaveAccessibleDescription(said);
+  await expect(until).toBeFocused();
+  await until.fill("");
+  await expect(cover.getByText(said)).toHaveCount(0);
+  await until.fill("2025-11-30");
+  await press.click();
+  await expect(until).toHaveAccessibleDescription(said);
+  await pickContract(cover, open);
+  await expect(cover.getByText(said)).toHaveCount(0);
+  expect(sent).toEqual([]);
+  // A contract with no first day refuses nothing.
+  await press.click();
+  await expect(page.getByText(`1 item is now under ${open}.`)).toBeVisible();
+  expect(sent).toEqual(["POST"]);
+
+  // From the contract: Add items.
+  await page.goto(`./contracts/${contract.hid}`);
+  await page.getByRole("button", { name: "Add items" }).click();
+  const adding = page.getByTestId("add-coverage");
+  await adding.getByLabel("Add an item", { exact: true }).fill(host);
+  await adding
+    .getByRole("list", { name: "Items that match" })
+    .getByRole("button", { name: new RegExp(`^${host}( |$)`) })
+    .click();
+  // Its own start is in an earlier term, as a renewal leaves it.
+  await adding.getByLabel("Covered from").fill("2025-01-01");
+  await adding.getByLabel("Covered until").fill("2025-12-31");
+  await adding.getByRole("button", { name: "Cover 1 item" }).click();
+  await expect(adding.getByLabel("Covered until")).toHaveAccessibleDescription(said);
+  expect(sent).toEqual(["POST"]);
+  await adding.getByLabel("Covered until").fill("");
+  await adding.getByRole("button", { name: "Cover 1 item" }).click();
+  await expect(page.getByText(`1 item was put under ${dated}.`)).toBeVisible();
+
+  // End coverage, on the contract's page and on the item's.
+  const ending = page.getByTestId("end-coverage");
+  const last = ending.getByLabel("Last day (required)");
+  const end = ending.getByRole("button", { name: "End coverage" });
+  await gridRow(page, coverage, host).locator('[col-id="item.serial_number"]').click();
+  await page.getByRole("button", { name: "End coverage" }).click();
+  await last.fill("2025-12-31");
+  await end.click();
+  await expect(last).toHaveAccessibleDescription(said);
+  // A busy server does not answer the read of the contract: the form opens all the same,
+  // and keeps the day typed while the contract is asked for again.
+  const read = `**/api/v1/contracts/${contract.hid}`;
+  await page.route(read, (route) =>
+    route.fulfill({
+      status: 503,
+      headers: { "Retry-After": "5", "Content-Type": "application/problem+json" },
+      body: JSON.stringify({
+        type: "about:blank",
+        title: "Busy",
+        status: 503,
+        detail: "server busy. Try again in 5 seconds",
+        errors: [],
+        busy: { health: "busy", because: ["response_ms"], refusing: "reads", retry_after: 5 },
+      }),
+    }),
+  );
+  await page.goto(`./items/${item.hid}`);
+  await page.getByRole("button", { name: `End the coverage under ${dated}` }).click();
+  await last.fill("2025-12-31");
+  await expect(end).toBeEnabled();
+  await page.unroute(read);
+  const reading = await hold(page, "GET", read);
+  await page.getByTestId("item-facts").getByRole("button", { name: "Try again" }).click();
+  await expect(end).toBeDisabled();
+  await expect(last).toHaveValue("2025-12-31");
+  reading();
+  await end.click();
+  await expect(last).toHaveAccessibleDescription(said);
+  expect(sent).toEqual(["POST", "POST"]);
+  await last.fill("2026-01-01");
+  await end.click();
+  await expect(page.getByText("1 coverage ended on 2026-01-01. Nothing removed.")).toBeVisible();
+  expect(sent).toEqual(["POST", "POST", "PATCH"]);
+
+  // An end that is before the first day already is left as it is; another is refused.
+  await page.getByRole("button", { name: `End the coverage under ${later}` }).click();
+  await last.fill("2098-06-29");
+  await end.click();
+  await expect(last).toHaveAccessibleDescription(
+    "The contract starts on 2099-01-01. Give that day or a later one.",
+  );
+  expect(sent).toEqual(["POST", "POST", "PATCH"]);
+  await last.fill("2098-06-30");
+  await end.click();
+  await expect(page.getByText("1 coverage ended on 2098-06-30. Nothing removed.")).toBeVisible();
+  expect(sent).toEqual(["POST", "POST", "PATCH", "PATCH"]);
+  // The page's facts and the form each read the contract.
+  await expectClean(page, seen, ["503 GET", "503 GET"]);
 });

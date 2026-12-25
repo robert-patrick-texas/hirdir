@@ -1,12 +1,17 @@
+import { useRef } from "react";
 import { api } from "../api";
-import { contractLabel } from "../lib/contracts";
+import { type Contract, contractLabel } from "../lib/contracts";
 import { any } from "../lib/filter";
 import { queryParams } from "../lib/gridQuery";
 import { PICK_LIMIT } from "../lib/pick";
 import { type Found, PickField, type PickFieldProps } from "./PickField";
 
 /** The first few contracts that match what was typed, by number, vendor or agreement. */
-async function findContracts(typed: string, signal: AbortSignal): Promise<Found | null> {
+async function findContracts(
+  typed: string,
+  signal: AbortSignal,
+  read: Map<string, Contract>,
+): Promise<Found | null> {
   const value = typed.trim().slice(0, 200);
   if (value === "") return null;
   const page = await api.request("get", "/api/v1/contracts", {
@@ -25,6 +30,7 @@ async function findContracts(typed: string, signal: AbortSignal): Promise<Found 
     }),
     signal,
   });
+  for (const contract of page.items) read.set(contract.hid, contract);
   return {
     options: page.items.map((contract) => ({
       value: contract.hid,
@@ -37,17 +43,24 @@ async function findContracts(typed: string, signal: AbortSignal): Promise<Found 
   };
 }
 
+interface ContractFieldProps extends Omit<PickFieldProps, "onChange"> {
+  /** The contract chosen, as the search read it, or null where it is cleared. */
+  onChange: (contract: Contract | null) => void;
+}
+
 /**
  * A field that holds a contract, chosen by searching for it by its number, its vendor or
  * the agreement it is in. Retired contracts are not offered.
  */
-export function ContractField(props: PickFieldProps) {
+export function ContractField({ onChange, ...props }: ContractFieldProps) {
+  const read = useRef(new Map<string, Contract>());
   return (
     <PickField
       {...props}
       noun={["contract", "contracts"]}
       how="Type part of its number, vendor or agreement."
-      find={findContracts}
+      find={(typed, signal) => findContracts(typed, signal, read.current)}
+      onChange={(hid) => onChange(read.current.get(hid) ?? null)}
     />
   );
 }
