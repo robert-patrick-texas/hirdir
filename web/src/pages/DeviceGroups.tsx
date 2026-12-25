@@ -93,6 +93,7 @@ import {
   useLoad,
   useReloadOn,
   useRemoved,
+  useTaken,
   useTitle,
 } from "../lib/hooks";
 import { registrationStatusText } from "../lib/hostFollows";
@@ -1863,6 +1864,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
     stored,
     offered.find((offer) => offer.value === stored)?.label ?? "",
   );
+  const [taken, take] = useTaken(stored);
   const action = useAction(group.row_version, group.hid);
   const known = ["observed_master_hid", "master_observed_at"];
   const refused = fieldErrors(action.error, known).shown;
@@ -1883,7 +1885,9 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
       }),
     );
     if (!result.ok) return;
-    setChosen(body.observed_master_hid ?? "");
+    const now = body.observed_master_hid ?? "";
+    setChosen(now);
+    take(now);
     onChanged(done);
   }
 
@@ -1963,7 +1967,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
               Clear master seen
             </button>
           )}
-          <Unsaved holds={chosen !== stored} saving={action.busy} />
+          <Unsaved holds={chosen !== taken} saving={action.busy} />
         </p>
       </form>
     </section>

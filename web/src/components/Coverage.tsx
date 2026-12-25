@@ -268,6 +268,7 @@ export function EndCoverage({
           >
             Cancel
           </button>
+          <Unsaved holds={day !== today()} saving={action.busy} />
         </p>
       </form>
     </section>

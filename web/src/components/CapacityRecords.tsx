@@ -474,6 +474,13 @@ function Correct(props: {
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={
+              note.trim() !== "" ||
+              CORRECTED.some(([view, name], place) => typed(place) !== record[view][name])
+            }
+            saving={action.busy}
+          />
         </p>
       </form>
     </section>

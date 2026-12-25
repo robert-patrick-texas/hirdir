@@ -90,9 +90,13 @@ function useInPlace({ value, record, save, reload }: InPlaceProps) {
   // the keyboard. Whoever leaves the box has it elsewhere.
   const [landed, setLanded] = useState({ count: 0 });
   // Who waits for the change that was under way: until it is refused, or the record read again.
+  // Told once that change has ended, which is a moment after it is heard to be refused.
   const waiters = useRef<Array<() => void>>([]);
   function told() {
-    for (const tell of waiters.current.splice(0)) tell();
+    const waiting = waiters.current.splice(0);
+    window.setTimeout(() => {
+      for (const tell of waiting) tell();
+    });
   }
   const heard = useEffectEvent(told);
   useEffect(
@@ -192,10 +196,12 @@ function useSettled(at: InPlace, save: () => Promise<boolean>): () => Promise<bo
     latest.current = save;
   });
   return async () => {
-    if (await latest.current()) return true;
-    if (!at.unsent.current) return false;
-    await at.other();
-    return latest.current();
+    for (;;) {
+      at.unsent.current = false;
+      if (await latest.current()) return true;
+      if (!at.unsent.current) return false;
+      await at.other();
+    }
   };
 }
 

@@ -18,7 +18,7 @@ import {
   observedLabel,
   observedWhen,
 } from "../lib/health";
-import { useHeld } from "../lib/hooks";
+import { useHeld, useTaken } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
 import { optionLabel } from "../lib/options";
 import { withNote } from "../lib/patch";
@@ -144,6 +144,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
     status ?? "",
     optionLabel(OBSERVED_CHOICES, status),
   );
+  const [taken, take] = useTaken(status ?? "");
   const set = observationPatch("set", chosen);
   const again = observationPatch("again", status);
   const foot = useRef<HTMLParagraphElement>(null);
@@ -155,7 +156,10 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
    */
   async function send(patch: ObservationPatch, done: string) {
     keepKeyboardAt(foot.current);
-    if (await onChange(patch, done)) setChosen(patch.observed_status ?? "");
+    if (!(await onChange(patch, done))) return;
+    const now = patch.observed_status ?? "";
+    setChosen(now);
+    take(now);
   }
 
   return (
@@ -226,7 +230,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
           </button>
         )}
         <CloseButton />
-        <Unsaved holds={chosen !== (status ?? "")} saving={busy} />
+        <Unsaved holds={chosen !== taken} saving={busy} />
       </p>
     </form>
   );

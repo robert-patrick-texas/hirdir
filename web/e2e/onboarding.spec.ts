@@ -674,7 +674,15 @@ test("P-284: an operator is made in one press, from a user's page and from a con
   await expect(marks.locator(".field-error").first()).toContainText(
     `A label is at most 40 characters, and this one has ${long.length}`,
   );
-  await expect(marks.getByRole("textbox", { name: "Colour" })).toHaveValue(/^#[0-9a-f]{6}$/);
+  const marked = marks.getByRole("textbox", { name: "Colour" });
+  await expect(marked).toHaveValue(/^#[0-9a-f]{6}$/);
+  // A colour typed is not lost by a link: the page asks (P-406).
+  await marked.fill("#2f6f9f");
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  await page
+    .getByRole("dialog", { name: "Leave the page without saving?" })
+    .getByRole("button", { name: "Cancel" })
+    .click();
   await marks.getByRole("button", { name: "Make the operator" }).click();
   await expect(label).toHaveValue(long);
   await label.fill(`${suffix}-long`);

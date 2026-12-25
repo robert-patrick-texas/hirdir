@@ -11,7 +11,7 @@
 //
 // The file keeps the rules of support.ts: an Admin of its own, and its mark in every name.
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { openCircuitForm, openItemForm, openPart, part } from "./itemSteps";
 import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
@@ -431,5 +431,189 @@ test("a group that is made, and one that is deleted, are not asked about", async
     .click();
   await expect(page).toHaveURL(/\/admin\/groups$/);
   await expect(dialog).toHaveCount(0);
+  await expectClean(page, seen);
+});
+
+test("a form that stays open after its save asks for nothing that was stored, and asks for the next choice", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  const headers = await session(request, account);
+  const to = await make(request, headers, "/regions", { name: `North ${id}` });
+  const moved = await make(request, headers, "/regions", { name: `Works ${id}` });
+  const member = await make(request, headers, "/items", { hostname: `${id}-sw` });
+  const stack = await make(request, headers, "/device-groups", {
+    name: `Stack ${id}`,
+    type: "stack",
+    members: [{ item_hid: member.hid }],
+  });
+  const contact = await make(request, headers, "/contacts", { name: `Dana ${id}` });
+  const made = (await make(request, headers, "/users", {
+    username: `${id}-dana`,
+    role: "viewer",
+    contact_hid: contact.hid,
+  })) as unknown as { user: { hid: string } };
+  const { seen, settled } = await open(page, account);
+  const { dialog, stay } = question(page);
+  const away = page.getByRole("link", { name: "Home", exact: true }).first();
+
+  const group = { url: `/groups/${stack.hid}`, path: `/device-groups/${stack.hid}` };
+  const user = { url: `/admin/users/${made.user.hid}`, path: `/users/${made.user.hid}` };
+  const forms = [
+    {
+      url: `/geography/region/${moved.hid}`,
+      path: `/regions/${moved.hid}`,
+      form: "Move",
+      choose: (form: Locator) => form.getByLabel("In region").selectOption(to.hid),
+      again: (form: Locator) => form.getByLabel("In region").selectOption(""),
+      send: "Move region",
+    },
+    {
+      ...group,
+      form: "Master seen",
+      choose: (form: Locator) => form.getByLabel("Member seen as master").selectOption(member.hid),
+      again: (form: Locator) => form.getByLabel("Member seen as master").selectOption(""),
+      send: "Record master seen",
+    },
+    {
+      ...group,
+      form: "Record what is seen of the stack",
+      choose: (form: Locator) => form.getByLabel("Observed status").selectOption("online"),
+      again: (form: Locator) => form.getByLabel("Observed status").selectOption("degraded"),
+      send: "Record what is seen",
+    },
+    {
+      ...user,
+      form: "Another contact, or none",
+      choose: async (form: Locator) => {
+        await form.getByRole("radio", { name: "A new contact" }).check();
+        await form.getByLabel("Name (required)").fill(`Dana Two ${id}`);
+      },
+      again: async (form: Locator) => {
+        await form.getByRole("radio", { name: "A new contact" }).check();
+        await form.getByLabel("Name (required)").fill(`Dana Three ${id}`);
+      },
+      send: "Give it this contact",
+    },
+  ];
+  for (const { url, path, form: name, choose, again, send } of forms) {
+    const here = new RegExp(`${url}$`);
+    await page.goto(`.${url}`);
+    await settled();
+    const form = page.getByRole("region", { name, exact: true });
+    await choose(form);
+    const saving = await hold(page, "PATCH", ofPath(path));
+    // The record is read again late: what it holds is old until then.
+    const reading = await hold(page, "GET", ofPath(path));
+    await form.getByRole("button", { name: send, exact: true }).click();
+    await expect.poll(saving.asked).toBe(1);
+    await away.click();
+    await expect(form.getByTestId("page-waits")).toHaveText("Saving…");
+    saving();
+    await expect(page, name).not.toHaveURL(here);
+    await expect(dialog).toHaveCount(0);
+    reading();
+    await page.unrouteAll({ behavior: "wait" });
+
+    // Stored and not read again, another choice is held.
+    if (name === "Another contact, or none") continue;
+    await page.goto(`.${url}`);
+    await settled();
+    await again(form);
+    await away.click();
+    await expect(dialog).toContainText(`chosen in ${name}, and`);
+    await stay.click();
+  }
+  await expectClean(page, seen);
+});
+
+test("a registration that is being saved says so at its form, and a day chosen to end a coverage is held", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: `Example Vendor ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: vendor.hid,
+    pid: `EN-48P-${id}`,
+    type: "switch",
+  });
+  const { hid } = await make(request, headers, "/items", {
+    catalog_entry_hid: model.hid,
+    hostname: `${id}-sw`,
+  });
+  const system = await make(request, headers, "/external-systems", {
+    name: `Poller ${id}`,
+    integration: "registered",
+    vendor_hid: vendor.hid,
+    shows_on: ["items"],
+  });
+  const registration = await make(request, headers, "/registrations", {
+    system_hid: system.hid,
+    item_hid: hid,
+    status: "registered",
+  });
+  const contract = await make(request, headers, "/contracts", {
+    number: `CON-${id}`,
+    vendor_hid: vendor.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  await make(request, headers, `/contracts/${contract.hid}/coverage`, {
+    items: [{ item_hid: hid }],
+  });
+  const { seen, settled } = await open(page, account);
+  const { dialog, stay } = question(page);
+  const away = page.getByRole("link", { name: "Home", exact: true }).first();
+  const ITEM = new RegExp(`/items/${hid}$`);
+  await page.goto(`./items/${hid}`);
+  await settled();
+
+  await page.getByRole("button", { name: `End the coverage under CON-${id}` }).click();
+  const ending = page.getByTestId("end-coverage");
+  await ending.getByLabel(/^Last day/).fill("2030-06-30");
+  await away.click();
+  await expect(dialog).toContainText("chosen in End the coverage of");
+  await stay.click();
+  await ending.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await page.getByRole("button", { name: `Change the registration with Poller ${id}` }).click();
+  const form = page.getByTestId("change-registration");
+  await form.getByLabel("Its ID there").fill("R-2");
+  const saving = await hold(page, "PATCH", ofPath(`/registrations/${registration.hid}`));
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(saving.asked).toBe(1);
+  await away.click();
+  await expect(form.getByTestId("page-waits")).toBeVisible();
+  await expect(form.getByTestId("page-waits")).toHaveText("Saving…");
+  saving();
+  await expect(page).not.toHaveURL(ITEM);
+  await expect(dialog).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
+});
+
+test("a colour chosen, and an operator's label typed over, are held on the form of a user", async ({
+  page,
+  account,
+}) => {
+  const { seen, settled } = await open(page, account);
+  const { dialog, stay } = question(page);
+  const away = page.getByRole("link", { name: "Home", exact: true }).first();
+  for (const typed of ["Colour", "Label"]) {
+    await page.goto("./admin/users");
+    await settled();
+    await page.getByRole("button", { name: "New user", exact: true }).click();
+    const form = page.getByRole("region", { name: "New user", exact: true });
+    await form
+      .getByRole("textbox", { name: typed })
+      .fill(typed === "Colour" ? "#123456" : `${id}-lo`);
+    await away.click();
+    await expect(dialog).toContainText("chosen in New user, and");
+    await stay.click();
+  }
   await expectClean(page, seen);
 });

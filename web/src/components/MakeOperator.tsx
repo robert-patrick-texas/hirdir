@@ -138,7 +138,7 @@ interface MakeOperatorFormProps {
 function MakeOperatorForm(props: MakeOperatorFormProps) {
   const { who, label, onLabel, colour, onColour, refused, busy, done, onMake, onCancel } = props;
   const id = useId();
-  const [first] = useState(label);
+  const [first] = useState({ label, colour });
   const next = useNextColour();
   const shown = colour ?? next.next ?? "";
   // What is wrong with the label is said as it stands, the person's name at first.
@@ -193,7 +193,11 @@ function MakeOperatorForm(props: MakeOperatorFormProps) {
             Cancel
           </button>
         )}
-        <Unsaved holds={label !== first} saving={busy} done={done} />
+        <Unsaved
+          holds={label !== first.label || colour !== first.colour}
+          saving={busy}
+          done={done}
+        />
       </p>
     </form>
   );

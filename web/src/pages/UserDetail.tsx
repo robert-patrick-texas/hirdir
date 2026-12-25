@@ -720,7 +720,11 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
         body: { row_version: user.row_version, contact_hid: hid },
       });
     });
-    if (result.ok) reload();
+    if (!result.ok) return;
+    // Given: nothing is chosen any more, also until the user is read again (P-406).
+    setChoice(personChoice("contact"));
+    setMade(null);
+    reload();
   }
 
   return (

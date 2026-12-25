@@ -891,6 +891,18 @@ export function useHeld<T>(
   return [now.value, hold, undo, replaces ? meanwhileSaid(shown) : "", took];
 }
 
+/**
+ * 0.9.35: a value of the record as the server has it: the one it took last from a form that
+ * stays open, until the page has read the record again (P-406). What was saved is not asked
+ * about meanwhile.
+ */
+export function useTaken<T>(stored: T): [T, (taken: T) => void] {
+  const [now, setNow] = useState({ stored, value: stored });
+  if (!Object.is(now.stored, stored)) setNow({ stored, value: stored });
+  const take = useCallback((value: T) => setNow((was) => ({ ...was, value })), []);
+  return [now.value, take];
+}
+
 /** Name the page in the browser's title bar, with the name the site gives the product. */
 export function useTitle(title: string): void {
   const { productName } = useSite();

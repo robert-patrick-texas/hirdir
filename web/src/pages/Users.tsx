@@ -837,7 +837,9 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
             holds={
               [username, notes, accessCode, role, answerableHid].some((one) => one !== "") ||
               groupHids.length > 0 ||
-              personTyped(person)
+              personTyped(person) ||
+              label.label !== label.filled ||
+              chosenColour !== null
             }
             saving={action.busy}
             done={action.done}

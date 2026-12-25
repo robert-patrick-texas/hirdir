@@ -519,6 +519,11 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   await recordRow(page, week).getByRole("button", { name: "Correct" }).click();
   const correction = page.getByTestId("correct-record");
   await correction.getByLabel("Supply", { exact: true }).fill(corrected);
+  // A figure typed is not lost by a link: the page asks (P-406).
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  const leaving = page.getByRole("dialog", { name: "Leave the page without saving?" });
+  await expect(leaving).toContainText(`chosen in Correct the week of ${week}, and`);
+  await leaving.getByRole("button", { name: "Cancel" }).click();
   await correction.getByRole("button", { name: "Correct the figures" }).click();
   await expect(correction.getByLabel("Why the figures are corrected (required)")).toHaveAttribute(
     "aria-invalid",
