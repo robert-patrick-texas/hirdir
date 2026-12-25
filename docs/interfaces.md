@@ -2107,7 +2107,8 @@ Every entity has `hid` as its first column, and an export can also write `row_ve
 of a stack, a list of objects, which is JSON text. In JSON a list is a list, a
 truth value is `true` or `false`, and a decimal is text; the words a CSV file may use
 are read there too. A number is written with no mark between its thousands: `1_000` is
-refused, as `1,000` is (P-407). A time is written as the API gives it, in UTC with `Z`,
+refused, as `1,000` is, here, in a request and on the command line (P-407).
+A time is written as the API gives it, in UTC with `Z`,
 `2026-11-14T15:04:05Z` or with its fraction of a second, in both formats and in every
 column of a time, `created_at`, `updated_at`, `observed_at` and the rest (since 0.9.17,
 P-311: until then with `+00:00`); a time read with another zone is taken in UTC, and one

@@ -12,7 +12,6 @@ from typing import Annotated, Literal
 from pydantic import Field, PlainSerializer, WithJsonSchema
 
 from hirdir.api.records import (
-    WRITTEN,
     CarrierContacts,
     CircuitContactOut,
     EffectiveValue,
@@ -28,6 +27,7 @@ from hirdir.api.records import (
     Weight,
 )
 from hirdir.api.schemas import NOT_NULL, Model
+from hirdir.api.written import WRITTEN, WRITTEN_WHOLE
 from hirdir.domain import settings
 
 
@@ -111,7 +111,7 @@ class CircuitCarrierAdd(Model):
     role: ChoiceValue
     side: Side | None = None
     carrier_circuit_id: ShortText | None = None
-    priority: int | None = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, WRITTEN_WHOLE] = Field(default=None, ge=1, le=1000)
     notes: LongText | None = None
 
 
@@ -123,7 +123,7 @@ class CircuitCarrierPatch(Model):
     role: Annotated[ChoiceValue | None, NOT_NULL] = None
     side: Side | None = None
     carrier_circuit_id: ShortText | None = None
-    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, NOT_NULL, WRITTEN_WHOLE] = Field(default=None, ge=1, le=1000)
     notes: LongText | None = None
 
 

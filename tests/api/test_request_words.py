@@ -54,6 +54,18 @@ def test_a_number_with_an_underscore_is_refused_by_every_way_in(
     assert errors(make.post("/sites", site, 422)) == {"latitude": "a number"}
     line = {"name": "A", "side": "supply", "category": "staff", "quantity": "1_0"}
     assert errors(make.post("/capacity-lines", line, 422))["quantity"] == "a number"
+    known = make.post("/vendors", {"name": "Example Two", "enterprise_number": "1_000"}, 422)
+    assert errors(known) == {"enterprise_number": "a whole number"}
+    listed = make.get("/items", 422, limit="1_0", offset="1_0")
+    assert errors(listed) == {"query.limit": "a whole number", "query.offset": "a whole number"}
+    for path, name in (
+        ("/reports/coverage", "within_days"),
+        ("/reports/renewals", "within_days"),
+        ("/reports/end-of-life", "within_days"),
+        ("/reports/circuit-costs", "fiscal_year"),
+    ):
+        problem = make.get(path, 422, **{name: "2_026"})
+        assert errors(problem) == {f"query.{name}": "a whole number"}, path
 
     for short, says in (
         ("quantity:gt:1_000", "a whole number"),

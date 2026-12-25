@@ -1,9 +1,14 @@
 """A number as a person writes it, read by a file, a setting and a rule (P-407)."""
 
+import json
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
+from hirdir.api import circuit_schemas, records
 from hirdir.domain import capacity, geography, settings
 from hirdir.domain.errors import Invalid
 from hirdir.io import columns
@@ -50,3 +55,59 @@ def test_every_other_way_of_writing_a_number_is_read_as_before(written: str, num
     else:
         with pytest.raises(columns.Unreadable):
             columns.from_json(WHOLE, written)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        records.Money,
+        records.Weight,
+        records.Percent,
+        records.Latitude,
+        records.Longitude,
+        records.Units,
+        records.Share,
+        circuit_schemas.Mbps,
+        circuit_schemas.SignedMoney,
+    ],
+)
+def test_every_decimal_of_a_request_refuses_an_underscore(kind: Any) -> None:
+    reads = TypeAdapter(kind)
+    assert reads.validate_python(" +1 ") == 1
+    with pytest.raises(ValidationError) as refused:
+        reads.validate_python("0_1")
+    assert refused.value.errors()[0]["type"] == "decimal_parsing"
+
+
+def _named(schema: Any) -> set[str]:
+    """The names of the schemas that a part of the contract refers to."""
+    if isinstance(schema, list):
+        return {name for one in schema for name in _named(one)}
+    if not isinstance(schema, dict):
+        return set()
+    here = {schema["$ref"].rpartition("/")[2]} if "$ref" in schema else set()
+    return here.union(*(_named(one) for one in schema.values()))
+
+
+def test_every_whole_number_of_a_request_refuses_an_underscore() -> None:
+    """Each one that a person gives: `row_version` is only sent back as it was read."""
+    contract = json.loads((Path(__file__).parents[2] / "contract" / "openapi.json").read_text())
+    shapes = contract["components"]["schemas"]
+    asked = _named([way.get("requestBody") for path in contract["paths"].values()
+                    for way in path.values() if isinstance(way, dict)])  # fmt: skip
+    while more := _named([shapes[name] for name in asked]) - asked:
+        asked |= more
+    checked = 0
+    for name in sorted(asked):
+        shape = getattr(records, name, None) or getattr(circuit_schemas, name, None)
+        for field, says in shapes[name].get("properties", {}).items():
+            kinds = [one.get("type") for one in [says, *says.get("anyOf", [])]]
+            if "integer" not in kinds or field == "row_version":
+                continue
+            assert shape is not None, name
+            with pytest.raises(ValidationError) as refused:
+                shape.model_validate({field: "1_0"})
+            found = {one["loc"]: one["type"] for one in refused.value.errors()}
+            assert found.get((field,)) == "int_parsing", f"{name}.{field}"
+            checked += 1
+    assert checked

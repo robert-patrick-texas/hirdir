@@ -12,6 +12,7 @@ from hirdir.api import shapes
 from hirdir.api.deps import Admin, Audit, Db, Viewer
 from hirdir.api.lists import DEFAULT_LIMIT, Limit, Offset, sort_of
 from hirdir.api.schemas import Model, Page
+from hirdir.api.written import WRITTEN_WHOLE
 from hirdir.domain import settings
 from hirdir.io import (
     alerts,
@@ -158,6 +159,7 @@ def coverage(
                 "`renewal_warning_days`."
             ),
         ),
+        WRITTEN_WHOLE,
     ] = None,
     section: Annotated[
         r.CoverageSection | None, Query(description="The list to return a page of.")
@@ -248,6 +250,7 @@ def renewals(
             description="How far ahead a contract counts as ending. Left out, the "
             "`renewal_warning_days` setting.",
         ),
+        WRITTEN_WHOLE,
     ] = None,
     section: Annotated[
         r.RenewalSection | None, Query(description="The list to return a page of.")
@@ -371,6 +374,7 @@ def end_of_life(
                 "`end_of_life_within_days`."
             ),
         ),
+        WRITTEN_WHOLE,
     ] = None,
     section: Annotated[
         r.EndOfLifeSection | None, Query(description="The list to return a page of.")
@@ -534,6 +538,7 @@ def circuit_cost_report(
             description="The fiscal year, named for the calendar year it "
             "ends in. Left out, the one today is in.",
         ),
+        WRITTEN_WHOLE,
     ] = None,
     by: Annotated[CostsBy, Query(description="What the rows are of.")] = "carrier",
     filter_: Annotated[
