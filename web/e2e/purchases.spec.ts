@@ -417,6 +417,7 @@ test("D-161: an item put on a line is of its model, and what 0.6.0 let in is mar
     `${noModel} is ${vendor} ${otherPid}, and ${secondLine} is a line of ${vendor} ${pid}. An earlier release let that in`,
   );
   await expect(mismatch).toContainText("To put it right");
+  await expect(mismatch).toContainText("press Edit to give it that model.");
 
   await page.goto(requestPage);
   const warning = page.getByTestId("request-mismatched");

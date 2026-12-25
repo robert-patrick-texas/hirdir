@@ -322,7 +322,7 @@ test("Networks lists every network, past the first 1,000", async ({ page, accoun
   // The server's list, as long as no scenario makes one: 1,000 networks, and a last one.
   await page.route(/\/api\/v1\/networks\?/, async (route) => {
     const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
-    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+    const items = Array.from({ length: offset === 0 ? 1000 : 2 }, (_, at) => ({
       hid: `made-up-${offset + at}`,
       label: `Tenant ${String(offset + at).padStart(4, "0")}`,
       kind: "vrf",

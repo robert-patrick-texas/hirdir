@@ -254,8 +254,7 @@ test("a virtual machine entered with no host is marked, and given a server as it
   // It names no host: it says so, marked to be looked at, with the way to name one.
   const runsOn = page.getByTestId("runs-on");
   await expect(runsOn).toHaveAttribute("data-review", "no_host");
-  await expect(runsOn).toContainText("It names no host.");
-  await expect(runsOn).toContainText("To be looked at");
+  await expect(runsOn.getByTestId("no-host")).toHaveText("It names no host. To be looked at");
 
   // Name its host: the keyboard goes to Host in Details. A server out of the team's
   // hands is refused, at Host, and what else was typed stays.

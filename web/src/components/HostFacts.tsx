@@ -186,7 +186,7 @@ export function HostFacts(props: HostFactsProps) {
             {none && (
               <>
                 {" "}
-                <ReviewMark /> {item.parent ? "" : "Name the one it runs on under Host in Details."}
+                <ReviewMark />
               </>
             )}
           </span>
