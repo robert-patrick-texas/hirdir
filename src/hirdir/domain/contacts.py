@@ -668,7 +668,10 @@ def _checked_assignment(
     dialect.hold_other_writers(db)
     if assignment is None:
         name, hid = _the_place(fields)
-        place = geography.get_place(db, PLACES[name], hid)
+        try:
+            place = geography.get_place(db, PLACES[name], hid)
+        except NotFound:
+            raise Invalid.no_such(PLACES[name], name, hid) from None
         # A retired place keeps the contacts assigned to it (P-311).
         if records.refuses_retired(place.record, place.level, kept=True):
             raise Invalid(is_retired("the place"), {name: is_retired(f"this {place.level}")})

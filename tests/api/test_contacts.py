@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from tests.api.inventory import Maker, errors
 from tests.api.test_files import Files
 
+NOBODY = "01900000-0000-7000-8000-000000000000"
+
 
 @pytest.fixture
 def files(client: TestClient, inventory: dict[str, str]) -> Files:
@@ -69,6 +71,10 @@ def test_a_contact_is_assigned_to_one_place_in_a_role(make: Maker) -> None:
     assert set(errors(make.assign(dana, "shipping", 422, **both))) == {"region_hid", "site_hid"}
     assert len(errors(make.assign(dana, "shipping", 422))) == 3
     assert "contact_hid" in errors(make.assign(None, "shipping", 422, **region))
+    # A place that is not there is refused at its field, as a contact is (P-403).
+    for level in ("region", "site", "location"):
+        refused = make.assign(dana, "shipping", 422, **{f"{level}_hid": NOBODY})
+        assert errors(refused) == {f"{level}_hid": f"no {level} {NOBODY}"}
     # It stays with its place, and its role, priority and contact may change.
     refused = make.patch(
         f"/contact-assignments/{first['hid']}",

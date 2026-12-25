@@ -1338,13 +1338,17 @@ def grant_role(
     except ValueError:
         raise Invalid(no_such("role"), {"role": "viewer, inventory or admin"}) from None
     if user_hid is not None:
-        user = get_user(db, user_hid)
+        user = db.get(User, user_hid)
+        if user is None:
+            raise Invalid.no_such("user", "user_hid", user_hid)
         if is_retired(user):
             raise _retired(user, "user_hid", "is granted no role")
         if is_agent(user) and role == Role.ADMIN.value:
             raise _admin_to_an_agent(user.username)
     else:
-        group = get_group(db, group_hid or "")
+        group = db.get(UserGroup, group_hid)
+        if group is None:
+            raise Invalid.no_such("user group", "group_hid", group_hid)
         if role == Role.ADMIN.value:
             # Looked at in the writer's place, so that an agent put in the group at the
             # same moment waits, and is then refused (P-316).

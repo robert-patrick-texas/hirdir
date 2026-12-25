@@ -499,7 +499,8 @@ def list_grants(_: Admin, db: Db) -> list[schemas.GrantOut]:
         },
         422: {
             "model": schemas.Problem,
-            "description": "Admin to an agent, on `role` (P-316); or a role there is not.",
+            "description": "Admin to an agent, on `role` (P-316); a role there is not; or a user "
+            "or a group there is not, on `user_hid` or `group_hid`.",
         },
     },
 )

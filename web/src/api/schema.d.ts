@@ -8687,7 +8687,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Admin to an agent, on `role`; or a role there is not. */
+        /** Admin to an agent, on `role`; a role there is not; or a user or a group there is not, on `user_hid` or `group_hid`. */
         422: {
           content: {
             "application/problem+json": components["schemas"]["Problem"];

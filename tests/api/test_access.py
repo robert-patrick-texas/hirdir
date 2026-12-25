@@ -6,6 +6,7 @@ from tests.api.inventory import Maker, errors
 from tests.conftest import ADMIN_CODE, VIEWER_CODE, sign_in
 
 API = "/api/v1"
+NOBODY = "01900000-0000-7000-8000-000000000000"
 
 
 def test_health_needs_no_sign_in(client: TestClient) -> None:
@@ -354,3 +355,15 @@ def test_the_audit_trail_is_sorted_by_the_columns_of_its_table(
     assert {"tag", "user"} <= set(types)
     problem = ada.get("/audit-events", 422, sort="changes")
     assert "changes is not a field" in errors(problem)["sort"]
+
+
+def test_a_role_for_someone_who_is_not_there_is_refused_at_its_field(
+    client: TestClient, admin: dict
+) -> None:
+    """A `422` that names the field, as every record that a body names is answered (P-403)."""
+    desk = Maker(client, admin)
+    before = desk.get("/role-grants")
+    for field, kind in (("user_hid", "user"), ("group_hid", "user group")):
+        refused = desk.post("/role-grants", {"role": "viewer", field: NOBODY}, 422)
+        assert errors(refused) == {field: f"no {kind} {NOBODY}"}
+    assert desk.get("/role-grants") == before
