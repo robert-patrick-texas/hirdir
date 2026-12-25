@@ -346,6 +346,8 @@ export type Versions = (hid: string) => number | undefined;
 
 export interface Action {
   busy: boolean;
+  /** Whether the last change was taken, until the next is sent, or `clear`. */
+  done: boolean;
   error: ApiError | null;
   /**
    * 0.9.27: of `error`, what stands in one row of a table, by its HID: the refusal of the row
@@ -692,6 +694,7 @@ export function useAction(
   several = false,
 ): Action {
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const own = typeof version === "function" ? undefined : version;
   // The version last seen of the record, and of a table the row it is of, which a press of
@@ -751,6 +754,7 @@ export function useAction(
       return { ok: false, error: failure };
     }
     setBusy(true);
+    setDone(false);
     setError(null);
     tell("sent");
     try {
@@ -766,6 +770,7 @@ export function useAction(
       }
       // After the sender has gone on from its answer, and set what the page says of it.
       window.setTimeout(() => tell("done"), 0);
+      setDone(true);
       return { ok: true, value };
     } catch (thrown) {
       const failure = toApiError(thrown);
@@ -826,6 +831,7 @@ export function useAction(
     [send, several],
   );
   const clear = useCallback(() => {
+    setDone(false);
     setError(null);
     setEarly(null);
   }, []);
@@ -837,7 +843,7 @@ export function useAction(
   }, []);
   const refusal = (hid: string | null) =>
     early?.of === hid ? early.error : row === hid ? error : null;
-  return { busy, error: early?.error ?? error, refusal, run, holdBack, clear };
+  return { busy, done, error: early?.error ?? error, refusal, run, holdBack, clear };
 }
 
 /**
@@ -883,6 +889,18 @@ export function useHeld<T>(
   );
   const replaces = now.meanwhile && !Object.is(now.value, now.taken);
   return [now.value, hold, undo, replaces ? meanwhileSaid(shown) : "", took];
+}
+
+/**
+ * 0.9.35: a value of the record as the server has it: the one it took last from a form that
+ * stays open, until the page has read the record again (P-406). What was saved is not asked
+ * about meanwhile.
+ */
+export function useTaken<T>(stored: T): [T, (taken: T) => void] {
+  const [now, setNow] = useState({ stored, value: stored });
+  if (!Object.is(now.stored, stored)) setNow({ stored, value: stored });
+  const take = useCallback((value: T) => setNow((was) => ({ ...was, value })), []);
+  return [now.value, take];
 }
 
 /** Name the page in the browser's title bar, with the name the site gives the product. */

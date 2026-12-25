@@ -11,6 +11,7 @@ import { ApiError } from "../api/client";
 import { useAuth } from "../auth";
 import { itemName, plural } from "../lib/format";
 import { useAction, useLoad } from "../lib/hooks";
+import { goOn } from "../lib/leaving";
 import { NOTICE } from "../lib/notice";
 import {
   countOf,
@@ -706,7 +707,7 @@ export function DeleteRecord({ kind, hid, name }: DeleteRecordProps) {
             setAsked(false);
             if (done.what === "delete" && done.answer.deleted.some((one) => one.hid === hid)) {
               const text = `${noun === "item" ? "Item" : "Group"} ${name} deleted.`;
-              navigate(list, { state: deletedState(text) });
+              goOn(() => navigate(list, { state: deletedState(text) }));
             } else setOutcome(done);
           }}
         />

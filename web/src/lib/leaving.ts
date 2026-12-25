@@ -6,9 +6,9 @@
 /** A box that is asked before the page goes. */
 export interface Box {
   /** What it is called, for the question that a form asks. */
-  name: string;
-  /** Of a form, which does not save by itself and asks: what tells it from the others. */
-  form?: string;
+  name: () => string;
+  /** Of a form, which does not save by itself and asks: where it stands. */
+  form?: () => HTMLElement | null;
   /** Save what the box holds. Answers whether nothing of it would be lost. */
   settle: () => Promise<boolean>;
   /** Whether it holds a text that is not saved, for the browser's own question. */
@@ -18,8 +18,8 @@ export interface Box {
 /** The way that waits: while the boxes are asked, and after one of them was not saved. */
 export interface Held {
   stayed: boolean;
-  /** Once the page stayed: the boxes that are not saved, in the order that they were opened. */
-  kept: readonly Box[];
+  /** Once the page stayed: what is not saved, by name, in the order that it was opened. */
+  kept: ReadonlyArray<{ name: string; form: boolean }>;
 }
 
 interface Way extends Held {
@@ -54,9 +54,14 @@ export function askFirst(box: Box): () => void {
   };
 }
 
-/** Whether a box is to be asked before the page goes. */
+/** Whether a box is to be asked before the page goes: a form only where it holds something. */
 export function asksFirst(): boolean {
-  return boxes.size > 0 && !going;
+  return !going && [...boxes].some((box) => !box.form || box.unsaved());
+}
+
+/** Whether a form within a part of the page holds something that is not saved. */
+export function holdsWithin(part: HTMLElement | null): boolean {
+  return [...boxes].some((box) => part?.contains(box.form?.() ?? null) && box.unsaved());
 }
 
 /**
@@ -75,26 +80,36 @@ export async function leaveFor(go: () => void): Promise<void> {
   const saved = await Promise.all(all.map((box) => box.settle()));
   // The person has gone meanwhile, without the answer.
   if (held === null) return;
-  if (saved.every(Boolean)) leaveNow();
-  else hold({ ...held, stayed: true, kept: all.filter((_, at) => !saved[at]) });
+  // One that has gone meanwhile, as a form that closes once it is saved, holds nothing.
+  const kept = all.filter((box, at) => !saved[at] && boxes.has(box));
+  if (kept.length === 0) leaveNow();
+  else {
+    const named = kept.map(({ name, form }) => ({ name: name(), form: form !== undefined }));
+    hold({ ...held, stayed: true, kept: named });
+  }
 }
 
 /** Take the way that waits, whatever is not saved: the boxes are done, or the person chose to. */
 export function leaveNow(): void {
   const way = held;
   hold(null);
-  going = true;
-  try {
-    way?.go();
-  } finally {
-    going = false;
-  }
+  if (way) goOn(way.go);
 }
 
 /** What is not saved, by name, for the one question of the page: "Details and Add a segment". */
 export function keptNames({ kept }: Held): string {
   const names = kept.map(({ name }) => name);
   return [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(" and ");
+}
+
+/** Go on from a record that is deleted: nothing typed for it can be saved, so nothing is asked. */
+export function goOn(go: () => void): void {
+  going = true;
+  try {
+    go();
+  } finally {
+    going = false;
+  }
 }
 
 /** Forget a way that was not taken, as its box is saved now, or was put back. */

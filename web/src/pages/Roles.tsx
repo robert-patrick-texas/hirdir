@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
+import { Unsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { SelectField } from "../components/Field";
 import { Notice, Problem } from "../components/Problem";
@@ -286,6 +287,7 @@ function GrantForm({
           <button type="submit" className="t-primary" disabled={action.busy || chosen === ""}>
             Grant role
           </button>
+          <Unsaved holds={chosen !== ""} saving={action.busy} />
         </p>
       </form>
     </section>

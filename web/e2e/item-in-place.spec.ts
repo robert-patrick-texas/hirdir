@@ -349,19 +349,80 @@ test("a value that was not sent, as another change was under way, is sent as its
   await expect(all.getByText(NOT_SENT)).toBeVisible();
   await taken();
   saved = answer(page, "PATCH", path);
-  await page
+  const items = page
     .getByRole("navigation", { name: "Path to the item" })
-    .getByRole("link", { name: "Items" })
-    .click();
+    .getByRole("link", { name: "Items" });
+  await items.click();
   expect((await saved).status()).toBe(200);
   await expect(page).toHaveURL(/\/items(\?.*)?$/);
+
+  // The link pressed while the other change is out still: both are stored, and the page goes on.
+  await openItem(page, hid, host);
+  await settled();
+  const saving = await hold(page, "PATCH", ofPath(path));
+  await press(tag.open);
+  await tag.box.fill(`AT-3-${id}`);
+  await page.keyboard.press("Enter");
+  await expect.poll(saving.asked).toBe(1);
+  await description.open.click();
+  await description.box.fill("By the window");
+  await page.keyboard.press("Tab");
+  await expect(all.getByText(NOT_SENT)).toBeVisible();
+  await items.click();
+  await expect(all.getByText("Saving…").first()).toBeVisible();
+  saving();
+  await expect(page).toHaveURL(/\/items(\?.*)?$/);
+  await page.unrouteAll({ behavior: "wait" });
   expect(sent.map(({ row_version, ...one }) => one)).toEqual([
     { asset_tag: `AT-1-${id}` },
     { condition: "good" },
     { asset_tag: `AT-2-${id}` },
     { description: "By the door" },
+    { asset_tag: `AT-3-${id}` },
+    { description: "By the window" },
   ]);
-  await expectClean(page, seen);
+
+  // The other change is refused: the text is sent all the same, and the page goes on.
+  const other = await make(request, headers, "/items", { asset_tag: `AT-4-${id}` });
+  expect(other.hid).not.toBe(hid);
+  await openItem(page, hid, host);
+  await settled();
+  const refused = await hold(page, "PATCH", ofPath(path));
+  await press(tag.open);
+  await tag.box.fill(`AT-4-${id}`);
+  await page.keyboard.press("Enter");
+  await expect.poll(refused.asked).toBe(1);
+  await description.open.click();
+  await description.box.fill("By the stairs");
+  await page.keyboard.press("Tab");
+  await expect(all.getByText(NOT_SENT)).toBeVisible();
+  saved = page.waitForResponse(
+    (one) =>
+      one.request().method() === "PATCH" && one.request().postData()?.includes("stairs") === true,
+  );
+  await items.click();
+  refused();
+  expect((await saved).status()).toBe(200);
+  await page.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL(/\/items(\?.*)?$/);
+  await page.unrouteAll({ behavior: "wait" });
+
+  // A word that names no value, once the other change is over: nothing is out, and the page says so.
+  await openItem(page, hid, host);
+  await settled();
+  taken = await slowly(`AT-5-${id}`);
+  await condition.open.click();
+  await condition.box.fill("degraded");
+  await page.keyboard.press("Tab");
+  await expect(facts.getByText(NOT_SENT)).toBeVisible();
+  await taken();
+  await condition.box.fill("zzz");
+  await items.click();
+  await expect(
+    facts.getByTestId("page-waits").filter({ hasText: "This page stays open" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expectClean(page, seen, ["409 PATCH"]);
 });
 
 test("only these facts of an item and of a circuit are changed in place, View-only changes none, and an open box scrolls nothing sideways", async ({

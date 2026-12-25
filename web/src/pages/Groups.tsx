@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
+import { Unsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { SelectField, TextField } from "../components/Field";
 import { Notice, Problem } from "../components/Problem";
@@ -12,6 +13,7 @@ import { UnderWay } from "../components/UnderWay";
 import { kindWord, noRoleWords } from "../lib/accounts";
 import { plural } from "../lib/format";
 import { useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
+import { goOn } from "../lib/leaving";
 import type { FieldSpec } from "../lib/patch";
 import { roleLabel } from "../lib/roles";
 import { everyUser } from "../lib/users";
@@ -129,6 +131,7 @@ export function Groups() {
             <button type="submit" className="t-primary" disabled={action.busy}>
               Create group
             </button>
+            <Unsaved holds={name !== "" || description !== ""} saving={action.busy} />
           </p>
         </form>
       </section>
@@ -433,6 +436,7 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
         <button type="submit" disabled={action.busy || adding.busy || chosen === ""}>
           Add
         </button>
+        <Unsaved holds={chosen !== ""} saving={adding.busy} />
       </form>
     </section>
   );
@@ -488,7 +492,7 @@ function DeleteGroup({ group }: { group: Group }) {
     );
     if (!result.ok) return;
     auth.refresh();
-    navigate("/admin/groups");
+    goOn(() => navigate("/admin/groups"));
   }
 
   return (

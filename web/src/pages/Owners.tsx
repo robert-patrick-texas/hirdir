@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { useArrange } from "../components/Arrange";
+import { Unsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { Created, useGoToMade } from "../components/Created";
 import { SelectField } from "../components/Field";
@@ -665,6 +666,7 @@ function AddPerson({ owner, onChanged }: { owner: Owner; onChanged: (text: strin
           <button type="submit" className="t-primary" disabled={action.busy || contact === ""}>
             Add person
           </button>
+          <Unsaved holds={contact !== ""} saving={action.busy} />
         </p>
       </form>
     </section>

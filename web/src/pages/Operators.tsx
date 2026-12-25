@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { BoxTree } from "../components/BoxTree";
+import { Unsaved } from "../components/Closing";
 import { ColourShown, useNextColour } from "../components/ColourPicker";
 import { Created, useGoToMade } from "../components/Created";
 import { FormFields } from "../components/FormFields";
@@ -39,12 +40,14 @@ import {
   type FormValues,
   formOf,
   type Option,
+  touched,
 } from "../lib/patch";
 import {
   numbersText,
   type PersonChoice,
   personChoice,
   personLabel,
+  personTyped,
   readPerson,
   SCOPES,
   scopeHint,
@@ -618,6 +621,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
     ...formOf(SPECS),
     record_status: "active",
   }));
+  const [first] = useState(values);
   const [person, setPerson] = useState<PersonChoice>(() => personChoice("none"));
   const [made, setMade] = useState<Option | null>(null);
   const [found, setFound] = useState<Record<string, string>>({});
@@ -753,6 +757,11 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
           <button type="button" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={touched(SPECS, first, values).length > 0 || personTyped(person)}
+            saving={busy}
+            done={action.done}
+          />
         </p>
         {waiting && <UnderWay words="Waiting for the username or colour…" />}
       </form>

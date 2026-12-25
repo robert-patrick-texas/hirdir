@@ -1,12 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { askFirst, asksFirst, keptNames, leaveFor, leaveNow, stayHere, waiting } from "./leaving";
+import {
+  askFirst,
+  asksFirst,
+  goOn,
+  keptNames,
+  leaveFor,
+  leaveNow,
+  stayHere,
+  waiting,
+} from "./leaving";
 
 let forget: Array<() => void> = [];
 /** A box that is asked, and is answered by hand. */
 function box(name = "Details") {
   let answer: (saved: boolean) => void = () => {};
   const settle = vi.fn(() => new Promise<boolean>((done) => (answer = done)));
-  forget.push(askFirst({ name, settle, unsaved: () => true }));
+  forget.push(askFirst({ name: () => name, settle, unsaved: () => true }));
   return { settle, answer: (saved: boolean) => answer(saved) };
 }
 /** Let what waits on an answer go on. */
@@ -97,5 +106,31 @@ describe("the way to another page, while a box holds what is not saved", () => {
     expect(waiting.get()).toBeNull();
     leaveNow();
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it("is taken at once past a form that holds nothing, and from a record that is deleted", () => {
+    let unsaved = false;
+    const settle = vi.fn(async () => false);
+    forget.push(
+      askFirst({ name: () => "Details", form: () => null, settle, unsaved: () => unsaved }),
+    );
+    const go = vi.fn();
+    void leaveFor(go);
+    expect(go).toHaveBeenCalledTimes(1);
+    unsaved = true;
+    goOn(() => void leaveFor(go));
+    expect(go).toHaveBeenCalledTimes(2);
+    expect(settle).not.toHaveBeenCalled();
+    expect(asksFirst()).toBe(true);
+  });
+
+  it("is taken where the one that is not saved has gone meanwhile", async () => {
+    const one = box();
+    const go = vi.fn();
+    void leaveFor(go);
+    forget.pop()?.();
+    one.answer(false);
+    await next();
+    expect(go).toHaveBeenCalledTimes(1);
   });
 });

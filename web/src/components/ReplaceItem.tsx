@@ -21,12 +21,20 @@ import { takeKeyboard } from "../lib/keyboard";
 import { useChoices, useRules, useSystemsOf } from "../lib/lists";
 import { newItemFrom, type SeenInPlace } from "../lib/observedHardware";
 import { choiceLabel, choiceOptions } from "../lib/options";
-import { buildCreate, type FieldSpec, type FormValue, type FormValues, formOf } from "../lib/patch";
+import {
+  buildCreate,
+  type FieldSpec,
+  type FormValue,
+  type FormValues,
+  formOf,
+  touched,
+} from "../lib/patch";
 import { MAJOR_ONLY, memberOffer, pickLabel, SPARES } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
 import { inFormWords, newItemJoining, replaceWaits } from "../lib/replacing";
 import { type LeavingBody, replacedText, type SaidPart, stackOf, toldApart } from "../lib/stacks";
 import { goingOn, goLabel, stayText, systemPath, wentText } from "../lib/systems";
+import { Unsaved } from "./Closing";
 import { CheckField, SelectField, TextField } from "./Field";
 import { FormFields } from "./FormFields";
 import { ItemPicker } from "./ItemPicker";
@@ -103,6 +111,7 @@ export function ReplaceItem({
     // The same model, more often than not, or what was seen.
     ...newItemFrom(item, seen),
   }));
+  const [first] = useState(values);
   const startedWithSeen = seen !== null || item.hardware_differs === true;
   const [found, setFound] = useState<Record<string, string>>({});
   // 0.9.8: what runs on the item that leaves goes to the one that comes, unless the box
@@ -486,6 +495,14 @@ export function ReplaceItem({
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={
+              [reason, reference, day].some((one) => one !== "") ||
+              [chosen, change, leaving].some((one) => one !== null) ||
+              touched(specs, first, values).length > 0
+            }
+            saving={action.busy}
+          />
         </p>
       </form>
     </section>

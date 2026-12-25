@@ -44,6 +44,7 @@ import {
 import { useSorting } from "../lib/useSorting";
 import { removeFrom, saved } from "../lib/words";
 import { AskFirst } from "./AskFirst";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckGroupField, SelectField, TextField } from "./Field";
 import { LinkedSystems, SystemLinks } from "./InOtherSystems";
@@ -789,6 +790,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
               status Removed instead, and stays on record.
             </p>
           </ConfirmButton>
+          <Unsaved holds={!unchanged} saving={action.busy} />
         </p>
       </form>
     </section>

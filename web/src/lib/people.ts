@@ -66,6 +66,11 @@ export function personChoice(way: PersonWay, contactHid = ""): PersonChoice {
   return { way, contactHid, person: NO_NEW_PERSON };
 }
 
+/** Whether a contact is chosen, or something of a new person typed. */
+export function personTyped({ contactHid, person }: PersonChoice): boolean {
+  return contactHid !== "" || Object.values(person).some((text) => text !== "");
+}
+
 /** A new person as the server takes one: what is blank is left out. */
 export type NewPerson = Schemas["NewPerson"];
 

@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, type Schemas, sessions } from "../api";
 import { useAuth } from "../auth";
+import { Unsaved } from "../components/Closing";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { TextField } from "../components/Field";
 import { GenerateCode } from "../components/GenerateCode";
@@ -35,7 +36,13 @@ import { userState } from "../lib/linked";
 import { useSettings } from "../lib/lists";
 import { accessCodeHint, behindOperator, briefMark, leastCodeLength } from "../lib/onboarding";
 import type { FieldSpec, Option } from "../lib/patch";
-import { type PersonChoice, personChoice, personLabel, readPerson } from "../lib/people";
+import {
+  type PersonChoice,
+  personChoice,
+  personLabel,
+  personTyped,
+  readPerson,
+} from "../lib/people";
 import type { BroughtBack } from "../lib/person";
 import { roleLabel } from "../lib/roles";
 import { dateValue } from "../lib/sort";
@@ -485,6 +492,7 @@ function Answerable({ user, reload }: { user: User; reload: () => void }) {
           <button type="submit" className="t-primary" disabled={action.busy || chosen === ""}>
             {chosen && name ? `Hand ${user.username} to ${name}` : "Hand over"}
           </button>
+          <Unsaved holds={chosen !== ""} saving={action.busy} />
         </p>
       </form>
     </section>
@@ -712,7 +720,11 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
         body: { row_version: user.row_version, contact_hid: hid },
       });
     });
-    if (result.ok) reload();
+    if (!result.ok) return;
+    // Given: nothing is chosen any more, also until the user is read again (P-406).
+    setChoice(personChoice("contact"));
+    setMade(null);
+    reload();
   }
 
   return (
@@ -749,6 +761,7 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
           <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             {choice.way === "none" ? "Remove its contact" : "Give it this contact"}
           </button>
+          <Unsaved holds={personTyped(choice)} saving={action.busy} />
         </p>
       </form>
     </section>
@@ -1064,6 +1077,7 @@ function Tokens({ user, refresh }: { user: User; refresh: () => void }) {
               <button type="submit" className="t-primary" disabled={create.busy}>
                 Create token
               </button>
+              <Unsaved holds={name !== "" || expires !== ""} saving={create.busy} />
             </p>
           </form>
         </>

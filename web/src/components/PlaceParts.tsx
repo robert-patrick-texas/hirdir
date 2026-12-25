@@ -18,7 +18,7 @@ import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { byPriority } from "../lib/arrange";
 import { plural } from "../lib/format";
-import { useAction, useHeld, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useReloadOn, useRemoved, useTaken } from "../lib/hooks";
 import {
   EVERY,
   useChoices,
@@ -64,6 +64,7 @@ import { useSorting } from "../lib/useSorting";
 import { LOADING, retireWhat, saved, WHOLE_NUMBER } from "../lib/words";
 import { useArrange } from "./Arrange";
 import { CircuitsHere } from "./CircuitConnections";
+import { Unsaved } from "./Closing";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckField, SelectField, TextField } from "./Field";
 import { InOtherSystems } from "./InOtherSystems";
@@ -1016,6 +1017,7 @@ function Assign(props: {
           <button type="submit" className="t-primary" disabled={action.busy || !ready}>
             {none ? "Say there is none" : "Assign contact"}
           </button>
+          <Unsaved holds={contact !== "" || typed !== "" || none} saving={action.busy} />
         </p>
       </form>
     </section>
@@ -1094,6 +1096,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
     now,
     now === "" ? top : (options.find((option) => option.value === now)?.label ?? ""),
   );
+  const [taken, take] = useTaken(now);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1103,7 +1106,9 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
         [field]: wanted === "" ? null : wanted,
       }),
     );
-    if (result.ok) onMoved(`${place.name} moved: now ${result.value.path}.`);
+    if (!result.ok) return;
+    take(wanted);
+    onMoved(`${place.name} moved: now ${result.value.path}.`);
   }
 
   return (
@@ -1142,6 +1147,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
           <button type="submit" className="t-primary" disabled={action.busy || wanted === now}>
             Move {levelLabel(level).toLowerCase()}
           </button>
+          <Unsaved holds={wanted !== taken} saving={action.busy} />
         </p>
       </form>
     </section>

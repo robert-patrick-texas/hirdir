@@ -1,6 +1,7 @@
 import { type FormEvent, Fragment, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
+import { Unsaved } from "../components/Closing";
 import { ColourPicker, NEXT_COLOUR_HINT, useColours } from "../components/ColourPicker";
 import { createdState } from "../components/Created";
 import {
@@ -65,7 +66,7 @@ import {
   usersKindOf,
 } from "../lib/onboarding";
 import { markOf, operatorPath } from "../lib/operators";
-import { type PersonChoice, personChoice } from "../lib/people";
+import { type PersonChoice, personChoice, personTyped } from "../lib/people";
 import { roleLabel } from "../lib/roles";
 import { USERS_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
@@ -832,6 +833,17 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
           <button type="button" onClick={onCancel} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={
+              [username, notes, accessCode, role, answerableHid].some((one) => one !== "") ||
+              groupHids.length > 0 ||
+              personTyped(person) ||
+              label.label !== label.filled ||
+              chosenColour !== null
+            }
+            saving={action.busy}
+            done={action.done}
+          />
         </p>
       </form>
     </section>

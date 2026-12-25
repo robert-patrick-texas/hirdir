@@ -13,6 +13,7 @@ import { readColour } from "../lib/colour";
 import { useAction } from "../lib/hooks";
 import { labelProblem, refusedField } from "../lib/onboarding";
 import { operatorPath } from "../lib/operators";
+import { Unsaved } from "./Closing";
 import { ColourField, NEXT_COLOUR_HINT, readColours, useNextColour } from "./ColourPicker";
 import { useGoToMade } from "./Created";
 import { TextField } from "./Field";
@@ -87,6 +88,7 @@ export function MakeOperator({ contactHid, label: proposed, who }: MakeOperatorP
           onColour={setColour}
           refused={action.error?.fields ?? {}}
           busy={action.busy}
+          done={action.done}
           onMake={(sent) => void make(sent)}
           onCancel={() => {
             setOpen(false);
@@ -118,6 +120,8 @@ interface MakeOperatorFormProps {
   /** What the server refused, by field. */
   refused: Readonly<Record<string, string>>;
   busy: boolean;
+  /** Whether it was made, and its page is on the way. */
+  done: boolean;
   onMake: (sent: { label: string; colour: () => Promise<string | null> }) => void;
   onCancel: () => void;
   /** Whether Cancel is offered: not where the proposed label is itself no label. */
@@ -130,8 +134,9 @@ interface MakeOperatorFormProps {
  * What is wrong with the label is said before anything is sent.
  */
 function MakeOperatorForm(props: MakeOperatorFormProps) {
-  const { who, label, onLabel, colour, onColour, refused, busy, onMake, onCancel } = props;
+  const { who, label, onLabel, colour, onColour, refused, busy, done, onMake, onCancel } = props;
   const id = useId();
+  const [first] = useState({ label, colour });
   const next = useNextColour();
   const shown = colour ?? next.next ?? "";
   // What is wrong with the label is said as it stands, the person's name at first.
@@ -186,6 +191,11 @@ function MakeOperatorForm(props: MakeOperatorFormProps) {
             Cancel
           </button>
         )}
+        <Unsaved
+          holds={label !== first.label || colour !== first.colour}
+          saving={busy}
+          done={done}
+        />
       </p>
     </form>
   );

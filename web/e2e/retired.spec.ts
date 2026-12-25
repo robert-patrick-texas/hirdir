@@ -211,6 +211,8 @@ test("P-292, P-296: an account is retired, left out of the list until asked for,
   // The sentence is the server's, and is not read here: it names the account, as a link.
   await expect(refusal).toContainText(username);
   await refusal.getByRole("link", { name: username }).click();
+  // What is typed for the new account is not saved, so the page asks (P-406).
+  await page.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page.getByRole("heading", { level: 1, name: username })).toBeVisible();
 
   // Renamed, a retired account frees its name; and it is the same account.

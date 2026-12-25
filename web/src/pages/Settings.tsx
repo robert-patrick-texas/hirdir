@@ -1,5 +1,6 @@
 import { type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { api, type Schemas } from "../api";
+import { Unsaved } from "../components/Closing";
 import { CheckGroupField, RadioGroupField, SelectField, TextField } from "../components/Field";
 // 0.8.0: the kept reports and their check (P-157).
 import { KeptAnswers } from "../components/KeptAnswers";
@@ -637,6 +638,12 @@ function SettingForm({ setting, onChanged, onDefault, onClose, onReload }: Setti
           <button type="button" disabled={action.busy} onClick={onClose}>
             Cancel
           </button>
+          <Unsaved
+            holds={
+              text !== settingStart(setting) || listed !== JSON.stringify(listOf(setting.value))
+            }
+            saving={action.busy}
+          />
         </p>
       </form>
     </section>

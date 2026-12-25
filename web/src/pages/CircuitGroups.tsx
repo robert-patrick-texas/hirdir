@@ -9,6 +9,7 @@ import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { BeforeRefusal, type Stopped } from "../components/BeforeRefusal";
 import { CircuitsGrid } from "../components/CircuitsGrid";
+import { Unsaved } from "../components/Closing";
 import { Created, useGoToMade } from "../components/Created";
 import { CIRCUIT_GROUP_COLUMNS, howInColumn } from "../components/grid/circuitColumns";
 import { DataGrid, type GridAction } from "../components/grid/DataGrid";
@@ -597,6 +598,7 @@ function AddCircuits({
                 ? "Put 1 circuit in"
                 : `Put ${pending.length} circuits in`}
           </button>
+          <Unsaved holds={pending.length > 0} saving={action.busy} />
         </p>
       </form>
     </section>

@@ -23,6 +23,7 @@ import {
   refusedRows,
   stackOf,
 } from "../lib/stacks";
+import { Unsaved } from "./Closing";
 import { TextField } from "./Field";
 import { MakeStack } from "./MakeStack";
 import { JoinBox, joining } from "./MemberPicker";
@@ -388,6 +389,10 @@ function JoinStack({
           <button type="button" onClick={close} disabled={action.busy}>
             Cancel
           </button>
+          <Unsaved
+            holds={stack !== null || position !== null || change !== null}
+            saving={action.busy}
+          />
         </p>
       </form>
     </section>

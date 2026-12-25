@@ -68,6 +68,8 @@ test("review 1: a new access code is never on show on the page of another accoun
   await details.getByLabel("Username").fill(has.username);
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await details.locator(".alert-error").getByRole("link", { name: has.username }).click();
+  // What is typed is not saved, so the page asks (P-406).
+  await page.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page.getByRole("heading", { level: 1, name: has.username })).toBeVisible();
 
   // Brought back there, with a role (P-299): its new code is shown, once.
