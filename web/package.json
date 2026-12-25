@@ -1,6 +1,6 @@
 {
   "name": "hirdir-web",
-  "version": "0.9.34",
+  "version": "0.9.35",
   "private": true,
   "description": "The web UI of hirdir",
   "type": "module",
