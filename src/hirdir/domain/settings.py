@@ -83,11 +83,11 @@ def _number(key: str, low: Decimal, high: Decimal | None, above_low: bool = Fals
         if isinstance(value, bool) or not isinstance(value, int | float | str):
             raise _refuse(key, expected)
         try:
-            number = Decimal(str(value).strip())
+            number = Decimal(records.number_text(value))
             if not number.is_finite() or abs(number) > BIGGEST:
                 raise _refuse(key, expected)
             exact = number == number.quantize(Decimal("0.01"))
-        except InvalidOperation:
+        except ValueError, InvalidOperation:
             raise _refuse(key, expected) from None
         too_low = number <= low if above_low else number < low
         if not exact or too_low or (high is not None and number > high):

@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from pydantic import Field, PlainSerializer, WithJsonSchema
 
 from hirdir.api.records import (
+    WRITTEN,
     CarrierContacts,
     CircuitContactOut,
     EffectiveValue,
@@ -42,6 +43,7 @@ Mbps = Annotated[
     WithJsonSchema(
         {"type": "string", "pattern": r"^\d{1,13}(\.\d{1,2})?$", "examples": ["1000.00"]}
     ),
+    WRITTEN,
 ]
 # Money a month that may be below zero, for a credit.
 SignedMoney = Annotated[
@@ -51,6 +53,7 @@ SignedMoney = Annotated[
     WithJsonSchema(
         {"type": "string", "pattern": r"^-?\d{1,13}(\.\d{1,2})?$", "examples": ["-50.00"]}
     ),
+    WRITTEN,
 ]
 # A sum of such amounts, which may be larger than any one of them.
 SignedMoneySum = Annotated[

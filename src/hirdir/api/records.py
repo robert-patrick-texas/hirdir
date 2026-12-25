@@ -12,7 +12,7 @@ from pydantic import BeforeValidator, Field, PlainSerializer, WithJsonSchema
 from pydantic_core import PydanticCustomError
 
 from hirdir.api.schemas import NOT_NULL, Model, OperatorBrief, UserOut, WorkerState
-from hirdir.domain import purchases, removal, settings
+from hirdir.domain import purchases, records, removal, settings
 from hirdir.domain.inheritance import Source
 from hirdir.io import listing
 
@@ -26,6 +26,19 @@ def _money(value: Decimal) -> str:
     return f"{value:.2f}"
 
 
+def _written(value: Any) -> Any:
+    """Refuse text that is written as no number is, by the rule of a file and a setting."""
+    if isinstance(value, str):
+        try:
+            return records.number_text(value)
+        except ValueError:
+            raise PydanticCustomError("decimal_parsing", "a number") from None
+    return value
+
+
+# Marks a decimal that a request may give, as text or as a number.
+WRITTEN = BeforeValidator(_written)
+
 Money = Annotated[
     Decimal,
     Field(ge=0, max_digits=15, decimal_places=2),
@@ -33,18 +46,21 @@ Money = Annotated[
     WithJsonSchema(
         {"type": "string", "pattern": r"^\d{1,13}(\.\d{1,2})?$", "examples": ["18000.00"]}
     ),
+    WRITTEN,
 ]
 Weight = Annotated[
     Decimal,
     Field(ge=0, max_digits=15, decimal_places=2),
     PlainSerializer(_plain, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": r"^\d{1,13}(\.\d{1,2})?$", "examples": ["1.5"]}),
+    WRITTEN,
 ]
 Percent = Annotated[
     Decimal,
     Field(ge=0, le=100, max_digits=5, decimal_places=2),
     PlainSerializer(_plain, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": r"^\d{1,3}(\.\d{1,2})?$", "examples": ["30"]}),
+    WRITTEN,
 ]
 
 # A sum over many items may be larger than any one amount.
@@ -375,6 +391,7 @@ Latitude = Annotated[
     WithJsonSchema(
         {"type": "string", "pattern": r"^-?\d{1,2}(\.\d{1,6})?$", "examples": ["41.878100"]}
     ),
+    WRITTEN,
 ]
 Longitude = Annotated[
     Decimal,
@@ -383,6 +400,7 @@ Longitude = Annotated[
     WithJsonSchema(
         {"type": "string", "pattern": r"^-?\d{1,3}(\.\d{1,6})?$", "examples": ["-87.629800"]}
     ),
+    WRITTEN,
 ]
 
 
@@ -4115,6 +4133,7 @@ Units = Annotated[
     Decimal,
     PlainSerializer(_plain, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": r"^-?\d+(\.\d{1,4})?$", "examples": ["1.5"]}),
+    WRITTEN,
 ]
 Side = Literal["supply", "demand"]
 
@@ -4125,6 +4144,7 @@ Share = Annotated[
     Field(ge=0, le=1, max_digits=3, decimal_places=2),
     PlainSerializer(_plain, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": r"^[01](\.\d{1,2})?$", "examples": ["0.5"]}),
+    WRITTEN,
 ]
 
 
