@@ -4323,9 +4323,9 @@ What 0.9.6 changes:
   after an End the page says what the server kept, never that a coverage it kept open
   was ended (P-213). 0.9.35: each form that gives a coverage an end, Cover with a
   contract, Add items and End coverage, refuses a day before the contract's first day in
-  force. It says so at the box, and sends nothing. A contract with no first day refuses
-  nothing, and the API and the files still take such an end (P-404). Renew begins with
-  the dates that follow the present term, from the day after it ends for a year whatever its
+  force. It says so at the box, and sends nothing. An end left as it is, is sent.
+  A contract with no first day refuses nothing, and the API and the files still take such
+  an end (P-404). Renew begins with the dates that follow the present term, from the day after it ends for a year whatever its
   length, with a button, Keep the present period, for a new number alone; a record whose
   end is its agreement's, or that has a term to come, begins with its dates as they are.
   The purchase reference begins blank. Under the button of a contract's renewal, each

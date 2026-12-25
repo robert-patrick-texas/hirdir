@@ -10,7 +10,9 @@
 //          vendor is the server's, filtered and sorted by it, in the item grid's column
 //          chooser too, and said on the page of the item.
 //   P-404  An end before the contract's first day in force is refused at its box by each
-//          form that gives a coverage an end, and nothing is sent.
+//          form that gives a coverage an end, and nothing is sent. The form End coverage on
+//          an item's page keeps the day typed while its contract is read. An end left as it
+//          is, is sent.
 //
 // It keeps to the rules of support.ts: an account and names of its own, and every report
 // and grid filtered down to this file's records before anything is counted.
@@ -26,6 +28,7 @@ import {
   resetGrid,
 } from "./contractSteps";
 import { make, session } from "./referenceSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -398,8 +401,17 @@ test("P-404: an end before the contract's first day is refused at its box, and n
     agreement_hid: agreement.hid,
   });
   await make(request, headers, "/contracts", { number: open, vendor_hid: maker.hid });
+  const later = `CON-${suffix}-E3`;
+  const coming = await make(request, headers, "/contracts", {
+    number: later,
+    vendor_hid: maker.hid,
+    starts_on: "2099-01-01",
+  });
   const host = `early-${suffix}`;
   const item = await make(request, headers, "/items", { hostname: host });
+  await make(request, headers, `/contracts/${coming.hid}/coverage`, {
+    items: [{ item_hid: item.hid, ends_on: "2098-06-30" }],
+  });
   const seen = await watch(page.context());
   const sent: string[] = [];
   page.on("request", (one) => {
@@ -461,9 +473,33 @@ test("P-404: an end before the contract's first day is refused at its box, and n
   await last.fill("2025-12-31");
   await end.click();
   await expect(last).toHaveAccessibleDescription(said);
+  // A busy server does not answer the read of the contract: the form opens all the same,
+  // and keeps the day typed while the contract is asked for again.
+  const read = `**/api/v1/contracts/${contract.hid}`;
+  await page.route(read, (route) =>
+    route.fulfill({
+      status: 503,
+      headers: { "Retry-After": "5", "Content-Type": "application/problem+json" },
+      body: JSON.stringify({
+        type: "about:blank",
+        title: "Busy",
+        status: 503,
+        detail: "server busy. Try again in 5 seconds",
+        errors: [],
+        busy: { health: "busy", because: ["response_ms"], refusing: "reads", retry_after: 5 },
+      }),
+    }),
+  );
   await page.goto(`./items/${item.hid}`);
   await page.getByRole("button", { name: `End the coverage under ${dated}` }).click();
   await last.fill("2025-12-31");
+  await expect(end).toBeEnabled();
+  await page.unroute(read);
+  const reading = await hold(page, "GET", read);
+  await page.getByTestId("item-facts").getByRole("button", { name: "Try again" }).click();
+  await expect(end).toBeDisabled();
+  await expect(last).toHaveValue("2025-12-31");
+  reading();
   await end.click();
   await expect(last).toHaveAccessibleDescription(said);
   expect(sent).toEqual(["POST", "POST"]);
@@ -471,5 +507,19 @@ test("P-404: an end before the contract's first day is refused at its box, and n
   await end.click();
   await expect(page.getByText("1 coverage ended on 2026-01-01. Nothing removed.")).toBeVisible();
   expect(sent).toEqual(["POST", "POST", "PATCH"]);
-  await expectClean(page, seen);
+
+  // An end that is before the first day already is left as it is; another is refused.
+  await page.getByRole("button", { name: `End the coverage under ${later}` }).click();
+  await last.fill("2098-06-29");
+  await end.click();
+  await expect(last).toHaveAccessibleDescription(
+    "The contract starts on 2099-01-01. Give that day or a later one.",
+  );
+  expect(sent).toEqual(["POST", "POST", "PATCH"]);
+  await last.fill("2098-06-30");
+  await end.click();
+  await expect(page.getByText("1 coverage ended on 2098-06-30. Nothing removed.")).toBeVisible();
+  expect(sent).toEqual(["POST", "POST", "PATCH", "PATCH"]);
+  // The page's facts and the form each read the contract.
+  await expectClean(page, seen, ["503 GET", "503 GET"]);
 });

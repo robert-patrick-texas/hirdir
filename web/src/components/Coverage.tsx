@@ -163,6 +163,8 @@ interface EndCoverageProps {
    * D-156), and one before its first day is refused (P-404).
    */
   contract: Contract | null;
+  /** The contract is being read: nothing is sent until its first day is known. */
+  reading?: boolean;
 }
 
 /**
@@ -178,6 +180,7 @@ export function EndCoverage({
   onReload,
   onRemoved,
   contract,
+  reading = false,
 }: EndCoverageProps) {
   const [day, setDay] = useState(() => today());
   // What the server kept of each, and the day it was sent, over every press of the button.
@@ -283,7 +286,11 @@ export function EndCoverage({
           </div>
         )}
         <p className="actions">
-          <button type="submit" className="t-primary" disabled={action.busy || day === ""}>
+          <button
+            type="submit"
+            className="t-primary"
+            disabled={action.busy || reading || day === ""}
+          >
             End {coverages.length === 1 ? "coverage" : `${coverages.length} coverages`}
           </button>
           <button
@@ -344,8 +351,8 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
   });
   const day = today();
   const open = rows.find((row) => row.hid === ending) ?? null;
-  // The contract of the coverage to end: a row holds only its number and its vendor. The
-  // form waits for it, and opens without it where it could not be read.
+  // The contract of the coverage to end: a row holds only its number and its vendor. Where
+  // it could not be read, the form goes without it.
   const contract = useLoad(`contract ${open?.contract_hid}`, async (signal) =>
     open
       ? api.request("get", "/api/v1/contracts/{hid}", { path: { hid: open.contract_hid }, signal })
@@ -587,11 +594,12 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
           for a time; Remove is for one that was a mistake.
         </p>
       )}
-      {mayEdit && open && (contract.data || contract.error) && (
+      {mayEdit && open && (
         <EndCoverage
           key={open.hid}
           coverages={[open]}
           contract={contract.data ?? null}
+          reading={contract.loading}
           onEnded={changed}
           onClose={() => setEnding(null)}
           onReload={found.reload}
