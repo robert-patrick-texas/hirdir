@@ -3,6 +3,7 @@ import { ITEM_WORDS, parseFilter } from "./filter";
 import {
   dropsOf,
   dropsText,
+  givesUp,
   groupWords,
   hostedText,
   joinedText,
@@ -402,6 +403,12 @@ describe("a switch that stands alone made a stack (P-243)", () => {
     expect(makeStackText("FCW1", {})).toMatch(
       /^FCW1 has no host name, FQDN, address, place, owner or operator of its own/,
     );
+  });
+
+  it("know whether the switch itself is changed: not where it has nothing of its own (P-409)", () => {
+    expect(givesUp({ hostname: "sw1" })).toBe(true);
+    expect(givesUp({ planned_location: { path: "Campus > C05" } })).toBe(true);
+    expect(givesUp({ hostname: null, owner: null, addresses: [{}], hosted_count: 2 })).toBe(false);
   });
 
   it("says what runs on a switch goes to the stack, with the count (P-252)", () => {

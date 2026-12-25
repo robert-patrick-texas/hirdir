@@ -16,6 +16,7 @@ import { onTheWay } from "../lib/leaving";
 import { useRules, useSystemsOf } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
 import {
+  givesUp,
   MEMBER_FIELDS,
   madeStackParts,
   makeStackText,
@@ -92,8 +93,14 @@ export function MakeStack({ item, onCancel, onMade, onReload }: MakeStackProps) 
       ...(typed ? { name: typed } : {}),
       ...(built.members.length > 0 ? { members: built.members } : {}),
     };
-    const result = await action.run(() =>
-      api.request("post", "/api/v1/items/{hid}/make-stack", { path: { hid: item.hid }, body }),
+    // The answer is the stack, and does not say that the switch is newer too: a form of it that
+    // stays is not sent until the switch is read again, and not refused as someone else's change
+    // (P-409).
+    const result = await action.run(
+      () =>
+        api.request("post", "/api/v1/items/{hid}/make-stack", { path: { hid: item.hid }, body }),
+      undefined,
+      givesUp(item) ? [{ version: item.row_version, hid: item.hid }] : [],
     );
     if (!result.ok) return;
     const { hid, name: text } = result.value;

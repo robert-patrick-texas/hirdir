@@ -146,6 +146,95 @@ test("P-409: the link to the stack leads there, and the form of an address that 
   await expectClean(page, seen);
 });
 
+test("P-409: a save of another form before the item is read again is not called someone else's change", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { hid } = await make(request, headers, "/items", {
+    name: `${id}-one`,
+    hostname: `${id}-sw`,
+    asset_tag: `${id}-tag`,
+  });
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./items/${hid}`);
+  await settled();
+  const details = await openItemForm(page, "Details");
+  await details.getByLabel("Comments", { exact: true }).fill("Rack 2");
+  await page.getByTestId("stack-member").getByRole("button", { name: "Make it a stack" }).click();
+  const reading = await hold(page, "GET", ofPath(`/items/${hid}`));
+  await page.getByRole("button", { name: "Make the stack" }).click();
+  await question(page).stay.click();
+  const save = details.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(details).toContainText("Not sent: record still loading");
+  await expect(details).not.toContainText("someone else");
+  reading();
+  await expect(page.getByTestId("stack-hostname")).toContainText(`${id}-sw`);
+  await page.unrouteAll({ behavior: "wait" });
+  await save.click();
+  await expect(page.getByText("Item saved.")).toBeVisible();
+  await expectClean(page, seen);
+});
+
+test("P-409: the addresses that went to the stack go from the page, though the form of one was open before", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const { stay } = question(page);
+  const addresses = page.getByRole("region", { name: "Addresses", exact: true });
+
+  // The address whose form was open is removed, and the form goes with its row.
+  const one = await make(request, headers, "/items", { name: `${id}-one` });
+  await make(request, headers, "/addresses", { item_hid: one.hid, address: "192.0.2.41" });
+  await make(request, headers, "/addresses", { item_hid: one.hid, address: "192.0.2.42" });
+  await page.goto(`./items/${one.hid}`);
+  await settled();
+  const row = addresses.locator('tr[data-address="192.0.2.41"]');
+  await row.getByRole("button", { name: /^Change the address/ }).click();
+  await row.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Remove address" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(addresses).toContainText("192.0.2.42");
+  const details = await openItemForm(page, "Details");
+  const comments = details.getByLabel("Comments", { exact: true });
+  await comments.fill("Rack 2");
+  // The item has nothing of its own to give up, so its version stays: a save before it is read
+  // again is taken.
+  const reading = await hold(page, "GET", ofPath(`/items/${one.hid}`));
+  await page.getByTestId("stack-member").getByRole("button", { name: "Make it a stack" }).click();
+  await page.getByRole("button", { name: "Make the stack" }).click();
+  await stay.click();
+  await expect(addresses).toContainText(`No address on ${id}-one.`);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Item saved.")).toBeVisible();
+  reading();
+  await settled();
+  await page.unrouteAll({ behavior: "wait" });
+
+  // Add an address closes the form that was open, and the addresses are read then.
+  const two = await make(request, headers, "/items", { name: `${id}-two` });
+  await make(request, headers, "/addresses", { item_hid: two.hid, address: "192.0.2.43" });
+  await page.goto(`./items/${two.hid}`);
+  await settled();
+  await addresses.getByRole("button", { name: /^Change the address/ }).click();
+  await addresses.getByRole("textbox").first().fill("192.0.2.44");
+  await page.getByTestId("stack-member").getByRole("button", { name: "Make it a stack" }).click();
+  await page.getByRole("button", { name: "Make the stack" }).click();
+  await stay.click();
+  await expect(page.getByTestId("stack-member")).toContainText("Member 1 of");
+  await settled();
+  await expect(addresses).toContainText("192.0.2.43");
+  await addresses.getByRole("button", { name: "Add an address" }).click();
+  await expect(addresses).toContainText(`No address on ${id}-two.`);
+  await expectClean(page, seen);
+});
+
 test("P-409: an operator that is made is said on the page of the user, and of the contact, for a person who stays", async ({
   page,
   account,
