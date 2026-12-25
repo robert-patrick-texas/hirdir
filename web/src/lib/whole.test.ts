@@ -34,7 +34,7 @@ describe("whole", () => {
     const items = await whole(read);
     expect(items).toHaveLength(2 * EVERY + 5);
     expect(items.at(-1)).toEqual({ hid: `R-${2 * EVERY + 4}` });
-    expect(asked).toEqual([0, EVERY, 2 * EVERY]);
+    expect(asked).toEqual([0, EVERY - 1, 2 * (EVERY - 1)]);
   });
 
   it("stops at a list of exactly 1,000", async () => {
@@ -53,7 +53,24 @@ describe("whole", () => {
       if (pages === 1) change(now);
     });
     expect(await whole(read)).toEqual(list);
-    expect(asked).toEqual([0, EVERY, 0, EVERY]);
+    expect(asked).toEqual([0, EVERY - 1, 0, EVERY - 1]);
+  });
+
+  // The total stays as it was, and only the place of the records tells (P-407).
+  it.each([
+    ["removed before the end of the first page and one made after it", 0, EVERY + 4],
+    ["removed after the first page and one made before its end", EVERY + 2, 0],
+  ])("reads again a list of which a record is %s", async (_what, from, to) => {
+    const list = records(EVERY + 5);
+    const { asked, read } = server(list, (now, pages) => {
+      if (pages !== 1) return;
+      now.splice(from, 1);
+      now.splice(to, 0, { hid: "NEW" });
+    });
+    const items = await whole(read);
+    expect(items).toEqual(list);
+    expect(items).toHaveLength(EVERY + 5);
+    expect(asked).toEqual([0, EVERY - 1, 0, EVERY - 1]);
   });
 
   it("reads a list that goes on moving three times, and gives no record twice", async () => {
@@ -62,6 +79,6 @@ describe("whole", () => {
     const hids = (await whole(read)).map((one) => one.hid);
     expect(new Set(hids).size).toBe(hids.length);
     expect(hids).toContain(`R-${EVERY + 4}`);
-    expect(asked).toEqual([0, EVERY, 0, EVERY, 0, EVERY]);
+    expect(asked).toEqual([0, EVERY - 1, 0, EVERY - 1, 0, EVERY - 1]);
   });
 });

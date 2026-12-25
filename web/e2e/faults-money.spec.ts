@@ -669,7 +669,7 @@ test("the form of a purchase line offers every site, past the first 1,000", asyn
   // The server's list, as long as no scenario makes one: 1,000 sites, and a last one.
   await page.route(/\/api\/v1\/sites\?/, async (route) => {
     const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
-    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+    const items = Array.from({ length: offset === 0 ? 1000 : 2 }, (_, at) => ({
       hid: `made-up-${offset + at}`,
       path: `Region > Site ${String(offset + at).padStart(4, "0")}`,
       record_status: "active",

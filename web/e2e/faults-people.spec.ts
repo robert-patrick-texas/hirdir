@@ -398,10 +398,10 @@ test("Move offers every location of a site, past the first 1,000, and marks a dr
   // The server's list, as long as no scenario makes one: 1,000 rooms, and a last one.
   await page.route(/\/api\/v1\/locations\?.*site_hid/, async (route) => {
     const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
-    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+    const items = Array.from({ length: offset === 0 ? 1000 : 2 }, (_, at) => ({
       hid: `made-up-${offset + at}`,
       path: `Region > Site > Rack ${String(offset + at).padStart(4, "0")}`,
-      record_status: offset === 0 ? "active" : "draft",
+      record_status: offset + at < 1000 ? "active" : "draft",
     }));
     await route.fulfill({ json: { items, total: 1001, limit: 1000, offset } });
   });
@@ -423,7 +423,7 @@ test("Roles, a group and Audit offer every account, past the first 1,000", async
   // The server's list, as long as no scenario makes one: 1,000 accounts, and a last one.
   await page.route(/\/api\/v1\/users\?/, async (route) => {
     const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
-    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+    const items = Array.from({ length: offset === 0 ? 1000 : 2 }, (_, at) => ({
       hid: `made-up-${offset + at}`,
       username: `user-${String(offset + at).padStart(4, "0")}`,
       kind: "person",
