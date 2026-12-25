@@ -171,6 +171,12 @@ test("coming back to a list leaves it as it was, where the lists of choices are 
   page,
   account,
 }) => {
+  // The same lists at every reading: another scenario may change a choice at any moment.
+  let lists: unknown;
+  await page.route("**/api/v1/choices", async (route: Route) => {
+    lists ??= await (await route.fetch()).json();
+    await route.fulfill({ json: lists });
+  });
   await signIn(page, account);
   for (const path of LISTS_OF_CHOICES) {
     await page.goto(`./${path}`);

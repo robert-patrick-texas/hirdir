@@ -3355,6 +3355,36 @@ Going back to 0.9.33 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.33_amd64.deb
 ```
 
+### From 0.9.34 to 0.9.35
+
+The schema stays at revision `0024`: 0.9.35 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting.
+
+For scripts and other tools:
+
+- **Three routes answer `422` where they answered `404`** (P-403), when a record that the
+  request names is not there: `POST /contact-assignments`, `POST /contact-assignments/order`
+  and `POST /role-grants`. The answer names the field, such as `site_hid`. A script that looks
+  for the `404` of these routes must look for the `422`.
+- **A number with an underscore**, such as `1_000`, is refused in a file, a setting, a
+  filter, a request and an option of the command line (P-407). It was read as 1000. Write
+  `1000`.
+- **The bundle says `contract_version` `1.4.1`**, where it said `1.4.0`. No field changes.
+
+For the people who use hirdir:
+
+- **A form asks before typed text is lost** (P-406), on nearly every page where a record is
+  typed. A link, Back, Forward and Sign out ask first.
+- **A coverage cannot be given an end before its contract starts** on a form (P-404). After
+  a renewal, that includes a day of the earlier term. A file and the API still take one.
+
+Going back to 0.9.34 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.34_amd64.deb
+```
+
 ## Remove
 
 ```bash
