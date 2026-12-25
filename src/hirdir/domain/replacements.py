@@ -283,16 +283,21 @@ def _hand_on_registrations(
 ) -> None:
     """Hand the registrations that follow the node to the item that comes (P-332), each by
     a change that names the replacement. It is done with the request, so one on a day to
-    come is refused on `replaced_on` where there is any to hand on (P-349)."""
+    come is refused on `replaced_on` where there is any to hand on (P-349), and on
+    `keep_registrations`, which leaves them where they are (P-410)."""
     if day > groups.today(db):
         count = len(handover.following(db, old.hid))
         if not count:
             return
-        what = "1 registration" if count == 1 else f"{count} registrations"
+        what, goes, stay = (
+            ("1 registration", "goes", "it where it is")
+            if count == 1
+            else (f"{count} registrations", "go", "them where they are")
+        )
         raise Invalid(
-            f"{what} of {items.shown_name(old)} would be handed on, which is done on the day "
-            "the replacement is recorded, unless keep_registrations is true",
-            {"replaced_on": ON_THE_DAY},
+            f"{what} of {items.shown_name(old)} {goes} to the new one on the day the "
+            f"replacement is recorded: choose today or before, or leave {stay}",
+            {"replaced_on": ON_THE_DAY, "keep_registrations": f"true leaves {stay}"},
         )
     handover.hand_on(db, audit.because(context, "replacing", None, replacement_hid), old, new)
 

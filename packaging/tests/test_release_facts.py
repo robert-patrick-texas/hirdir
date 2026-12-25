@@ -6,10 +6,13 @@ depend on whether `make deb` had been run.
 """
 
 import importlib.util
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
 from types import ModuleType
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -81,6 +84,31 @@ def test_the_generated_examples_are_not_counted_as_lines_of_code() -> None:
         assert facts.left_out(f"examples/{name}.csv")
         assert facts.left_out(f"examples/{name}.json")
     assert not facts.left_out("examples/README.md")
+
+
+@pytest.mark.parametrize(
+    ("out", "err", "said"),
+    [
+        ("", "cloc: no git repository here\n", "cloc: no git repository here"),
+        ("{}\n", "1 file skipped\n", "1 file skipped"),
+        ("no files to count\n", "", "no files to count"),
+        ("[]", "", "[]"),
+        ("", "", "nothing"),
+    ],
+)
+def test_where_cloc_gives_no_table_the_error_says_what_cloc_said(
+    monkeypatch: pytest.MonkeyPatch, out: str, err: str, said: str
+) -> None:
+    """cloc ends with exit 0 and prints no table where it found nothing to count (P-411)."""
+
+    def ran(cmd: tuple[str, ...], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0, out, err)
+
+    monkeypatch.setattr(facts.subprocess, "run", ran)
+    with pytest.raises(facts.FactsError) as refused:
+        facts.count_lines()
+    assert str(refused.value).startswith("cloc printed no table;")
+    assert str(refused.value).endswith(f"cloc said: {said}")
 
 
 def test_the_release_process_page_says_what_ships() -> None:

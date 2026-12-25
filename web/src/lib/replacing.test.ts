@@ -54,27 +54,34 @@ describe("a refusal about the registrations of the item that leaves (P-332, P-34
     status: 409,
     title: "Conflict",
     detail:
-      "there is a registration of sw-2 with NetWatch already, and sw-1 has one to hand on: one of the two is removed first, or both are left where they are with keep_registrations",
-    fields: { new_item_hid: "this item is registered with NetWatch already" },
+      "sw-2 is registered with NetWatch already, and sw-1 has a registration to hand on. Remove one of the two first, or leave both where they are",
+    fields: {
+      new_item_hid: "this item is registered with NetWatch already",
+      keep_registrations: "true leaves both where they are",
+    },
     existing: { record_type: "registration", hid: "r-1", label: "sw-2 with NetWatch" },
   });
   const ahead = new ApiError({
     status: 422,
     title: "Not acceptable",
-    detail: "1 registration of sw-1 would be handed on, unless keep_registrations is true",
-    fields: { replaced_on: "a day that has come, today or before" },
+    detail:
+      "1 registration of sw-1 goes to the new one on the day the replacement is recorded: choose today or before, or leave it where it is",
+    fields: {
+      replaced_on: "a day that has come, today or before",
+      keep_registrations: "true leaves it where it is",
+    },
   });
 
   it("is said by the box of the form, not by the field of the request", () => {
-    for (const [error, says] of [
-      [both, /^Both items are registered with the same system/],
-      [ahead, /^A registration goes to the new one on a day that has come/],
+    for (const [error, says, field] of [
+      [both, /^Both items are registered with the same system/, "new_item_hid"],
+      [ahead, /^A registration goes to the new one on a day that has come/, "replaced_on"],
     ] as const) {
       const said = inFormWords(error);
       expect(said?.message).toMatch(says);
       expect(said?.message).toContain("clear the box of the registrations");
-      expect(said?.message).not.toContain("keep_registrations");
-      expect(said?.fields).toEqual(error.fields);
+      // The sentence says what the box does, and the box does not say it again.
+      expect(said?.fields).toEqual({ [field]: error.fields[field] });
       expect(said?.status).toBe(error.status);
     }
     // The registration has no page: the sentence of the field names it.
@@ -84,6 +91,14 @@ describe("a refusal about the registrations of the item that leaves (P-332, P-34
   it("leaves every other refusal as the server said it", () => {
     const other = new ApiError({ status: 409, title: "Stale version", detail: "it has changed" });
     expect(inFormWords(other)).toBe(other);
+    // What runs on the item is refused on the day too, and has a box of its own (P-247).
+    const hosted = new ApiError({
+      status: 422,
+      title: "Not acceptable",
+      detail: "1 item runs on sw-1, and goes to the new one on the day it is recorded",
+      fields: { replaced_on: "a day that has come, today or before" },
+    });
+    expect(inFormWords(hosted)).toBe(hosted);
     expect(inFormWords(null)).toBeNull();
   });
 });

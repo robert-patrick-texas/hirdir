@@ -38,18 +38,20 @@ export function replaceWaits(
 
 /**
  * 0.9.20: a refusal of Replace as the form is to say it. Where it is about the registrations
- * of the item that leaves, the server names the field of its request that leaves them where
- * they are, for which a person has a box (P-332, P-349). Any other is as the server said it.
+ * of the item that leaves, the server names among its fields the one that leaves them where
+ * they are, for which a person has a box (P-332, P-349). The sentence says what the box does,
+ * so the field is not said again beside it (P-410). Any other is as the server said it.
  */
 export function inFormWords(error: ApiError | null): ApiError | null {
-  if (!error?.detail.includes("keep_registrations")) return error;
+  if (!error || !("keep_registrations" in error.fields)) return error;
+  const { keep_registrations: _, ...fields } = error.fields;
   const way = "or clear the box of the registrations, and each stays where it is";
   return new ApiError({
     status: error.status,
     title: error.title,
-    fields: error.fields,
+    fields,
     detail:
-      "new_item_hid" in error.fields
+      "new_item_hid" in fields
         ? `Both items are registered with the same system: remove one of the registrations, ${way}.`
         : `A registration goes to the new one on a day that has come: choose today or before, ${way}.`,
   });

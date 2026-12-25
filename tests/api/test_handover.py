@@ -219,9 +219,12 @@ def test_a_new_item_that_is_registered_already_is_refused_naming_the_registratio
         "label": "site2-sw-02 with Example Monitor",
     }
     said = errors(refused)
-    assert set(said) == {"new_item_hid"}
+    assert set(said) == {"new_item_hid", "keep_registrations"}
     assert "registered with Example Monitor already, as node-2" in said["new_item_hid"]
-    assert "keep_registrations" in refused["detail"]
+    assert said["keep_registrations"] == "true leaves both where they are"
+    # The sentence is for a person, and names no field of the request (P-410).
+    assert "leave both where they are" in refused["detail"]
+    assert "keep_registrations" not in refused["detail"]
     # Nothing is done: no replacement, and each registration as it was.
     assert _now(make, old)["replacements"] == []
     assert tools.of(old) == {"Example Monitor": ("node-7", "registered", True)}
@@ -258,10 +261,13 @@ def test_a_day_to_come_hands_no_registration_on(make: Maker, tools: Tools) -> No
     refused = _replace(make, old, 422, new_item_hid=new["hid"], replaced_on=_ahead())
 
     assert errors(refused) == {
-        "replaced_on": "today or before: a replacement changes the items on the day it is recorded"
+        "replaced_on": "today or before: a replacement changes the items on the day it is recorded",
+        "keep_registrations": "true leaves it where it is",
     }
-    assert "1 registration of site2-sw-01" in refused["detail"]
-    assert "unless keep_registrations is true" in refused["detail"]
+    assert refused["detail"] == (
+        "1 registration of site2-sw-01 goes to the new one on the day the replacement is "
+        "recorded: choose today or before, or leave it where it is"
+    )
     assert _now(make, old)["replacements"] == []
     _replace(make, old, new_item_hid=new["hid"], replaced_on=_ahead(), keep_registrations=True)
     assert tools.of(old) == {"Example Monitor": ("node-7", "registered", True)}

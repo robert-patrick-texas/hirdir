@@ -12,10 +12,10 @@ from sqlalchemy.orm import Session
 
 from hirdir.api import records as shapes
 from hirdir.api.schemas import Page
-from hirdir.api.written import WRITTEN_WHOLE
 from hirdir.domain.errors import Invalid
 from hirdir.io import filters, listing, tables
 from hirdir.io.fields import Listing
+from hirdir.io.written import WRITTEN_WHOLE
 
 Limit = Annotated[int, Query(ge=1, le=listing.MAX_LIMIT), WRITTEN_WHOLE]
 Offset = Annotated[int, Query(ge=0, le=listing.MAX_OFFSET), WRITTEN_WHOLE]

@@ -18,7 +18,6 @@ from typing import Annotated, Any
 import typer
 
 from hirdir import clock
-from hirdir.api.written import WRITTEN_WHOLE
 from hirdir.cli import client, people
 from hirdir.cli.client import Format, Target, Token, Url
 from hirdir.domain import settings
@@ -26,6 +25,7 @@ from hirdir.domain.errors import counted, no_such
 from hirdir.domain.items import CALLED_BY
 from hirdir.io import filters
 from hirdir.io.columns import unguarded
+from hirdir.io.written import WholeNumber, WholeNumberOrNone
 
 Filter = Annotated[
     str | None,
@@ -188,9 +188,7 @@ def _lists(entity: str, plural: str) -> typer.Typer:
         filter_: Filter = None,
         sort: Sort = None,
         columns: Columns = None,
-        limit: Annotated[
-            int, typer.Option(help="How many rows a table shows."), WRITTEN_WHOLE
-        ] = LIMIT,
+        limit: Annotated[WholeNumber, typer.Option(help="How many rows a table shows.")] = LIMIT,
         format_: Annotated[str, typer.Option("--format", help="table, csv or json")] = "table",
         output: Output = None,
         include_archived: Archived = False,
@@ -2501,9 +2499,7 @@ def _term_period(term: dict[str, Any]) -> str:
 @contracts.command("show")
 def show_contract(
     contract: Annotated[str, typer.Argument(help="A number or an HID.")],
-    limit: Annotated[
-        int, typer.Option(help="How many of its items are shown."), WRITTEN_WHOLE
-    ] = LIMIT,
+    limit: Annotated[WholeNumber, typer.Option(help="How many of its items are shown.")] = LIMIT,
     format_: Format = "table",
     url: Url = None,
     token: Token = None,
@@ -2910,9 +2906,8 @@ def _naming(
         ],
         role: Role,
         priority: Annotated[
-            int | None,
+            WholeNumberOrNone,
             typer.Option(help="Its place in the list, from 1. Left out, the last."),
-            WRITTEN_WHOLE,
         ] = None,
         url: Url = None,
         token: Token = None,
@@ -3025,9 +3020,8 @@ def add_circuit_contact(
     role: CircuitRole,
     side: Side = None,
     priority: Annotated[
-        int | None,
+        WholeNumberOrNone,
         typer.Option(help="Its place in the list, from 1. Left out, the last."),
-        WRITTEN_WHOLE,
     ] = None,
     url: Url = None,
     token: Token = None,
@@ -3267,11 +3261,10 @@ def receive(
     ] = None,
     on: Annotated[str | None, typer.Option(help="The day they arrived. Left out, today.")] = None,
     count: Annotated[
-        int,
+        WholeNumber,
         typer.Option(
             help="How many more arrived that nothing is known of yet: named for the line."
         ),
-        WRITTEN_WHOLE,
     ] = 0,
     url: Url = None,
     token: Token = None,
@@ -3427,9 +3420,8 @@ def coverage_report(
         ),
     ] = None,
     within_days: Annotated[
-        int | None,
+        WholeNumberOrNone,
         typer.Option(help="How far ahead cover that runs out is looked for."),
-        WRITTEN_WHOLE,
     ] = None,
     include_drafts: Drafts = False,
     format_: Annotated[str, typer.Option("--format", help="table, csv or json")] = "table",
@@ -3499,9 +3491,8 @@ def renewals_worklist(
         ),
     ] = None,
     within_days: Annotated[
-        int | None,
+        WholeNumberOrNone,
         typer.Option(help="How far ahead a contract counts as ending. Left out, the setting."),
-        WRITTEN_WHOLE,
     ] = None,
     include_drafts: Drafts = False,
     format_: Annotated[str, typer.Option("--format", help="table, csv or json")] = "table",
@@ -3586,9 +3577,8 @@ def end_of_life_report(
         str | None, typer.Option(help="List the items of one: past or approaching.")
     ] = None,
     within_days: Annotated[
-        int | None,
+        WholeNumberOrNone,
         typer.Option(help="How far ahead a date counts as approaching."),
-        WRITTEN_WHOLE,
     ] = None,
     include_archived: Archived = False,
     include_drafts: Drafts = False,
@@ -3647,9 +3637,8 @@ def end_of_life_report(
 @report.command("circuit-costs")
 def circuit_cost_report(
     year: Annotated[
-        int | None,
+        WholeNumberOrNone,
         typer.Option(help="The fiscal year, named for the year it ends in. Left out, this one."),
-        WRITTEN_WHOLE,
     ] = None,
     by: Annotated[
         str,

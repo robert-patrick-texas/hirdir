@@ -1210,7 +1210,9 @@ with its `row_version`, and records that another took its place (P-241, P-242):
   system that is not `removed`, the answer is a `409` on `new_item_hid` that names that
   registration as `existing`, with `record_type` `registration` and the item and the
   system as its `label`. Where there is one to hand on and `replaced_on` is a day to
-  come, it is a `422` on `replaced_on`.
+  come, it is a `422` on `replaced_on`. Each of the two names `keep_registrations` among
+  its `errors` too, and a client tells the refusal by that field (P-410).
+  In a file of replacements, which has no such column, the row names the first field alone.
 - `old_item` is what the item that left is to have from the replacement, as `item` of
   the end of a membership is (P-218): any of `hostname`, `fqdn`, `location_hid`,
   `lifecycle_state`, `state_reason`, `disposition`, `expected_online` and `condition`,
