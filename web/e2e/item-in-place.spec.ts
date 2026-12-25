@@ -456,10 +456,11 @@ test("only these facts of an item and of a circuit are changed in place, View-on
     "owner_hid",
     "operator_hid",
     "location_hid",
+    "watch",
     "description",
     "comments",
   ]);
-  expect(await inPlace(page)).toHaveLength(10);
+  expect(await inPlace(page)).toHaveLength(11);
   for (const width of [1351, 1265, 360]) {
     await page.setViewportSize({ width, height: 640 });
     for (const [within, label] of [
@@ -511,6 +512,7 @@ test("only these facts of an item and of a circuit are changed in place, View-on
     await signIn(own, viewer);
     await openItem(own, made.chassis, host);
     expect(await inPlace(own)).toEqual([]);
+    await expect(own.getByTestId("watch-fact")).toHaveText("Full");
     await expect(own.getByTestId("item-facts")).toContainText(`Network ${id}`);
     await expect(own.getByRole("button", { name: /^Change / })).toHaveCount(0);
     await own.goto(`./circuits/${line.hid}`);

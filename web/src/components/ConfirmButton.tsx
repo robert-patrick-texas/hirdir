@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 interface ConfirmButtonProps {
   /** The text of the button that asks. */
@@ -41,7 +42,11 @@ export function keptWhole(title: string): ReactNode[] {
   });
 }
 
-/** A button for something that cannot be undone: it asks first, in a modal dialog. */
+/**
+ * A button for something that cannot be undone: it asks first, in a modal dialog. The dialog
+ * stands at the end of the page, and not beside the button, which most often is in a paragraph:
+ * HTML allows no dialog there (P-411).
+ */
 export function ConfirmButton(props: ConfirmButtonProps) {
   const { label, title, children, confirmLabel, onConfirm, disabled } = props;
   const { onOpen, confirmDisabled = false, hiddenLabel, plain = false } = props;
@@ -85,23 +90,26 @@ export function ConfirmButton(props: ConfirmButtonProps) {
         {label}
         {hiddenLabel && <span className="visually-hidden"> {hiddenLabel}</span>}
       </button>
-      <dialog ref={dialog} aria-labelledby={`${id}-title`}>
-        <h2 id={`${id}-title`}>{keptWhole(title)}</h2>
-        <div className="dialog-body">{children}</div>
-        <p className="actions">
-          <button type="button" onClick={() => dialog.current?.close()} disabled={busy}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="t-danger"
-            onClick={confirm}
-            disabled={busy || confirmDisabled}
-          >
-            {confirmLabel}
-          </button>
-        </p>
-      </dialog>
+      {createPortal(
+        <dialog ref={dialog} aria-labelledby={`${id}-title`}>
+          <h2 id={`${id}-title`}>{keptWhole(title)}</h2>
+          <div className="dialog-body">{children}</div>
+          <p className="actions">
+            <button type="button" onClick={() => dialog.current?.close()} disabled={busy}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="t-danger"
+              onClick={confirm}
+              disabled={busy || confirmDisabled}
+            >
+              {confirmLabel}
+            </button>
+          </p>
+        </dialog>,
+        document.body,
+      )}
     </>
   );
 }

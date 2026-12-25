@@ -2,7 +2,7 @@
 // item it makes; it may also be set by hand, for an item that was entered before its
 // request was, and the item then counts as received on that line.
 
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { itemName } from "../lib/format";
@@ -11,6 +11,7 @@ import { useAction, useHeld, useLoad } from "../lib/hooks";
 import { PICK_LIMIT } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
 import { arrivedPath, lineModel, lineSearch, requestPath } from "../lib/purchases";
+import { Unsaved } from "./Closing";
 import { Part } from "./Part";
 import { type Found, PickField, type PickFieldProps } from "./PickField";
 import { Problem } from "./Problem";
@@ -133,7 +134,10 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
   const refused = fieldErrors(action.error, known).shown;
   const name = itemName(item);
 
-  async function save() {
+  const holds = chosen !== (item.purchase_line_hid ?? "");
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
     const to = chosen === "" ? null : chosen;
     const result = await action.run(() =>
       api.request("patch", "/api/v1/items/{hid}", {
@@ -191,7 +195,12 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
         </p>
       )}
       {mayEdit && editing && (
-        <div className="panel t-panel stack" data-testid="set-purchase-line">
+        <form
+          className="panel t-panel stack"
+          onSubmit={save}
+          noValidate
+          data-testid="set-purchase-line"
+        >
           <p className="hint">
             Receiving a line names it on each item it makes. Name it here by hand, and the item
             counts as received on that line. The line must have room for it and be of its model.
@@ -220,12 +229,7 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
             <ItemModel item={item} error={refused.catalog_entry_hid} />
           </div>
           <p className="actions">
-            <button
-              type="button"
-              className="t-primary"
-              disabled={action.busy || chosen === (item.purchase_line_hid ?? "")}
-              onClick={save}
-            >
+            <button type="submit" className="t-primary" disabled={action.busy || !holds}>
               Save
             </button>
             <button
@@ -239,8 +243,9 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
             >
               Cancel
             </button>
+            <Unsaved holds={holds} saving={action.busy} />
           </p>
-        </div>
+        </form>
       )}
     </Part>
   );

@@ -1,7 +1,8 @@
 // The browser scenarios of 0.9.35 for the page that a create opens (P-405): each kind of
 // record is made with the form of its list, and its page says "<Kind> <name> created.",
 // once, by the name the page itself has for it. Back and Forward bring the words again, and
-// a page reached another way says nothing.
+// a page reached another way says nothing. 0.9.36: the page has one live region for the words,
+// from before the record is read, so that they are heard once (P-411).
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark
 // is in the name of every record it makes. The capacity line is a draft, so that it is in no
@@ -10,7 +11,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
 import { chooseLocation } from "./geographySteps";
+import { expectHeard, heardOn, listen } from "./heard";
 import { make, session } from "./referenceSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -188,6 +191,13 @@ async function create(page: Page, one: Create): Promise<void> {
   );
 }
 
+/** The words were said once, by a region that was on the page before them. */
+async function saidOnce(page: Page, words: string): Promise<void> {
+  await expectHeard(page, words);
+  const times = (await heardOn(page)).heard.filter(({ text }) => text === words);
+  expect(times, "how often it is said").toHaveLength(1);
+}
+
 test.beforeAll(async ({ request, account }) => {
   const headers = await session(request, account);
   vendorHid = (await make(request, headers, "/vendors", { name: vendor })).hid;
@@ -205,9 +215,11 @@ for (const one of CREATES) {
     account,
   }) => {
     const seen = await watch(page.context());
+    await listen(page.context());
     await signIn(page, account);
     await page.goto(one.at);
     await create(page, one);
+    await saidOnce(page, `${one.kind} ${one.name} created.`);
     const address = page.url();
 
     await page.goBack();
@@ -221,6 +233,35 @@ for (const one of CREATES) {
     await page.goto(address);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(one.name);
     await expect(said(page)).toHaveCount(0);
+    await expectClean(page, seen);
+  });
+}
+
+for (const kind of ["Item", "Circuit"]) {
+  test(`P-411: the page of a new ${kind.toLowerCase()} says it was created in one region, which stays as the record is read`, async ({
+    page,
+    account,
+  }) => {
+    const one = CREATES.find((each) => each.kind === kind) as Create;
+    const seen = await watch(page.context());
+    await listen(page.context());
+    await signIn(page, account);
+    await page.goto(one.at);
+    await page.getByRole("button", { name: one.open, exact: true }).click();
+    const form = region(page, one.form);
+    await one.fill(form);
+    const reading = await hold(page, "GET", /\/api\/v1\/(items|circuits)\/[^/?]+$/);
+    await form.getByRole("button", { name: one.send, exact: true }).click();
+    const words = `${kind} ${one.name} created.`;
+    await expect(said(page)).toHaveText(words);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(kind);
+    await said(page).evaluate((region) => region.setAttribute("data-seen", ""));
+    reading();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(one.name);
+    await expect(said(page)).toHaveText(words);
+    await expect(said(page)).toHaveAttribute("data-seen", "");
+    await saidOnce(page, words);
+    await page.unrouteAll({ behavior: "wait" });
     await expectClean(page, seen);
   });
 }

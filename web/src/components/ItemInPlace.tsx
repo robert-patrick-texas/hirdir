@@ -1,6 +1,6 @@
 // The plain facts of an item, each changed where it stands (P-401): its name, its texts, its
-// condition, and its owner, operator and location, which it may have from a record above it. A
-// person who may not change the item reads the same value, with no button.
+// condition, how it is watched, and its owner, operator and location, which it may have from a
+// record above it. A person who may not change the item reads the same value, with no button.
 
 import { type ReactNode, useRef } from "react";
 import { api, type Schemas } from "../api";
@@ -16,6 +16,7 @@ import { effectiveLabel } from "../lib/effective";
 import { itemName } from "../lib/format";
 import { CONDITION_LIST } from "../lib/health";
 import { matching } from "../lib/inPlace";
+import { WATCH_HINT, WATCHES, watchLabel } from "../lib/lifecycle";
 import { everyOwner } from "../lib/lists";
 import { markOf, operatorOptionLabel, operatorSource } from "../lib/operators";
 import { choiceLabel, choiceOptions } from "../lib/options";
@@ -88,6 +89,20 @@ export function ItemCondition(
     >
       {!item.condition && nobody}
     </ListInPlace>
+  );
+}
+
+/** How a monitor watches it while it is expected online: never blank (P-408). */
+export function ItemWatch(props: ValueProps) {
+  const { item, mayChange } = props;
+  if (!mayChange) return watchLabel(item.watch);
+  return (
+    <ListInPlace
+      {...boxOf(props, "watch", "Watch")}
+      value={item.watch}
+      options={WATCHES}
+      hint={WATCH_HINT}
+    />
   );
 }
 

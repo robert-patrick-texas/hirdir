@@ -8,6 +8,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { hearChanges } from "../lib/hooks";
 import { onTheWay } from "../lib/leaving";
 import { NOTICE } from "../lib/notice";
+import { useSaid } from "../lib/said";
 
 /** A record just made: what kind it is, what it is called, and where its page is. */
 export interface Made {
@@ -45,7 +46,8 @@ export function useGoToMade(): (kind: string, name: string, to: string) => void 
 /**
  * "<Kind> <name> created.", the name a link to the record, on a page that a create went
  * on to, and nothing on a page reached another way. The words are taken away
- * while the next change is sent, as the page's other answers are.
+ * while the next change is sent, as the page's other answers are. The region comes onto the page
+ * empty and is given its words a moment later, so that they are heard (P-411).
  */
 export function Created() {
   const { state } = useLocation();
@@ -56,7 +58,8 @@ export function Created() {
     if (what === "sent") setAway(made);
   });
   useEffect(() => hearChanges(heard), []);
-  const shown = made !== null && away !== made ? made : null;
+  const words = made !== null && away !== made ? `${made.kind} ${made.name} created.` : "";
+  const shown = useSaid(words, true) === "" ? null : made;
   return (
     <div className="live" role="status" aria-live="polite">
       {shown && (

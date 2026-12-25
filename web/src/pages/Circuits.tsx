@@ -1,7 +1,7 @@
 // Circuits (P-145 to P-154): the grid of circuits, the form for a new one, and the page of
 // each, which says whom to call first (P-402).
 
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, NavLink, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
@@ -521,24 +521,18 @@ export function CircuitDetail() {
       <p className="crumbs">
         <Link to="/circuits">Circuits</Link>
       </p>
-      {record ? (
-        // Another circuit begins with its own parts closed, and its own forms.
-        <ItemForms key={record.hid}>
-          <CircuitPage
-            circuit={record}
-            read={circuit}
-            choices={choices.data}
-            said={said}
-            onChanged={changed}
-          />
-        </ItemForms>
-      ) : (
-        <>
-          <h1>Circuit</h1>
-          {said}
-          {circuit.loading && <UnderWay words={LOADING} />}
-        </>
-      )}
+      {/* Another circuit begins with its own parts closed, and its own forms. */}
+      <ItemForms key={hid}>
+        {record ? <CircuitHeading circuit={record} choices={choices.data} /> : <h1>Circuit</h1>}
+        {/* In one place before the circuit is read and after it: a live region is there once,
+            and is heard (P-411). */}
+        {said}
+        {record ? (
+          <CircuitPage circuit={record} read={circuit} choices={choices.data} onChanged={changed} />
+        ) : (
+          circuit.loading && <UnderWay words={LOADING} />
+        )}
+      </ItemForms>
     </>
   );
 }
@@ -548,18 +542,16 @@ interface CircuitPageProps {
   /** The circuit as the page reads it. */
   read: Loaded<Circuit>;
   choices: readonly Choice[] | undefined;
-  /** What was refused and what was done, under the head of the page. */
-  said: ReactNode;
   onChanged: (text: string) => void;
 }
 
-function CircuitPage({ circuit, read, choices, said, onChanged }: CircuitPageProps) {
+/** The head of the page, with what can be done with the circuit. */
+function CircuitHeading({ circuit, choices }: Pick<CircuitPageProps, "circuit" | "choices">) {
   const { user } = useAuth();
-  const { asked, open } = useForms();
+  const { open } = useForms();
   const inventory = allows(user.role, "inventory");
   const retired = circuit.record_status === "retired";
   const mayEdit = inventory && !retired;
-  const parts = { circuit, mayEdit, onChanged, read };
   const more: MoreChoice[] = [
     ...(mayEdit
       ? [
@@ -572,12 +564,22 @@ function CircuitPage({ circuit, read, choices, said, onChanged }: CircuitPagePro
     ...(inventory && retired ? [{ label: "Bring back", act: () => goToButton("retire") }] : []),
   ];
 
+  return <CircuitHead circuit={circuit} choices={choices} mayEdit={mayEdit} more={more} />;
+}
+
+/** What stands under the head of the page and what the page says. */
+function CircuitPage({ circuit, read, choices, onChanged }: CircuitPageProps) {
+  const { user } = useAuth();
+  const { asked } = useForms();
+  const inventory = allows(user.role, "inventory");
+  const retired = circuit.record_status === "retired";
+  const mayEdit = inventory && !retired;
+  const parts = { circuit, mayEdit, onChanged, read };
+
   useAddressed(CIRCUIT_FORM_AT, mayEdit);
 
   return (
     <>
-      <CircuitHead circuit={circuit} choices={choices} mayEdit={mayEdit} more={more} />
-      {said}
       <CircuitBand circuit={circuit} choices={choices} />
       <CircuitFigures circuit={circuit} />
       {mayEdit && asked.details && (

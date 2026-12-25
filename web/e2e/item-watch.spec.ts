@@ -1,6 +1,7 @@
 // The browser scenarios of 0.9.27 of how a monitor watches an item (P-389 (1)): Watch, Full or
 // Ping only, in New item, on the item's page beside its intent, in a bulk edit, and as a column
-// of the list that is filtered and sorted by the server.
+// of the list that is filtered and sorted by the server. 0.9.36: among the facts it is changed
+// where it stands, also on an item with no state of its own (P-408).
 //
 // The file keeps the rules of support.ts: an Admin of its own, its mark in every name, and the
 // list filtered down to its own items.
@@ -27,7 +28,7 @@ interface Watched {
   expected_online: boolean | null;
 }
 
-test("a new item is watched in full unless Ping only is chosen, the next like it as the one before, and its page changes it beside its intent", async ({
+test("a new item is watched in full unless Ping only is chosen, the next like it as the one before, and the form of its standing changes it", async ({
   page,
   account,
   request,
@@ -54,18 +55,16 @@ test("a new item is watched in full unless Ping only is chosen, the next like it
   await expect(form.getByLabel("Lifecycle state")).toHaveValue("Prod");
   await expect(choice).toHaveValue("ping");
 
-  // On its page: among the first facts, with Change, and beside the intent.
+  // On its page: among the facts, and beside the intent.
   const path = `/items/${made.hid}`;
   await page.goto(`.${path}`);
   const fact = region(page, "All facts").getByTestId("watch-fact");
-  await expect(fact).toHaveText("Ping only");
+  await expect(fact).toHaveText(/^Ping only ✎/);
   await expect(page.getByTestId("watch")).toHaveText("Ping only");
   await expect(page.getByTestId("intent")).toHaveText("Expected online");
   await settled();
-  await region(page, "All facts").getByRole("button", { name: "Change the watch" }).click();
   const standing = await openItemForm(page, "Change the disposition, Expected online or Watch");
   const watched = standing.getByLabel("Watch");
-  await expect(watched).toBeFocused();
   await expect(watched).toHaveValue("ping");
   await expect(watched).toHaveAccessibleDescription(HINT);
   await watched.selectOption({ label: "Full" });
@@ -73,7 +72,7 @@ test("a new item is watched in full unless Ping only is chosen, the next like it
   await standing.getByRole("button", { name: "Save standing" }).click();
   const sent = (await saved).request().postDataJSON() as Record<string, unknown>;
   expect(Object.keys(sent).sort()).toEqual(["row_version", "watch"]);
-  await expect(fact).toHaveText("Full");
+  await expect(fact).toHaveText(/^Full ✎/);
 
   // Not expected online, it keeps how it is watched, and nothing more is said.
   await settled();
@@ -85,6 +84,55 @@ test("a new item is watched in full unless Ping only is chosen, the next like it
   await expect(page.getByTestId("watch")).toHaveText("Ping only");
   await expect(watched).toHaveAccessibleDescription(HINT);
   expect((await read<Watched>(request, headers, path)).watch).toBe("ping");
+  await expectClean(page, seen);
+});
+
+test("Watch is changed where it stands, also on an item with no state of its own", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  const host = `${id}-bare`;
+  const { hid } = await make(request, headers, "/items", { hostname: host });
+  const path = `/items/${hid}`;
+  const now = async () => (await read<Watched>(request, headers, path)).watch;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`.${path}`);
+  const facts = region(page, "All facts");
+  const fact = facts.getByTestId("watch-fact");
+  await expect(fact).toHaveText(/^Full ✎/);
+  await settled();
+  // No form of a standing that the item does not have.
+  await expect(
+    page.getByRole("button", { name: "Change the disposition, Expected online or Watch" }),
+  ).toHaveCount(0);
+
+  const opens = facts.getByRole("button", { name: `Change Watch of ${host}`, exact: true });
+  const box = facts.getByRole("combobox", { name: `Watch of ${host}`, exact: true });
+  await opens.click();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAccessibleDescription(new RegExp(`^${HINT}`));
+  await expect(facts.getByRole("option")).toHaveText(["Full", "Ping only"]);
+  // It is never blank.
+  await box.fill("");
+  await box.press("Enter");
+  await expect(facts.getByRole("alert")).toHaveText(
+    "Not saved: choose a value from the list, or press Escape.",
+  );
+  await box.fill("ping");
+  const saved = answer(page, "PATCH", path);
+  await box.press("Enter");
+  const sent = (await saved).request().postDataJSON() as Record<string, unknown>;
+  expect(Object.keys(sent).sort()).toEqual(["row_version", "watch"]);
+  await expect(fact).toHaveText(/^Ping only ✎/);
+  await expect(page.getByTestId("watch")).toHaveText("Ping only");
+  await expect(opens).toBeFocused();
+  expect(await now()).toBe("ping");
+  await facts.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(fact).toHaveText(/^Full ✎/);
+  expect(await now()).toBe("full");
   await expectClean(page, seen);
 });
 

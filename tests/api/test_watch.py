@@ -52,6 +52,14 @@ def test_every_item_has_it_and_a_person_sets_it(make: Maker) -> None:
     assert list(errors(make.post("/items", {"name": "sw-3", "watch": "none"}, 422))) == ["watch"]
 
 
+def test_an_item_with_no_state_of_its_own_is_changed_too(make: Maker) -> None:
+    chassis = make.item(name="sw-1")
+    for item in (chassis, make.item(name="PS-A", parent_item_hid=chassis["hid"])):
+        assert item["lifecycle_state"] is None
+        ping = make.patch(f"/items/{item['hid']}", {"row_version": 1, "watch": "ping"})
+        assert (ping["watch"], ping["lifecycle_state"], ping["row_version"]) == ("ping", None, 2)
+
+
 def test_a_part_a_draft_and_a_retired_item_hold_it_and_a_move_leaves_it(make: Maker) -> None:
     switch = make.item(name="sw-1", watch="ping", **PROD)
     # A part says its own, and has none from the item it is in.
