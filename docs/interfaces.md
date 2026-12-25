@@ -5358,9 +5358,9 @@ place (P-399). From the top:
 
 | How it is doing | Where, and whom to call | Reached, watched, covered |
 |---|---|---|
-| Lifecycle, with Change | Location, with Change | Management: the primary addresses |
+| Lifecycle, with Change | Location, changed where it stands | Management: the primary addresses |
 | Health, with its reasons where it is not Good | Region and site | Watched by |
-| Condition, with Change | Owner, with Change | Covered until |
+| Condition, changed where it stands | Owner, changed where it stands | Covered until |
 | Observed, and when | Site contact | Contract |
 | FQDN | On call | Vendor's desk |
 
@@ -5814,10 +5814,12 @@ a site with no location says so. Where a planned location is searched for, no si
 named: only a place not yet in use is offered there, so a site in use with every
 location it has would be named wrongly.
 
-On the page of an item, the catalog entry, the owner, the operator and the location
-among its facts each have Change beside them, for a person who may change the
-item: a button that reads as a link, it opens the form of details, moves to that field
-and puts the keyboard there, and leaves the page's address as it is (P-185, P-399). Where the parts
+On the page of an item, the catalog entry, the platform, the host, the lifecycle state and
+the watch among its facts each have Change beside them, for a person who may change the
+item: a button that reads as a link, it opens the form that has that field, moves to it
+and puts the keyboard there, and leaves the page's address as it is (P-185, P-399). The owner,
+the operator, the location, the condition and the comments are changed where they stand
+(P-401). Where the parts
 of the page above the field come after, on a busy server, the window follows the field,
 so that it stays where Change put it.
 
@@ -6144,6 +6146,25 @@ from the list, or press Escape." A refusal stands at the box, with what was type
 one says "Record changed." with Reload, which drops it. An inherited value says where it comes from, and
 its box opens empty: only a value typed or chosen becomes the record's own.
 
+0.9.34: on the page of an item eight facts are changed so (P-401), for a person who may change
+the item: the condition, the location and the owner among the facts at the top, and the name, the
+asset tag, the owner, the operator, the location, the description and the comments in All facts. On
+the page of a circuit they are the description and the notes, in All facts. The form of details has
+all of them still, and the form of the condition stays in its part. Where the value is a link, as
+the owner's, it stays a link, and only the button after it opens the box.
+
+- **Owner, Operator, Location.** The values are looked for on the server as they are typed: an
+  owner by its label, an operator by its label or its person, a location by its name, its code or
+  a place above it. The box lists those that match, up to eight of an operator or a location, and
+  says how many more match. Every owner is listed as its box opens. A draft is marked, and so is
+  an owner outside the operations team. Enter while the search is out searches at once and takes
+  nothing. None of its own clears the field, and the item then has what the record above it has.
+  Where nothing stands above the item, it reads No owner, and No location.
+- **An inherited owner, operator or location** says which item, group or place it comes from,
+  beside the value and in the box.
+- **Name.** The box says "Imports find an item by its name where a file has no serial number or
+  asset tag. Change it there too."
+
 0.9.34: the way to another page waits for such a box (P-401). A link, Back, Forward and Sign
 out first save what the box holds, and it says "Saving…". Saved, the next page opens. Where it
 is refused, or half a word is typed, the page stays, with the text and the words of the refusal
@@ -6151,6 +6172,12 @@ at the box, and the keyboard in it. The box then offers Leave without saving, wh
 the person was going. Where the server has not answered in 4 seconds, the box says so and offers
 Leave now. A move within the page, as a filter in its address, does not wait. Before the page is
 closed or loaded again, the browser asks in its own words.
+
+A form that a press opened on the page of an item or of a circuit is behind the same gate. It does
+not save by itself, so the page asks where something in it is typed or chosen and not saved: "Leave
+the page without saving?" Leave without saving goes where the person was going. Cancel and Escape
+stay, with the form as it was and the keyboard in the field that had it last. Where a field only
+looks for something, and the person follows a link that it found, nothing is asked.
 
 0.9.27: the buttons that one action serves for every row of a table take the version of
 the row pressed too (P-386 (2)). They are Make primary of an address, Return to its default
