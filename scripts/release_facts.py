@@ -54,10 +54,10 @@ def note(message: str) -> None:
     print(f"release_facts: {message}", file=sys.stderr)
 
 
-def run(*cmd: str, cwd: Path | None = None) -> str:
-    """The standard output of a command, or FactsError when it is missing or fails."""
+def finished(*cmd: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """A command that has run, or FactsError when it is missing or fails."""
     try:
-        done = subprocess.run(  # noqa: S603 every caller passes a fixed command, never input
+        return subprocess.run(  # noqa: S603 every caller passes a fixed command, never input
             cmd, capture_output=True, text=True, check=True, cwd=cwd, timeout=300
         )
     except FileNotFoundError:
@@ -66,7 +66,11 @@ def run(*cmd: str, cwd: Path | None = None) -> str:
         raise FactsError(f"{' '.join(cmd)}: {exc.stderr.strip() or exc}") from None
     except subprocess.TimeoutExpired:
         raise FactsError(f"{' '.join(cmd)}: no answer in time") from None
-    return done.stdout
+
+
+def run(*cmd: str, cwd: Path | None = None) -> str:
+    """The standard output of a command, or FactsError when it is missing or fails."""
+    return finished(*cmd, cwd=cwd).stdout
 
 
 # --- Lines of code ------------------------------------------------------------------
@@ -186,11 +190,17 @@ def lines_of_code(by_file: dict[str, Any]) -> Lines:
 
 def count_lines(root: Path = ROOT) -> Lines:
     """Run cloc over the files git tracks in ``root``."""
-    out = run("cloc", "--vcs=git", "--by-file", "--json", "--quiet", ".", cwd=root)
+    done = finished("cloc", "--vcs=git", "--by-file", "--json", "--quiet", ".", cwd=root)
     try:
-        by_file = json.loads(out)
+        by_file = json.loads(done.stdout)
     except json.JSONDecodeError:
-        raise FactsError("cloc printed no table; are there tracked files to count?") from None
+        by_file = None
+    # With nothing to count, cloc ends well and prints {}, or nothing at all (P-411).
+    if not isinstance(by_file, dict) or "header" not in by_file:
+        said = done.stderr.strip() or done.stdout.strip() or "nothing"
+        raise FactsError(
+            f"cloc printed no table; are there tracked files to count? cloc said: {said}"
+        )
     return lines_of_code(by_file)
 
 

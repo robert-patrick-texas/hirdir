@@ -12,7 +12,6 @@ from hirdir.api import shapes
 from hirdir.api.deps import Admin, Audit, Db, Viewer
 from hirdir.api.lists import DEFAULT_LIMIT, Limit, Offset, sort_of
 from hirdir.api.schemas import Model, Page
-from hirdir.api.written import WRITTEN_WHOLE
 from hirdir.domain import settings
 from hirdir.io import (
     alerts,
@@ -25,6 +24,7 @@ from hirdir.io import (
     tables,
     tried,
 )
+from hirdir.io.written import WRITTEN_WHOLE
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 renewals_ = APIRouter(prefix="/renewals", tags=["Reports"])

@@ -741,7 +741,16 @@ test("S68: a registration with a system that knows the node goes to the switch t
     "A registration goes to the new one on a day that has come",
   );
   await expect(day).toHaveAttribute("aria-invalid", "true");
+  // The box is named above, and says nothing of its own (P-410).
+  await expect(form.getByTestId("registrations-go")).not.toContainText("where it is");
+  await goes.uncheck();
+  await expect(form.locator(".alert-error")).toHaveCount(0);
+  await expect(day).not.toHaveAttribute("aria-invalid", "true");
+  await goes.check();
+  await form.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(form.locator(".alert-error")).toHaveCount(1);
   await day.fill("");
+  await expect(form.locator(".alert-error")).toHaveCount(0);
   await form.getByRole("button", { name: "Replace", exact: true }).click();
   await expect(page.locator(".alert-ok")).toContainText(
     `${old} was replaced by ${came}. Its registration with ${monitor} went to ${came}.`,
@@ -804,5 +813,5 @@ test("S68: a registration with a system that knows the node goes to the switch t
   await expect(mine).toHaveCount(0);
   await expect(systems.getByRole("heading", { name: "External systems" })).toBeFocused();
   await retireSystems(request, account, [hids[monitor] ?? "", hids[dash] ?? ""]);
-  await expectClean(page, seen, ["409 POST", "422 POST"]);
+  await expectClean(page, seen, ["409 POST", "422 POST", "422 POST"]);
 });

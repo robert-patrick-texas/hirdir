@@ -37,8 +37,9 @@ def hand_on(db: Session, context: AuditContext, item: Item, to: Item | DeviceGro
     was and else `registered`, not confirmed until the system says so. Where what comes
     has a `removed` one with the system, that one begins again. Where it has a live one,
     as only an item that was there before may, the two are not chosen between: it is
-    refused on `new_item_hid`, naming that registration. Each change is an event of its
-    own, with the cause that `context` gives.
+    refused on `new_item_hid`, naming that registration, and on `keep_registrations`,
+    which leaves both where they are (P-410). Each change is an event of its own, with the
+    cause that `context` gives.
     """
     field = "item_hid" if isinstance(to, Item) else "group_hid"
     for registration, system in following(db, item.hid):
@@ -78,10 +79,11 @@ def _has_one(
     return Conflict(
         f"{systems.holder_name(to)} is registered with {system.name} already{known_as}, and "
         f"{items.shown_name(item)} has a registration to hand on. Remove one of the two "
-        "first, or keep both where they are with keep_registrations",
+        "first, or leave both where they are",
         {
             "new_item_hid": f"this item is registered with {system.name} already{known_as}, and "
-            "so is the item that leaves. Remove one of the two registrations first"
+            "so is the item that leaves. Remove one of the two registrations first",
+            "keep_registrations": "true leaves both where they are",
         },
         Existing(systems.REGISTRATION_TYPE, known.hid, label),
     )

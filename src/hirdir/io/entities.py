@@ -101,6 +101,7 @@ from hirdir.domain.audit import AuditContext
 from hirdir.domain.errors import (
     MOMENT_NOT_CLEARED,
     REQUIRED,
+    Conflict,
     DomainError,
     Invalid,
     NoSuchRecord,
@@ -3654,17 +3655,23 @@ class ItemReplacements(Entity):
             old = run.item(values["old_item"], "old_item")
             if values.get(replacements.BACK_IN_SERVICE) is not None:
                 self._made_before(run, old, values)
-            return replacements.replace(
-                db,
-                run.context,
-                old.hid,
-                old.row_version,
-                reason=given.get("reason"),
-                new_item_hid=run.item(values["new_item"], "new_item").hid,
-                reference=given.get("reference"),
-                replaced_on=given.get("replaced_on"),
-                back_in_service=values.get(replacements.BACK_IN_SERVICE),
-            )
+            coming = run.item(values["new_item"], "new_item")
+            try:
+                return replacements.replace(
+                    db,
+                    run.context,
+                    old.hid,
+                    old.row_version,
+                    reason=given.get("reason"),
+                    new_item_hid=coming.hid,
+                    reference=given.get("reference"),
+                    replaced_on=given.get("replaced_on"),
+                    back_in_service=values.get(replacements.BACK_IN_SERVICE),
+                )
+            except (Conflict, Invalid) as refused:
+                # A file has no column for it: the row is refused on the item or the day (P-410).
+                refused.fields.pop("keep_registrations", None)
+                raise
         for name in ("old_item", "new_item"):
             if values.get(name):
                 given[f"{name}_hid"] = run.item(values[name], name).hid

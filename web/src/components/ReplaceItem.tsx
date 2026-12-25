@@ -137,7 +137,6 @@ export function ReplaceItem({
     // Beside the box where it is shown; above the form where only retired items run on
     // it, which are handed over too and are not counted.
     ...(runsOnIt > 0 ? ["hand_over_hosted"] : []),
-    ...(goes.length > 0 ? ["keep_registrations"] : []),
     ...COMING_FIELDS,
   ];
   const shown = [...known, ...names, ...LEAVING];
@@ -160,7 +159,7 @@ export function ReplaceItem({
     });
   }
   /** What the item that comes is said to be by: chosen, or made, and what it is given. */
-  const COMING = ["new_item_hid", "hand_over_hosted", "keep_registrations", ...COMING_FIELDS];
+  const COMING = ["new_item_hid", "hand_over_hosted", ...COMING_FIELDS];
   const name = itemName(item);
   const ruled = rules.data ?? [];
 
@@ -415,7 +414,7 @@ export function ReplaceItem({
             onChange={(next) => {
               setDay(next);
               // A day to come hands nothing over: the box is refused on the day.
-              clear("replaced_on", "hand_over_hosted", "keep_registrations");
+              clear("replaced_on", "hand_over_hosted");
             }}
             error={refused.replaced_on}
             hint={`Left blank, today: ${today()}. To set what becomes of ${name}, give today or a day before.`}
@@ -453,10 +452,9 @@ export function ReplaceItem({
               onChange={(next) => {
                 setRegistrationsGo(next);
                 // The item that comes or the day may have been refused for them.
-                clear("keep_registrations", "new_item_hid", "replaced_on");
+                clear("new_item_hid", "replaced_on");
               }}
               disabled={action.busy}
-              error={refused.keep_registrations}
               hint={
                 registrationsGo
                   ? "Each system knows the new one in its place, under the same ID. Not selected, each stays with this one."
