@@ -109,6 +109,57 @@ def test_site_is_built_with_pages_pictures_and_rewritten_links(
     assert "<script" not in index
 
 
+def rendered(docs: ModuleType, root: Path, text: str) -> str:
+    """The body of the one page of a small repository."""
+    write(root, "README.md", text)
+    site = docs.Site(root)
+    site.render()
+    return site.pages[PurePosixPath("README.md")].body
+
+
+def test_a_crowded_table_becomes_one_column_with_a_row_for_each_item(
+    docs: ModuleType, tmp_path: Path
+) -> None:
+    """P-412: the name, the short facts beside it, then the long text, each with its label."""
+    long = "One thing was decided, and this says at length why. " * 30
+    body = rendered(
+        docs,
+        tmp_path,
+        "| ID | Proposal | Why | Built in |\n|---|---|---|---|\n"
+        f"| P-01 | {long} | Asked for. | 0.1.0 |\n| P-02 | Short. | {long} | |\n",
+    )
+    assert "<th>ID · Proposal · Why · Built in</th>" in body
+    assert body.count("<td>") == 2
+    assert '<strong>P-01</strong> <span class="fact"><b>Built in:</b> 0.1.0</span></p>' in body
+    # The empty cell of the second row leaves no label behind.
+    assert "<strong>P-02</strong></p>\n<p><b>Proposal:</b> Short.</p>" in body
+
+
+def test_a_table_that_fits_keeps_its_columns_and_its_ids_whole(
+    docs: ModuleType, tmp_path: Path
+) -> None:
+    body = rendered(docs, tmp_path, "| ID | Decision |\n|---|---|\n| D-01 | Use SQLite. |\n")
+    assert '<td class="id">D-01</td>\n<td>Use SQLite.</td>' in body
+
+
+def test_a_code_span_too_long_for_the_page_makes_a_table_one_column(
+    docs: ModuleType, tmp_path: Path
+) -> None:
+    """P-412: such a table scrolled sideways, with its scrollbar far below the text. Tables
+    of the page with the same column names are shown alike."""
+    code = "hirdir some command --with=options " * 4
+    body = rendered(
+        docs,
+        tmp_path,
+        f"| Subject | Rule |\n|---|---|\n| One | `{code}` |\n\nText.\n\n"
+        "| Subject | Rule |\n|---|---|\n| Two | Short. |\n\nText.\n\n"
+        "| Key | Rule |\n|---|---|\n| Three | Short. |\n",
+    )
+    assert body.count('class="items"') == 2
+    assert "<strong>Two</strong> Short." in body
+    assert "<td>Three</td>" in body
+
+
 def test_navigation_lists_releases_newest_first_and_the_trailing_page_last(
     docs: ModuleType, tree: Path
 ) -> None:

@@ -409,6 +409,8 @@ and the package has no copy (P-371).
   is that directory's `index.html`, so `examples/README.md` becomes
   `examples/index.html`. Each page gets the same navigation and a link back to the
   repository.
+- A table that would scroll sideways, or that has a very tall row, is shown as one column
+  with a row for each item (P-412). The Markdown stays a table.
 - A link to a file that is not a page, such as a CSV file of `examples/`, leads to the
   file on GitHub.
 - Links between Markdown files are rewritten to the pages. A link or anchor that does
