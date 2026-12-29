@@ -135,6 +135,13 @@ def test_a_crowded_table_becomes_one_column_with_a_row_for_each_item(
     assert "<strong>P-02</strong></p>\n<p><b>Proposal:</b> Short.</p>" in body
 
 
+def test_a_table_written_as_one_column_only_gets_the_look(docs: ModuleType, tmp_path: Path) -> None:
+    long = "One thing was decided, and this says at length why. " * 30
+    body = rendered(docs, tmp_path, f"| ID · Decision |\n|---|\n| **D-01** {long} |\n")
+    assert '<table class="items">' in body
+    assert "<td><strong>D-01</strong> One thing" in body
+
+
 def test_a_table_that_fits_keeps_its_columns_and_its_ids_whole(
     docs: ModuleType, tmp_path: Path
 ) -> None:

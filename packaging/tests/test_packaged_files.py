@@ -834,7 +834,7 @@ def test_the_short_browser_check_is_a_pass_that_runs_a_spec_file_of_the_web_ui()
     process = " ".join((ROOT / "docs" / "release-process.md").read_text(encoding="utf-8").split())
     assert "for an ordinary release `--failed-upgrade` and `--browser-check`" in process
     assert f"`{spec}`" in process
-    assert "| `--browser-check` |" in ARCHITECTURE
+    assert "| **`--browser-check`** " in ARCHITECTURE
     assert f"`{spec}`" in ARCHITECTURE
 
 
